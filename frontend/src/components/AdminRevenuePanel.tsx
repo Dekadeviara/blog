@@ -76,6 +76,58 @@ function formatIDR(amount: number): string {
   return `Rp ${Math.round(amount || 0).toLocaleString('id-ID')}`;
 }
 
+const DEFAULT_AD_PACKAGES: SponsorAdPackage[] = [
+  {
+    id: 'starter',
+    name: 'Starter (Silver)',
+    badge: 'Hemat',
+    price: 1500000,
+    weight: 1,
+    maxImpressions: 5000,
+    placementLabel: 'In-Article Banner',
+    defaultPlacement: 'article_middle',
+    features: [
+      'Tampil di tengah konten artikel',
+      'Kuota 5.000 Impressions / 30 hari',
+      'Link laporan klik & CTR real-time',
+    ],
+    enabled: true,
+  },
+  {
+    id: 'pro',
+    name: 'Pro (Gold)',
+    badge: 'Paling Populer',
+    price: 3500000,
+    weight: 3,
+    maxImpressions: 15000,
+    placementLabel: 'In-Article + Sidebar',
+    defaultPlacement: 'all',
+    features: [
+      'Prioritas bobot rotasi 3x lebih sering',
+      'Kuota 15.000 Impressions / 30 hari',
+      'Semua penempatan (In-Article & Sidebar)',
+    ],
+    recommended: true,
+    enabled: true,
+  },
+  {
+    id: 'enterprise',
+    name: 'Enterprise (Platinum)',
+    badge: 'Maksimal',
+    price: 7000000,
+    weight: 5,
+    maxImpressions: 30000,
+    placementLabel: 'Seluruh Slot + Prioritas 5x',
+    defaultPlacement: 'all',
+    features: [
+      'Prioritas bobot rotasi tertinggi (5x)',
+      'Kuota 30.000 Impressions / 30 hari',
+      'Eksposur penuh di seluruh slot blog',
+    ],
+    enabled: true,
+  },
+];
+
 export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
   token,
   sponsorAds,
@@ -102,7 +154,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
   const [plansError, setPlansError] = useState('');
 
   // Sponsor ad packages editor state (editable dynamically from DB)
-  const [adPkgDrafts, setAdPkgDrafts] = useState<SponsorAdPackage[]>([]);
+  const [adPkgDrafts, setAdPkgDrafts] = useState<SponsorAdPackage[]>(DEFAULT_AD_PACKAGES);
   const [savingAdPkgs, setSavingAdPkgs] = useState(false);
   const [adPkgsError, setAdPkgsError] = useState('');
 
