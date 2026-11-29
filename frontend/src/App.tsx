@@ -392,18 +392,23 @@ export default function App() {
     fetch('/api/auth/me', {
       headers: { Authorization: `Bearer ${authToken}` },
     })
-      .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((json) => {
+      .then(async (res) => {
+        if (res.status === 401) {
+          setAuthToken('');
+          setCurrentUser(null);
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
+          localStorage.removeItem(USER_STORAGE_KEY);
+          return;
+        }
+        if (!res.ok) return;
+        const json = await res.json();
         if (json.data) {
           setCurrentUser(json.data);
           localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(json.data));
         }
       })
       .catch(() => {
-        setAuthToken('');
-        setCurrentUser(null);
-        localStorage.removeItem(TOKEN_STORAGE_KEY);
-        localStorage.removeItem(USER_STORAGE_KEY);
+        // Keep current session on transient network/cold-start errors
       });
   };
 
