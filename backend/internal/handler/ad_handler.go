@@ -229,7 +229,11 @@ func (h *APIHandler) ListActiveAds(w http.ResponseWriter, r *http.Request) {
 			default:
 				targetPlacements = []string{spPlace}
 			}
-			eligible = append(eligible, sponsorAdToBanner(sp, targetPlacements))
+			banner := sponsorAdToBanner(sp, targetPlacements)
+			if !isAdWithinScheduleAndQuota(banner, now) {
+				continue
+			}
+			eligible = append(eligible, banner)
 		}
 	}
 	mode, _ := h.store.GetAdRotationMode()
@@ -296,7 +300,14 @@ func (h *APIHandler) ServeAd(w http.ResponseWriter, r *http.Request) {
 			if !matched {
 				continue
 			}
-			candidates = append(candidates, sponsorAdToBanner(sp, []string{resolvedP}))
+			banner := sponsorAdToBanner(sp, []string{resolvedP})
+			if !isAdWithinScheduleAndQuota(banner, now) {
+				continue
+			}
+			if inlineOnly && banner.UseCustomPosition {
+				continue
+			}
+			candidates = append(candidates, banner)
 			resolvedPlacements[sp.ID] = resolvedP
 		}
 	}

@@ -3,6 +3,7 @@ package store
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"blog-backend/internal/model"
 )
@@ -48,5 +49,45 @@ func TestFileStoreRecoverSponsorAds(t *testing.T) {
 	}
 	if len(mismatch) != 0 {
 		t.Fatalf("expected 0 ads on whatsapp mismatch, got %d", len(mismatch))
+	}
+}
+
+func TestFileStoreListSponsorAdsRespectsSchedule(t *testing.T) {
+	dir := t.TempDir()
+	fs, err := NewFileStore(filepath.Join(dir, "articles.json"))
+	if err != nil {
+		t.Fatalf("NewFileStore failed: %v", err)
+	}
+
+	now := time.Now().UTC()
+	pastEnd := now.Add(-24 * time.Hour)
+	futureStart := now.Add(24 * time.Hour)
+	futureEnd := now.Add(48 * time.Hour)
+
+	_, _ = fs.CreateSponsorAd(model.SponsorAd{
+		ID:        "spad-active",
+		Status:    "active",
+		StartDate: now.Add(-time.Hour),
+		EndDate:   &futureEnd,
+	})
+	_, _ = fs.CreateSponsorAd(model.SponsorAd{
+		ID:        "spad-expired",
+		Status:    "active",
+		StartDate: now.Add(-48 * time.Hour),
+		EndDate:   &pastEnd,
+	})
+	_, _ = fs.CreateSponsorAd(model.SponsorAd{
+		ID:        "spad-scheduled",
+		Status:    "active",
+		StartDate: futureStart,
+		EndDate:   &futureEnd,
+	})
+
+	active, err := fs.ListSponsorAds(true)
+	if err != nil {
+		t.Fatalf("ListSponsorAds failed: %v", err)
+	}
+	if len(active) != 1 || active[0].ID != "spad-active" {
+		t.Fatalf("expected only spad-active, got %+v", active)
 	}
 }

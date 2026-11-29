@@ -1865,7 +1865,7 @@ func (ps *PostgresStore) CreateSponsorAd(ad model.SponsorAd) (*model.SponsorAd, 
 func (ps *PostgresStore) ListSponsorAds(activeOnly bool) ([]model.SponsorAd, error) {
 	q := `SELECT ` + sponsorAdSelectCols + ` FROM ads`
 	if activeOnly {
-		q += ` WHERE status = 'active' AND (max_impressions <= 0 OR impressions < max_impressions)`
+		q += ` WHERE status = 'active' AND (start_date IS NULL OR start_date <= NOW()) AND (end_date IS NULL OR end_date >= NOW()) AND (max_impressions <= 0 OR impressions < max_impressions)`
 	}
 	q += ` ORDER BY created_at DESC`
 

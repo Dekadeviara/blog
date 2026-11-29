@@ -105,10 +105,17 @@ func (fs *FileStore) CreateSponsorAd(ad model.SponsorAd) (*model.SponsorAd, erro
 func (fs *FileStore) ListSponsorAds(activeOnly bool) ([]model.SponsorAd, error) {
 	fs.mu.RLock()
 	defer fs.mu.RUnlock()
+	now := time.Now().UTC()
 	out := make([]model.SponsorAd, 0, len(fs.sponsorAds))
 	for _, ad := range fs.sponsorAds {
 		if activeOnly {
 			if ad.Status != "active" {
+				continue
+			}
+			if !ad.StartDate.IsZero() && now.Before(ad.StartDate) {
+				continue
+			}
+			if ad.EndDate != nil && now.After(*ad.EndDate) {
 				continue
 			}
 			if ad.MaxImpressions > 0 && ad.Impressions >= ad.MaxImpressions {

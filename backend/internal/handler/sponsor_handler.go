@@ -186,8 +186,14 @@ func (h *APIHandler) ApplySponsorAd(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusCreated, resp)
 }
 
-// SimulatePaySponsorAd mengaktifkan pembayaran secara instan untuk keperluan demo.
+// SimulatePaySponsorAd mengaktifkan pembayaran secara instan untuk keperluan demo (non-produksi).
 func (h *APIHandler) SimulatePaySponsorAd(w http.ResponseWriter, r *http.Request) {
+	if cfg, err := h.store.GetMidtransSettings(); err == nil && cfg.IsProduction {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{
+			"error": "Simulasi pembayaran dinonaktifkan pada mode produksi",
+		})
+		return
+	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if id == "" {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID iklan tidak valid"})
@@ -224,7 +230,7 @@ func (h *APIHandler) MidtransWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mc := service.NewMidtransClient(h.store)
-	if strings.TrimSpace(payload.SignatureKey) != "" &&
+	if strings.TrimSpace(payload.SignatureKey) == "" ||
 		!mc.VerifySignature(payload.OrderID, payload.StatusCode, payload.GrossAmount, payload.SignatureKey) {
 		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Signature Midtrans tidak valid"})
 		return
