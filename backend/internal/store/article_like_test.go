@@ -3,6 +3,8 @@ package store
 import (
 	"path/filepath"
 	"testing"
+
+	"blog-backend/internal/model"
 )
 
 func TestFileStoreToggleArticleLike(t *testing.T) {
@@ -11,11 +13,18 @@ func TestFileStoreToggleArticleLike(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFileStore failed: %v", err)
 	}
-	arts, err := fs.ListArticles("", "")
-	if err != nil || len(arts) == 0 {
-		t.Fatalf("expected seeded articles, got %d err=%v", len(arts), err)
+	created, err := fs.CreateArticle(model.Article{
+		Title:    "Artikel Uji Like",
+		Slug:     "artikel-uji-like",
+		Summary:  "Ringkasan uji like",
+		Content:  "Konten uji like",
+		Category: "Development",
+		Status:   "published",
+	})
+	if err != nil {
+		t.Fatalf("CreateArticle failed: %v", err)
 	}
-	target := arts[0]
+	target := *created
 
 	count, liked, err := fs.ToggleArticleLike(target.Slug, "user:u-1")
 	if err != nil || !liked || count != 1 {

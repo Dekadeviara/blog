@@ -76,7 +76,7 @@ func (ps *PostgresStore) resetProductionSeedOnce() error {
 	var inserted string
 	err := ps.db.QueryRow(`
 		INSERT INTO schema_migrations (name)
-		VALUES ('clean_production_seed_v1')
+		VALUES ('clean_empty_production_v2')
 		ON CONFLICT (name) DO NOTHING
 		RETURNING name
 	`).Scan(&inserted)
