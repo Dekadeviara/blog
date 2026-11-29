@@ -384,13 +384,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           : Promise.resolve(null),
       ]);
 
-      if (rbacRes.status === 401 || rbacRes.status === 403) {
+      if (rbacRes.status === 401) {
+        onLogout();
+        onNavigate('/login');
+        return;
+      }
+      if (rbacRes.status === 403) {
         const errBody = await rbacRes.json().catch(() => ({}));
         const reason = typeof errBody?.error === 'string' && errBody.error ? ` (${errBody.error})` : '';
         throw new Error(
-          rbacRes.status === 403
-            ? `Akses ditolak${reason}. Pastikan login menggunakan akun Admin atau Super Admin.`
-            : `Sesi admin tidak valid atau sudah berakhir${reason}. Silakan login ulang.`
+          `Akses ditolak${reason}. Pastikan login menggunakan akun Admin atau Super Admin.`
         );
       }
 
