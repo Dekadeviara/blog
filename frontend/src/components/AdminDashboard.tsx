@@ -385,7 +385,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       ]);
 
       if (rbacRes.status === 401 || rbacRes.status === 403) {
-        throw new Error('Sesi admin tidak valid atau sudah berakhir. Silakan login ulang.');
+        const errBody = await rbacRes.json().catch(() => ({}));
+        const reason = typeof errBody?.error === 'string' && errBody.error ? ` (${errBody.error})` : '';
+        throw new Error(
+          rbacRes.status === 403
+            ? `Akses ditolak${reason}. Pastikan login menggunakan akun Admin atau Super Admin.`
+            : `Sesi admin tidak valid atau sudah berakhir${reason}. Silakan login ulang.`
+        );
       }
 
       const [statsJson, articlesJson, categoriesJson, rbacJson, usersJson, subsJson, adsJson, heroJson, paywallJson, seriesJson, memberOrdersJson, memberPlansJson] =
@@ -1481,13 +1487,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{error}</span>
               </div>
-              <button
-                type="button"
-                onClick={loadDashboardData}
-                className="min-h-[38px] px-4 py-1.5 rounded-full bg-white border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer self-start sm:self-auto"
-              >
-                Coba Lagi
-              </button>
+              <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onLogout();
+                    onNavigate('/login');
+                  }}
+                  className="min-h-[38px] px-4 py-1.5 rounded-full bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                >
+                  Login Ulang
+                </button>
+                <button
+                  type="button"
+                  onClick={loadDashboardData}
+                  className="min-h-[38px] px-4 py-1.5 rounded-full bg-white border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                >
+                  Coba Lagi
+                </button>
+              </div>
             </div>
           )}
 
