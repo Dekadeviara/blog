@@ -2138,6 +2138,38 @@ func (ps *PostgresStore) UpdateMembershipPlans(plans []model.MembershipPlan) ([]
 	return clean, nil
 }
 
+func (ps *PostgresStore) GetSponsorAdPackages() ([]model.SponsorAdPackage, error) {
+	var raw string
+	err := ps.db.QueryRow(`SELECT value FROM settings WHERE key = 'sponsor_ad_packages' LIMIT 1`).Scan(&raw)
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return DefaultSponsorAdPackages(), nil
+	}
+	var parsed []model.SponsorAdPackage
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		return DefaultSponsorAdPackages(), nil
+	}
+	return NormalizeSponsorAdPackages(parsed), nil
+}
+
+func (ps *PostgresStore) UpdateSponsorAdPackages(pkgs []model.SponsorAdPackage) ([]model.SponsorAdPackage, error) {
+	clean := NormalizeSponsorAdPackages(pkgs)
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return nil, err
+	}
+	_, err = ps.db.Exec(`
+		INSERT INTO settings (key, value, updated_at)
+		VALUES ('sponsor_ad_packages', $1, NOW())
+		ON CONFLICT (key) DO UPDATE SET
+			value = EXCLUDED.value,
+			updated_at = NOW()
+	`, string(raw))
+	if err != nil {
+		return nil, err
+	}
+	return clean, nil
+}
+
 func (ps *PostgresStore) CreateMembershipOrder(order model.MembershipOrder) (*model.MembershipOrder, error) {
 	now := time.Now().UTC()
 	if strings.TrimSpace(order.ID) == "" {

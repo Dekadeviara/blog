@@ -263,3 +263,17 @@ type MembershipOrder struct {
 	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
 	CreatedAt     time.Time  `json:"createdAt"`
 }
+
+type SponsorAdPackage struct {
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	Badge            string   `json:"badge"`
+	Price            int64    `json:"price"`
+	Weight           int      `json:"weight"`
+	MaxImpressions   int      `json:"maxImpressions"`
+	PlacementLabel   string   `json:"placementLabel"`
+	DefaultPlacement string   `json:"defaultPlacement"`
+	Features         []string `json:"features"`
+	Recommended      bool     `json:"recommended,omitempty"`
+	Enabled          bool     `json:"enabled"`
+}

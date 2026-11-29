@@ -289,3 +289,148 @@ func (fs *FileStore) IncrementSponsorAdClick(id string) (*model.SponsorAd, error
 	}
 	return nil, errors.New("iklan sponsor tidak ditemukan")
 }
+
+// DefaultSponsorAdPackages returns the default self-serve sponsor ad packages.
+func DefaultSponsorAdPackages() []model.SponsorAdPackage {
+	return []model.SponsorAdPackage{
+		{
+			ID:               "starter",
+			Name:             "Starter (Silver)",
+			Badge:            "Hemat",
+			Price:            1500000,
+			Weight:           1,
+			MaxImpressions:   5000,
+			PlacementLabel:   "In-Article Banner",
+			DefaultPlacement: "article_middle",
+			Features: []string{
+				"Tampil di tengah konten artikel",
+				"Kuota 5.000 Impressions / 30 hari",
+				"Link laporan klik & CTR real-time",
+			},
+			Enabled: true,
+		},
+		{
+			ID:               "pro",
+			Name:             "Pro (Gold)",
+			Badge:            "Paling Populer",
+			Price:            3500000,
+			Weight:           3,
+			MaxImpressions:   15000,
+			PlacementLabel:   "In-Article + Sidebar",
+			DefaultPlacement: "all",
+			Features: []string{
+				"Prioritas bobot rotasi 3x lebih sering",
+				"Kuota 15.000 Impressions / 30 hari",
+				"Semua penempatan (In-Article & Sidebar)",
+			},
+			Recommended: true,
+			Enabled:     true,
+		},
+		{
+			ID:               "enterprise",
+			Name:             "Enterprise (Platinum)",
+			Badge:            "Maksimal",
+			Price:            7000000,
+			Weight:           5,
+			MaxImpressions:   30000,
+			PlacementLabel:   "Seluruh Slot + Prioritas 5x",
+			DefaultPlacement: "all",
+			Features: []string{
+				"Prioritas bobot rotasi tertinggi (5x)",
+				"Kuota 30.000 Impressions / 30 hari",
+				"Eksposur penuh di seluruh slot blog",
+			},
+			Enabled: true,
+		},
+	}
+}
+
+// NormalizeSponsorAdPackages validates and cleans admin-configured sponsor ad packages.
+func NormalizeSponsorAdPackages(in []model.SponsorAdPackage) []model.SponsorAdPackage {
+	if len(in) == 0 {
+		return DefaultSponsorAdPackages()
+	}
+	seen := make(map[string]bool)
+	out := make([]model.SponsorAdPackage, 0, len(in))
+	for idx, item := range in {
+		id := strings.ToLower(strings.TrimSpace(item.ID))
+		if id == "" {
+			id = fmt.Sprintf("pkg-%d", idx+1)
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+
+		name := strings.TrimSpace(item.Name)
+		if name == "" {
+			name = fmt.Sprintf("Paket Iklan %d", idx+1)
+		}
+		price := item.Price
+		if price < 1000 {
+			price = 1000
+		}
+		weight := item.Weight
+		if weight < 1 {
+			weight = 1
+		}
+		if weight > 100 {
+			weight = 100
+		}
+		maxImp := item.MaxImpressions
+		if maxImp < 0 {
+			maxImp = 0
+		}
+		defPlace := strings.ToLower(strings.TrimSpace(item.DefaultPlacement))
+		if defPlace == "" {
+			defPlace = "all"
+		}
+		cleanFeatures := make([]string, 0, len(item.Features))
+		for _, f := range item.Features {
+			if tf := strings.TrimSpace(f); tf != "" {
+				cleanFeatures = append(cleanFeatures, tf)
+			}
+		}
+		out = append(out, model.SponsorAdPackage{
+			ID:               id,
+			Name:             name,
+			Badge:            strings.TrimSpace(item.Badge),
+			Price:            price,
+			Weight:           weight,
+			MaxImpressions:   maxImp,
+			PlacementLabel:   strings.TrimSpace(item.PlacementLabel),
+			DefaultPlacement: defPlace,
+			Features:         cleanFeatures,
+			Recommended:      item.Recommended,
+			Enabled:          item.Enabled,
+		})
+	}
+	if len(out) == 0 {
+		return DefaultSponsorAdPackages()
+	}
+	return out
+}
+
+func (fs *FileStore) GetSponsorAdPackages() ([]model.SponsorAdPackage, error) {
+	fs.mu.RLock()
+	defer fs.mu.RUnlock()
+	if len(fs.sponsorAdPackages) == 0 {
+		return DefaultSponsorAdPackages(), nil
+	}
+	out := make([]model.SponsorAdPackage, len(fs.sponsorAdPackages))
+	copy(out, fs.sponsorAdPackages)
+	return out, nil
+}
+
+func (fs *FileStore) UpdateSponsorAdPackages(pkgs []model.SponsorAdPackage) ([]model.SponsorAdPackage, error) {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	clean := NormalizeSponsorAdPackages(pkgs)
+	fs.sponsorAdPackages = clean
+	if data, err := json.MarshalIndent(clean, "", "  "); err == nil {
+		_ = os.WriteFile(fs.sponsorAdPackagesPath, data, 0644)
+	}
+	out := make([]model.SponsorAdPackage, len(clean))
+	copy(out, clean)
+	return out, nil
+}

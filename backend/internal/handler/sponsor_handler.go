@@ -120,6 +120,36 @@ func (h *APIHandler) ApplySponsorAd(w http.ResponseWriter, r *http.Request) {
 	}
 
 	pkg := resolveSponsorPackage(req.PackageName, req.Placement)
+	if storedPkgs, err := h.store.GetSponsorAdPackages(); err == nil && len(storedPkgs) > 0 {
+		rawNorm := strings.ToLower(strings.TrimSpace(req.PackageName))
+		var matched *model.SponsorAdPackage
+		for i := range storedPkgs {
+			if !storedPkgs[i].Enabled {
+				continue
+			}
+			if strings.EqualFold(storedPkgs[i].ID, rawNorm) || strings.EqualFold(storedPkgs[i].Name, rawNorm) {
+				matched = &storedPkgs[i]
+				break
+			}
+		}
+		if matched == nil {
+			for i := range storedPkgs {
+				if storedPkgs[i].Enabled {
+					matched = &storedPkgs[i]
+					break
+				}
+			}
+		}
+		if matched != nil {
+			pkg = sponsorPackageSpec{
+				Name:           matched.Name,
+				Price:          matched.Price,
+				Weight:         matched.Weight,
+				MaxImpressions: matched.MaxImpressions,
+				Placement:      normalizeSponsorPlacement(req.Placement, matched.DefaultPlacement),
+			}
+		}
+	}
 	now := time.Now().UTC()
 	adID := fmt.Sprintf("spad-%d", now.UnixNano())
 	orderID := fmt.Sprintf("SPONSOR-%d-%s", now.Unix(), strings.ToUpper(randomHexToken(3)))
@@ -440,6 +470,68 @@ func (h *APIHandler) AdminUpdateMidtransSettings(w http.ResponseWriter, r *http.
 		return
 	}
 	updated, err := h.store.UpdateMidtransSettings(req)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    updated,
+	})
+}
+
+// GetPublicSponsorPackages returns active self-serve sponsor ad packages configured by Admin.
+func (h *APIHandler) GetPublicSponsorPackages(w http.ResponseWriter, r *http.Request) {
+	pkgs, err := h.store.GetSponsorAdPackages()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	active := make([]model.SponsorAdPackage, 0, len(pkgs))
+	for _, p := range pkgs {
+		if p.Enabled {
+			active = append(active, p)
+		}
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    active,
+	})
+}
+
+// AdminGetSponsorPackages returns all sponsor ad packages for Admin configuration.
+func (h *APIHandler) AdminGetSponsorPackages(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+	pkgs, err := h.store.GetSponsorAdPackages()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    pkgs,
+	})
+}
+
+// AdminUpdateSponsorPackages updates sponsor ad package pricing, quotas, and weights.
+func (h *APIHandler) AdminUpdateSponsorPackages(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+	var req struct {
+		Packages []model.SponsorAdPackage `json:"packages"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format daftar paket iklan tidak valid"})
+		return
+	}
+	if len(req.Packages) == 0 {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Minimal harus ada 1 paket iklan"})
+		return
+	}
+	updated, err := h.store.UpdateSponsorAdPackages(req.Packages)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return

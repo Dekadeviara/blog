@@ -18,7 +18,7 @@ import {
   Save,
   AlertCircle,
 } from 'lucide-react';
-import type { SponsorAd, MembershipOrder, MembershipPlan, User } from '../types';
+import type { SponsorAd, MembershipOrder, MembershipPlan, SponsorAdPackage, User } from '../types';
 import { ROLE_LABELS } from '../types';
 
 interface AdminRevenuePanelProps {
@@ -89,7 +89,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
   onOpenReport,
   onNavigateTab,
 }) => {
-  const [subTab, setSubTab] = useState<'ledger' | 'plans'>('ledger');
+  const [subTab, setSubTab] = useState<'ledger' | 'plans' | 'ad_packages'>('ledger');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'sponsor' | 'member'>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'paid' | 'unpaid' | 'rejected'>('all');
   const [selectedPayerKey, setSelectedPayerKey] = useState<string | null>(null);
@@ -101,9 +101,28 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
   const [savingPlans, setSavingPlans] = useState(false);
   const [plansError, setPlansError] = useState('');
 
+  // Sponsor ad packages editor state (editable dynamically from DB)
+  const [adPkgDrafts, setAdPkgDrafts] = useState<SponsorAdPackage[]>([]);
+  const [savingAdPkgs, setSavingAdPkgs] = useState(false);
+  const [adPkgsError, setAdPkgsError] = useState('');
+
   useEffect(() => {
     setPlanDrafts(membershipPlans);
   }, [membershipPlans]);
+
+  useEffect(() => {
+    if (!token) return;
+    fetch('/api/admin/ads/packages', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (Array.isArray(json?.data)) {
+          setAdPkgDrafts(json.data);
+        }
+      })
+      .catch(() => {});
+  }, [token]);
 
   const userById = useMemo(() => {
     const map = new Map<string, User>();
@@ -384,6 +403,54 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
     ]);
   };
 
+  const handleSaveAdPackages = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adPkgDrafts.length === 0) {
+      setAdPkgsError('Minimal harus ada 1 paket iklan.');
+      return;
+    }
+    setSavingAdPkgs(true);
+    setAdPkgsError('');
+    try {
+      const res = await fetch('/api/admin/ads/packages', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ packages: adPkgDrafts }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal menyimpan paket iklan');
+      const saved: SponsorAdPackage[] = Array.isArray(json.data) ? json.data : adPkgDrafts;
+      setAdPkgDrafts(saved);
+      onToast('Harga & paket iklan sponsor berhasil disimpan ke database.');
+    } catch (err: unknown) {
+      setAdPkgsError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan paket iklan');
+    } finally {
+      setSavingAdPkgs(false);
+    }
+  };
+
+  const handleAddAdPackage = () => {
+    setAdPkgDrafts((prev) => [
+      ...prev,
+      {
+        id: `pkg-${Date.now().toString(36)}`,
+        name: 'Paket Iklan Baru',
+        badge: 'Custom',
+        price: 2000000,
+        weight: 2,
+        maxImpressions: 10000,
+        placementLabel: 'In-Article + Sidebar',
+        defaultPlacement: 'all',
+        features: ['Tayang di slot artikel & sidebar', 'Laporan klik & CTR real-time'],
+        recommended: false,
+        enabled: true,
+      },
+    ]);
+  };
+
   const handleExportCSV = () => {
     const header = [
       'Tanggal',
@@ -468,9 +535,258 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
           <SlidersHorizontal className="w-4 h-4" />
           <span>Atur Harga &amp; Paket Member ({planDrafts.length})</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('ad_packages')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+            subTab === 'ad_packages'
+              ? 'bg-[#0C111D] text-white'
+              : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
+          }`}
+        >
+          <Award className="w-4 h-4" />
+          <span>Atur Harga &amp; Paket Iklan ({adPkgDrafts.length})</span>
+        </button>
       </div>
 
-      {subTab === 'plans' ? (
+      {subTab === 'ad_packages' ? (
+        <form onSubmit={handleSaveAdPackages} className="space-y-4">
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-[#101828]">
+                Pengaturan Paket &amp; Harga Iklan Sponsor
+              </h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Semua harga, kuota tayangan, dan bobot rotasi disimpan di database. Perubahan langsung berlaku di modal Pasang Iklan &amp; tagihan Midtrans.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleAddAdPackage}
+                className="min-h-[38px] px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah Paket</span>
+              </button>
+              <button
+                type="submit"
+                disabled={savingAdPkgs}
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{savingAdPkgs ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+              </button>
+            </div>
+          </div>
+
+          {adPkgsError && (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-700 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{adPkgsError}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {adPkgDrafts.map((pkg, idx) => (
+              <div
+                key={pkg.id}
+                className={`bg-white rounded-2xl border p-4 space-y-3 ${
+                  pkg.enabled ? 'border-[#EAECF0]' : 'border-dashed border-[#D0D5DD] opacity-75'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F2F4F7]">
+                  <span className="text-[11px] font-mono text-[#667085]">ID: {pkg.id}</span>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#344054] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(pkg.recommended)}
+                        onChange={(e) =>
+                          setAdPkgDrafts((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, recommended: e.target.checked } : item
+                            )
+                          )
+                        }
+                        className="rounded border-[#D0D5DD]"
+                      />
+                      <span>Populer</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#344054] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pkg.enabled}
+                        onChange={(e) =>
+                          setAdPkgDrafts((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, enabled: e.target.checked } : item
+                            )
+                          )
+                        }
+                        className="rounded border-[#D0D5DD]"
+                      />
+                      <span>Aktif</span>
+                    </label>
+                    {adPkgDrafts.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAdPkgDrafts((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                        aria-label={`Hapus paket ${pkg.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#475467] mb-1">
+                    Nama Paket
+                  </label>
+                  <input
+                    type="text"
+                    value={pkg.name}
+                    onChange={(e) =>
+                      setAdPkgDrafts((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                      )
+                    }
+                    className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#475467] mb-1">
+                      Harga (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={1000}
+                      step={50000}
+                      value={pkg.price}
+                      onChange={(e) =>
+                        setAdPkgDrafts((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, price: Number(e.target.value) || 0 } : item
+                          )
+                        )
+                      }
+                      className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#475467] mb-1">
+                      Kuota Tayang
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1000}
+                      value={pkg.maxImpressions}
+                      onChange={(e) =>
+                        setAdPkgDrafts((prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, maxImpressions: Number(e.target.value) || 0 }
+                              : item
+                          )
+                        )
+                      }
+                      className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#475467] mb-1">
+                      Bobot Rotasi (x)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={pkg.weight}
+                      onChange={(e) =>
+                        setAdPkgDrafts((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, weight: Number(e.target.value) || 1 } : item
+                          )
+                        )
+                      }
+                      className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#475467] mb-1">
+                      Badge / Tier
+                    </label>
+                    <input
+                      type="text"
+                      value={pkg.badge}
+                      onChange={(e) =>
+                        setAdPkgDrafts((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, badge: e.target.value } : item
+                          )
+                        )
+                      }
+                      placeholder="cth: Gold / Populer"
+                      className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#475467] mb-1">
+                    Label Penempatan
+                  </label>
+                  <input
+                    type="text"
+                    value={pkg.placementLabel}
+                    onChange={(e) =>
+                      setAdPkgDrafts((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, placementLabel: e.target.value } : item
+                        )
+                      )
+                    }
+                    placeholder="cth: In-Article + Sidebar"
+                    className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#475467] mb-1">
+                    Fitur Paket (1 baris per poin)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={(pkg.features || []).join('\n')}
+                    onChange={(e) =>
+                      setAdPkgDrafts((prev) =>
+                        prev.map((item, i) =>
+                          i === idx
+                            ? { ...item, features: e.target.value.split('\n') }
+                            : item
+                        )
+                      )
+                    }
+                    className="w-full px-3 py-2 text-xs border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none resize-none"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </form>
+      ) : subTab === 'plans' ? (
         <form onSubmit={handleSavePlans} className="space-y-4">
           <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>

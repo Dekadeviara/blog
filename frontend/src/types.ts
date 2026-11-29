@@ -395,3 +395,17 @@ export interface HeroBannerSettings {
   selectionMode: 'auto_category' | 'auto_all' | 'manual';
   selectedSlugs: string[];
 }
+
+export interface SponsorAdPackage {
+  id: string;
+  name: string;
+  badge: string;
+  price: number;
+  weight: number;
+  maxImpressions: number;
+  placementLabel: string;
+  defaultPlacement: 'all' | AdPlacement;
+  features: string[];
+  recommended?: boolean;
+  enabled: boolean;
+}

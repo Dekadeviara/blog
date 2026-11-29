@@ -17,7 +17,7 @@ import {
   Upload,
   Image as ImageIcon,
 } from 'lucide-react';
-import type { SponsorAd, AdPlacement } from '../types';
+import type { SponsorAd, AdPlacement, SponsorAdPackage } from '../types';
 import { AD_PLACEMENT_OPTIONS } from '../types';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 import { saveSponsorHistoryItem } from '../utils/sponsorHistory';
@@ -128,6 +128,27 @@ const BANNER_PRESETS = [
 const INPUT_CLASS =
   'w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 text-base sm:text-sm bg-white border border-[#D0D5DD] rounded-xl focus:border-[#101828] focus:ring-1 focus:ring-[#101828]/15 outline-none text-[#101828] placeholder-[#98A2B3] transition-colors';
 
+function toPackageOption(p: SponsorAdPackage): PackageOption {
+  const formattedPrice = `Rp ${new Intl.NumberFormat('id-ID').format(p.price)}`;
+  const quotaLabel =
+    p.maxImpressions > 0
+      ? `${new Intl.NumberFormat('id-ID').format(p.maxImpressions)} Views`
+      : 'Unlimited Views';
+  return {
+    id: p.id,
+    name: p.name,
+    tier: p.badge || p.id,
+    price: p.price,
+    priceLabel: formattedPrice,
+    quotaLabel,
+    placementLabel: p.placementLabel || 'Slot Iklan',
+    defaultPlacement: p.defaultPlacement || 'all',
+    weightLabel: `Bobot ${p.weight}x`,
+    popular: Boolean(p.recommended),
+    features: Array.isArray(p.features) ? p.features : [],
+  };
+}
+
 export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
   isOpen,
   authToken = '',
@@ -136,6 +157,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
   onOpenReport,
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [packages, setPackages] = useState<PackageOption[]>(PACKAGES);
   const [selectedPkg, setSelectedPkg] = useState<PackageOption>(PACKAGES[1]);
 
   // Form fields
@@ -168,7 +190,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
   const [paidSuccess, setPaidSuccess] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Sync Midtrans client key dynamically from DB (/api/settings/public)
+  // Sync Midtrans client key & dynamic ad packages from DB when modal opens
   useEffect(() => {
     if (!isOpen) return;
     fetch('/api/settings/public')
@@ -179,6 +201,18 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
             json.clientKey,
             json.snapJsUrl || 'https://app.sandbox.midtrans.com/snap/snap.js'
           );
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/ads/packages')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const list: SponsorAdPackage[] = Array.isArray(json?.data) ? json.data : [];
+        if (list.length > 0) {
+          const mapped = list.map(toPackageOption);
+          setPackages(mapped);
+          setSelectedPkg((prev) => mapped.find((m) => m.id === prev.id) || mapped[0]);
         }
       })
       .catch(() => {});
@@ -461,7 +495,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
           {/* STEP 1: PILIH PAKET */}
           {step === 1 && !paidSuccess && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2.5 sm:pt-1">
-              {PACKAGES.map((pkg) => {
+              {packages.map((pkg) => {
                 const isSelected = selectedPkg.id === pkg.id;
                 return (
                   <div

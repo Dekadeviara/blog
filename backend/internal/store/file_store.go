@@ -81,6 +81,8 @@ type Store interface {
 
 	GetMembershipPlans() ([]model.MembershipPlan, error)
 	UpdateMembershipPlans(plans []model.MembershipPlan) ([]model.MembershipPlan, error)
+	GetSponsorAdPackages() ([]model.SponsorAdPackage, error)
+	UpdateSponsorAdPackages(pkgs []model.SponsorAdPackage) ([]model.SponsorAdPackage, error)
 	CreateMembershipOrder(order model.MembershipOrder) (*model.MembershipOrder, error)
 	ListMembershipOrders() ([]model.MembershipOrder, error)
 	ListMembershipOrdersByUser(userID string) ([]model.MembershipOrder, error)
@@ -159,18 +161,20 @@ type FileStore struct {
 	paywallSettingsPath  string
 	adSettingsPath       string
 	midtransSettingsPath string
-	sponsorAdsPath       string
-	membershipPlansPath  string
-	membershipOrdersPath string
-	articleLikesPath     string
-	articles             []model.Article
-	users                []model.User
-	subscribers          []model.Subscriber
-	categories           []model.Category
-	rbac                 model.RolePermissionsMap
-	ads                  []model.AdBanner
-	sponsorAds           []model.SponsorAd
-	membershipPlans      []model.MembershipPlan
+	sponsorAdsPath        string
+	sponsorAdPackagesPath string
+	membershipPlansPath   string
+	membershipOrdersPath  string
+	articleLikesPath      string
+	articles              []model.Article
+	users                 []model.User
+	subscribers           []model.Subscriber
+	categories            []model.Category
+	rbac                  model.RolePermissionsMap
+	ads                   []model.AdBanner
+	sponsorAds            []model.SponsorAd
+	sponsorAdPackages     []model.SponsorAdPackage
+	membershipPlans       []model.MembershipPlan
 	membershipOrders     []model.MembershipOrder
 	articleLikes         map[string]map[string]bool
 	heroSettings         model.HeroBannerSettings
@@ -265,8 +269,9 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		paywallSettingsPath:  filepath.Join(dir, "paywall_settings.json"),
 		adSettingsPath:       filepath.Join(dir, "ad_settings.json"),
 		midtransSettingsPath: filepath.Join(dir, "midtrans_settings.json"),
-		sponsorAdsPath:       filepath.Join(dir, "sponsor_ads.json"),
-		membershipPlansPath:  filepath.Join(dir, "membership_plans.json"),
+		sponsorAdsPath:        filepath.Join(dir, "sponsor_ads.json"),
+		sponsorAdPackagesPath: filepath.Join(dir, "sponsor_ad_packages.json"),
+		membershipPlansPath:   filepath.Join(dir, "membership_plans.json"),
 		membershipOrdersPath: filepath.Join(dir, "membership_orders.json"),
 		articleLikesPath:     filepath.Join(dir, "article_likes.json"),
 		articles:             []model.Article{},
@@ -276,6 +281,7 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		rbac:                 DefaultRBACMatrix(),
 		ads:                  []model.AdBanner{},
 		sponsorAds:           []model.SponsorAd{},
+		sponsorAdPackages:    DefaultSponsorAdPackages(),
 		membershipPlans:      DefaultMembershipPlans(),
 		membershipOrders:     []model.MembershipOrder{},
 		articleLikes:         make(map[string]map[string]bool),
@@ -423,6 +429,13 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 
 	if data, err := os.ReadFile(fs.sponsorAdsPath); err == nil {
 		_ = json.Unmarshal(data, &fs.sponsorAds)
+	}
+
+	if data, err := os.ReadFile(fs.sponsorAdPackagesPath); err == nil {
+		var loaded []model.SponsorAdPackage
+		if err := json.Unmarshal(data, &loaded); err == nil {
+			fs.sponsorAdPackages = NormalizeSponsorAdPackages(loaded)
+		}
 	}
 
 	if data, err := os.ReadFile(fs.membershipPlansPath); err == nil {
