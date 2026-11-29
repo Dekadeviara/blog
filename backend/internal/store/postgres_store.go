@@ -1,0 +1,2237 @@
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"blog-backend/internal/auth"
+	"blog-backend/internal/model"
+
+	_ "github.com/lib/pq"
+)
+
+type PostgresStore struct {
+	db *sql.DB
+}
+
+func NewPostgresStore(connStr string) (*PostgresStore, error) {
+	db, err := sql.Open("postgres", connStr)
+	if err != nil {
+		return nil, fmt.Errorf("gagal membuka koneksi postgres: %w", err)
+	}
+
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(5)
+	db.SetConnMaxLifetime(5 * time.Minute)
+
+	if err := db.Ping(); err != nil {
+		return nil, fmt.Errorf("gagal ping postgres: %w", err)
+	}
+
+	ps := &PostgresStore{db: db}
+	if err := ps.migrate(); err != nil {
+		return nil, fmt.Errorf("gagal migrasi skema tabel: %w", err)
+	}
+
+	if err := ps.seedIfEmpty(); err != nil {
+		return nil, fmt.Errorf("gagal seeding artikel awal: %w", err)
+	}
+
+	if err := ps.seedDemoSeriesIfNeeded(); err != nil {
+		return nil, fmt.Errorf("gagal seeding demo series: %w", err)
+	}
+
+	if err := ps.seedUsersIfEmpty(); err != nil {
+		return nil, fmt.Errorf("gagal seeding user awal: %w", err)
+	}
+
+	if err := ps.seedCategoriesIfEmpty(); err != nil {
+		return nil, fmt.Errorf("gagal seeding kategori awal: %w", err)
+	}
+
+	if err := ps.seedRBACIfEmpty(); err != nil {
+		return nil, fmt.Errorf("gagal seeding RBAC awal: %w", err)
+	}
+
+	if err := ps.seedAdsIfEmpty(); err != nil {
+		return nil, fmt.Errorf("gagal seeding iklan awal: %w", err)
+	}
+
+	return ps, nil
+}
+
+func (ps *PostgresStore) migrate() error {
+	query := `
+	CREATE TABLE IF NOT EXISTS articles (
+		id VARCHAR(64) PRIMARY KEY,
+		title VARCHAR(255) NOT NULL,
+		slug VARCHAR(255) UNIQUE NOT NULL,
+		summary TEXT NOT NULL,
+		content TEXT NOT NULL,
+		category VARCHAR(100) NOT NULL,
+		author_name VARCHAR(100) NOT NULL,
+		author_role VARCHAR(100) NOT NULL,
+		author_avatar TEXT NOT NULL,
+		author_bio TEXT NOT NULL,
+		cover_image TEXT NOT NULL,
+		read_time VARCHAR(50) NOT NULL,
+		views INT DEFAULT 0,
+		key_points JSONB DEFAULT '[]'::jsonb,
+		tags JSONB DEFAULT '[]'::jsonb,
+		featured BOOLEAN DEFAULT FALSE,
+		published_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_articles_slug ON articles(slug);
+	CREATE INDEX IF NOT EXISTS idx_articles_category ON articles(category);
+	CREATE INDEX IF NOT EXISTS idx_articles_published_at ON articles(published_at DESC);
+
+	CREATE TABLE IF NOT EXISTS users (
+		id VARCHAR(64) PRIMARY KEY,
+		name VARCHAR(120) NOT NULL,
+		email VARCHAR(160) UNIQUE NOT NULL,
+		password_hash TEXT NOT NULL,
+		role VARCHAR(32) NOT NULL DEFAULT 'pembaca',
+		status VARCHAR(32) NOT NULL DEFAULT 'active',
+		avatar TEXT NOT NULL DEFAULT '',
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+		last_login_at TIMESTAMP WITH TIME ZONE
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+
+	CREATE TABLE IF NOT EXISTS subscribers (
+		id VARCHAR(64) PRIMARY KEY,
+		email VARCHAR(160) UNIQUE NOT NULL,
+		source VARCHAR(50) NOT NULL DEFAULT 'web',
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
+	CREATE TABLE IF NOT EXISTS categories (
+		id VARCHAR(64) PRIMARY KEY,
+		name VARCHAR(100) UNIQUE NOT NULL,
+		slug VARCHAR(120) UNIQUE NOT NULL,
+		description TEXT NOT NULL DEFAULT '',
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
+	CREATE TABLE IF NOT EXISTS role_permissions (
+		role VARCHAR(32) PRIMARY KEY,
+		permissions JSONB NOT NULL DEFAULT '[]'::jsonb,
+		updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
+	CREATE TABLE IF NOT EXISTS schema_migrations (
+		name VARCHAR(120) PRIMARY KEY,
+		applied_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
+	CREATE TABLE IF NOT EXISTS site_settings (
+		key VARCHAR(64) PRIMARY KEY,
+		value JSONB NOT NULL,
+		updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
+	CREATE TABLE IF NOT EXISTS settings (
+		key VARCHAR(64) PRIMARY KEY,
+		value TEXT NOT NULL,
+		updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
+	ALTER TABLE settings ALTER COLUMN key TYPE VARCHAR(64);
+
+	INSERT INTO settings (key, value) VALUES
+		('free_article_limit', '10'),
+		('enable_paywall', 'true'),
+		('midtrans_merchant_id', 'G098935550'),
+		('midtrans_client_key', 'SB-Mid-client-m5l0_wQCmxM0mOBG'),
+		('midtrans_server_key', 'SB-Mid-server-lFU0nRa_FT2XS9EPEUd8APgt'),
+		('midtrans_is_production', 'false'),
+		('ad_rotation_mode', 'weighted')
+	ON CONFLICT (key) DO NOTHING;
+
+	CREATE TABLE IF NOT EXISTS ads (
+		id VARCHAR(64) PRIMARY KEY,
+		sponsor_name VARCHAR(150) NOT NULL,
+		pic_name VARCHAR(100) NOT NULL,
+		email VARCHAR(150) NOT NULL,
+		whatsapp VARCHAR(50) NOT NULL,
+		title VARCHAR(200) NOT NULL,
+		description TEXT DEFAULT '',
+		image_url TEXT NOT NULL,
+		target_url TEXT NOT NULL,
+		placement VARCHAR(50) DEFAULT 'in-article',
+		package_name VARCHAR(50) NOT NULL,
+		price BIGINT NOT NULL,
+		weight INT DEFAULT 1,
+		max_impressions INT DEFAULT 5000,
+		impressions INT DEFAULT 0,
+		clicks INT DEFAULT 0,
+		status VARCHAR(30) DEFAULT 'pending',
+		payment_status VARCHAR(30) DEFAULT 'unpaid',
+		order_id VARCHAR(64) UNIQUE,
+		snap_token TEXT DEFAULT '',
+		secret_token VARCHAR(64) UNIQUE NOT NULL,
+		start_date TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+		end_date TIMESTAMP WITH TIME ZONE,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_ads_active_placement ON ads(status, placement);
+	CREATE INDEX IF NOT EXISTS idx_ads_secret_token ON ads(secret_token);
+
+	CREATE TABLE IF NOT EXISTS ad_banners (
+		id VARCHAR(64) PRIMARY KEY,
+		title VARCHAR(255) NOT NULL,
+		description TEXT NOT NULL DEFAULT '',
+		image_url TEXT NOT NULL,
+		target_url TEXT NOT NULL,
+		open_new_tab BOOLEAN NOT NULL DEFAULT TRUE,
+		cta_text VARCHAR(120) NOT NULL DEFAULT 'Kunjungi Link',
+		placements JSONB NOT NULL DEFAULT '["landing_popup"]'::jsonb,
+		size_preset VARCHAR(64) NOT NULL DEFAULT 'large_85',
+		desktop_width VARCHAR(64) NOT NULL DEFAULT '88vw',
+		desktop_height VARCHAR(64) NOT NULL DEFAULT '82vh',
+		alignment VARCHAR(32) NOT NULL DEFAULT 'center',
+		object_fit VARCHAR(32) NOT NULL DEFAULT 'cover',
+		frequency VARCHAR(32) NOT NULL DEFAULT 'once_per_session',
+		middle_after_paragraph INT NOT NULL DEFAULT 2,
+		target_category VARCHAR(120) NOT NULL DEFAULT '',
+		priority INT NOT NULL DEFAULT 50,
+		is_active BOOLEAN NOT NULL DEFAULT TRUE,
+		impressions INT NOT NULL DEFAULT 0,
+		clicks INT NOT NULL DEFAULT 0,
+		closes INT NOT NULL DEFAULT 0,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+		updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
+	CREATE TABLE IF NOT EXISTS ad_events (
+		id VARCHAR(64) PRIMARY KEY,
+		ad_id VARCHAR(64) NOT NULL,
+		event_type VARCHAR(32) NOT NULL,
+		placement VARCHAR(64) NOT NULL DEFAULT '',
+		article_slug VARCHAR(255) NOT NULL DEFAULT '',
+		page_path VARCHAR(255) NOT NULL DEFAULT '',
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_ad_events_ad_id ON ad_events(ad_id);
+
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS status VARCHAR(32) NOT NULL DEFAULT 'published';
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS submitted_by VARCHAR(64) NOT NULL DEFAULT '';
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS review_note TEXT NOT NULL DEFAULT '';
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS series_slug VARCHAR(160) NOT NULL DEFAULT '';
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS series_title VARCHAR(255) NOT NULL DEFAULT '';
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS series_order INT NOT NULL DEFAULT 0;
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS is_paid BOOLEAN NOT NULL DEFAULT FALSE;
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS likes INT NOT NULL DEFAULT 0;
+	CREATE TABLE IF NOT EXISTS article_likes (
+		article_id VARCHAR(64) NOT NULL,
+		actor_key VARCHAR(120) NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+		PRIMARY KEY (article_id, actor_key)
+	);
+	CREATE INDEX IF NOT EXISTS idx_article_likes_actor ON article_likes(actor_key);
+	ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_tier VARCHAR(32) NOT NULL DEFAULT 'free';
+	ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_expires_at TIMESTAMP WITH TIME ZONE;
+	CREATE TABLE IF NOT EXISTS membership_orders (
+		id VARCHAR(64) PRIMARY KEY,
+		user_id VARCHAR(64) NOT NULL,
+		user_name VARCHAR(150) NOT NULL DEFAULT '',
+		user_email VARCHAR(200) NOT NULL DEFAULT '',
+		plan_id VARCHAR(64) NOT NULL,
+		plan_name VARCHAR(150) NOT NULL,
+		duration_days INT NOT NULL DEFAULT 30,
+		amount BIGINT NOT NULL DEFAULT 0,
+		payment_status VARCHAR(32) NOT NULL DEFAULT 'unpaid',
+		order_id VARCHAR(120) UNIQUE NOT NULL,
+		snap_token TEXT NOT NULL DEFAULT '',
+		paid_at TIMESTAMP WITH TIME ZONE,
+		expires_at TIMESTAMP WITH TIME ZONE,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_membership_orders_user_id ON membership_orders(user_id);
+	CREATE INDEX IF NOT EXISTS idx_membership_orders_order_id ON membership_orders(order_id);
+	ALTER TABLE ads ADD COLUMN IF NOT EXISTS submitted_by VARCHAR(64) NOT NULL DEFAULT '';
+	CREATE INDEX IF NOT EXISTS idx_ads_submitted_by ON ads(submitted_by);
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS open_on_close BOOLEAN NOT NULL DEFAULT FALSE;
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS mobile_image_url TEXT NOT NULL DEFAULT '';
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS use_custom_position BOOLEAN NOT NULL DEFAULT FALSE;
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS canvas_x DOUBLE PRECISION NOT NULL DEFAULT 50;
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS canvas_y DOUBLE PRECISION NOT NULL DEFAULT 50;
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS aspect_ratio VARCHAR(32) NOT NULL DEFAULT 'free';
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS popup_backdrop BOOLEAN NOT NULL DEFAULT TRUE;
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS target_article_slugs JSONB NOT NULL DEFAULT '[]'::jsonb;
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS sponsor_name VARCHAR(150) NOT NULL DEFAULT '';
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS weight INT NOT NULL DEFAULT 1;
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS max_impressions INT NOT NULL DEFAULT 0;
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS start_date TIMESTAMP WITH TIME ZONE;
+	ALTER TABLE ad_banners ADD COLUMN IF NOT EXISTS end_date TIMESTAMP WITH TIME ZONE;
+	CREATE INDEX IF NOT EXISTS idx_ad_banners_active_weight ON ad_banners(is_active, weight, max_impressions);
+	CREATE INDEX IF NOT EXISTS idx_articles_status ON articles(status);
+	CREATE INDEX IF NOT EXISTS idx_articles_series_slug ON articles(series_slug, series_order);
+	`
+	_, err := ps.db.Exec(query)
+	if err != nil {
+		return err
+	}
+	_, _ = ps.db.Exec(`
+		UPDATE articles SET category = 'Development' WHERE category = 'Teknologi & Inovasi';
+		UPDATE articles SET category = 'Product' WHERE category = 'Studi Kasus';
+		UPDATE articles SET category = 'Customer Support' WHERE category = 'Insight Bisnis';
+		UPDATE articles SET category = 'Design' WHERE category = 'Kabar Perusahaan';
+		UPDATE articles SET status = 'published' WHERE status IS NULL OR status = '';
+		UPDATE users SET role = 'super_admin' WHERE LOWER(email) = 'admin@gmail.com' AND role = 'admin';
+		UPDATE users SET role = 'admin' WHERE role = 'editor';
+		UPDATE users SET role = 'penulis' WHERE role = 'author';
+		UPDATE users SET role = 'pembaca' WHERE role = 'member';
+		UPDATE role_permissions SET permissions = '["articles:create"]'::jsonb WHERE role = 'pembaca' AND permissions = '[]'::jsonb;
+		WITH ins AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('grant_ads_manage_to_admin_v1')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE role_permissions
+		SET permissions = permissions || '["ads:manage"]'::jsonb
+		FROM ins
+		WHERE role_permissions.role IN ('super_admin', 'admin')
+		  AND NOT (role_permissions.permissions ? 'ads:manage');
+
+		WITH upd_adt AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('refresh_adt_seed_ads_v2')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE ad_banners
+		SET
+			title = CASE
+				WHEN id = 'ad-dagang-landing-popup' THEN 'PT Aplikasi Dagang Teknologi — Jasa Pembuatan Website & Software'
+				ELSE 'Aplikasi Dagang Teknologi — Jasa Pembuatan Website & Aplikasi Custom'
+			END,
+			description = CASE
+				WHEN id = 'ad-dagang-landing-popup' THEN 'Jasa pembuatan website company profile, toko online, aplikasi custom, SEO & server VPS untuk UMKM hingga perusahaan.'
+				ELSE 'Dipercaya 500+ perusahaan di seluruh Indonesia. Konsultasikan website & sistem bisnis Anda sekarang.'
+			END,
+			image_url = CASE
+				WHEN id = 'ad-dagang-landing-popup' THEN '/ads/aplikasi-dagang-popup.webp'
+				ELSE '/ads/aplikasi-dagang-banner.webp'
+			END,
+			cta_text = CASE
+				WHEN id = 'ad-dagang-landing-popup' THEN 'Kunjungi aplikasidagang.co.id'
+				ELSE 'Lihat Layanan'
+			END,
+			object_fit = 'contain',
+			desktop_width = CASE WHEN id = 'ad-dagang-landing-popup' THEN '86vw' ELSE desktop_width END
+		FROM upd_adt
+		WHERE ad_banners.id IN ('ad-dagang-landing-popup', 'ad-dagang-article-banner');
+
+		WITH upd_freq AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('set_landing_popup_always_v3')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE ad_banners
+		SET frequency = 'always'
+		FROM upd_freq
+		WHERE ad_banners.id = 'ad-dagang-landing-popup';
+
+		WITH upd_landing AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('use_real_landing_page_v4')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE ad_banners
+		SET
+			image_url = '/ads/aplikasi-dagang-landing.webp',
+			description = 'Tampilan langsung landing page resmi aplikasidagang.co.id.',
+			object_fit = 'contain'
+		FROM upd_landing
+		WHERE ad_banners.id = 'ad-dagang-landing-popup';
+
+		WITH upd_ooc AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('enable_open_on_close_v5')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE ad_banners
+		SET open_on_close = TRUE
+		FROM upd_ooc
+		WHERE ad_banners.id = 'ad-dagang-landing-popup';
+
+		WITH upd_fit AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('fit_landing_popup_frame_v6')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE ad_banners
+		SET
+			size_preset = 'compact_landing',
+			desktop_width = '920px',
+			desktop_height = 'auto',
+			object_fit = 'cover'
+		FROM upd_fit
+		WHERE ad_banners.id = 'ad-dagang-landing-popup';
+
+		WITH upd_mob AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('set_mobile_landing_image_v7')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE ad_banners
+		SET mobile_image_url = '/ads/aplikasi-dagang-landing-mobile.webp'
+		FROM upd_mob
+		WHERE ad_banners.id = 'ad-dagang-landing-popup';
+
+		WITH upd_prio AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('lower_seed_ad_priority_v8')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE ad_banners
+		SET priority = 50
+		FROM upd_prio
+		WHERE ad_banners.id IN ('ad-dagang-landing-popup', 'ad-dagang-article-banner');
+
+		WITH upd_popup_freq AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('set_landing_popup_once_per_session_v9')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE ad_banners
+		SET frequency = 'once_per_session'
+		FROM upd_popup_freq
+		WHERE (ad_banners.id = 'ad-dagang-landing-popup' OR ad_banners.placements ? 'landing_popup')
+			AND ad_banners.frequency = 'always';
+
+		WITH sync_profiles AS (
+			INSERT INTO schema_migrations (name)
+			VALUES ('sync_article_author_profiles_v10')
+			ON CONFLICT (name) DO NOTHING
+			RETURNING name
+		)
+		UPDATE articles
+		SET
+			author_name = CASE WHEN u.name <> '' THEN u.name ELSE articles.author_name END,
+			author_avatar = CASE WHEN u.avatar <> '' THEN u.avatar ELSE articles.author_avatar END
+		FROM users u, sync_profiles
+		WHERE articles.submitted_by = u.id;
+	`)
+	return err
+}
+
+func demoSeriesArticles() []model.Article {
+	now := time.Now().UTC()
+	seriesSlug := "panduan-membangun-bisnis-saas"
+	seriesTitle := "Panduan Lengkap Membangun Bisnis SaaS dari Nol hingga Profit"
+
+	chapters := []struct {
+		id       string
+		order    int
+		isPaid   bool
+		title    string
+		slug     string
+		summary  string
+		readTime string
+		views    int
+		cover    string
+		content  string
+	}{
+		{
+			id:       "art-series-saas-1",
+			order:    1,
+			isPaid:   false,
+			title:    "Part 1: Validasi Masalah & Menemukan Niche SaaS yang Benar-Benar Dibayar",
+			slug:     "panduan-bisnis-saas-part-1",
+			summary:  "Langkah pertama membangun SaaS bukan menulis kode, melainkan memvalidasi apakah masalah target pasar cukup mahal untuk diselesaikan lewat software berlangganan.",
+			readTime: "6 min read",
+			views:    1840,
+			cover:    "https://images.unsplash.com/photo-1553877522-43269d4ea984?auto=format&fit=crop&w=1200&q=80",
+			content: `Banyak founder teknis terjebak membangun produk selama enam bulan sebelum berbicara dengan satu pun calon pelanggan berbayar. Akibatnya, ketika aplikasi akhirnya dirilis, pasar ternyata tidak menganggap masalah tersebut cukup mendesak untuk dibayar setiap bulan.
+
+Di part pembuka series ini, kita membedah metode validasi 14 hari tanpa menulis backend produksi. Fokus utamanya adalah memisahkan antara keluhan sopan ("ide ini bagus") dengan komitmen nyata ("kapan saya bisa pakai dan bayar?").
+
+## 1. Mengidentifikasi Masalah Berbiaya Tinggi
+Software B2B maupun prosumer mudah terjual jika ia menyentuh salah satu dari tiga pemicu utama: menghemat jam kerja tim secara langsung, mempercepat masuknya omzet, atau mencegah kebocoran biaya operasional akibat human error.
+
+Cari proses yang saat ini masih dijalankan memakai kombinasi spreadsheet raksasa, chat WhatsApp yang tercecer, dan rekap manual setiap akhir pekan. Semakin berulang dan membosankan alur kerjanya, semakin kuat alasan bisnis membayar biaya langganan bulanan.
+
+## 2. Teknik Wawancara 5 Pertanyaan Inti
+Alih-alih melakukan demo fitur khayalan, tanyakan bagaimana mereka menyelesaikan pekerjaan itu minggu lalu, berapa lama waktu yang terbuang, dan alat apa saja yang sudah pernah dicoba lalu ditinggalkan.
+
+Setelah mengantongi minimal 10 wawancara konsisten, rangkum satu kalimat proposisi nilai yang spesifik untuk satu segmen industri sebelum melangkah ke perancangan MVP di Part 2.`,
+		},
+		{
+			id:       "art-series-saas-2",
+			order:    2,
+			isPaid:   false,
+			title:    "Part 2: Merancang MVP Ramping yang Siap Dipakai Pelanggan Pertama",
+			slug:     "panduan-bisnis-saas-part-2",
+			summary:  "Cara memangkas 80% fitur tidak penting agar produk versi pertama bisa rilis dalam hitungan minggu tanpa mengorbankan keandalan alur inti.",
+			readTime: "7 min read",
+			views:    1420,
+			cover:    "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1200&q=80",
+			content: `Setelah validasi masalah di Part 1 terasa cukup kuat, tantangan berikutnya adalah menjaga lingkup MVP tetap tajam. Musuh terbesar SaaS tahap awal bukan kekurangan fitur, melainkan kerumitan berlebih yang menunda peluncuran.
+
+MVP yang sehat cukup menyelesaikan satu alur kerja end-to-end dengan hasil yang dapat dipercaya pengguna. Modul tambahan seperti analitik lanjutan, kustomisasi tema, atau integrasi pihak ketiga bisa menyusul setelah ada pengguna aktif harian.
+
+## Menentukan Batas Tegas Fitur Inti
+Tuliskan seluruh ide fitur di papan tulis, lalu coret semua item yang masih bisa ditangani sementara secara manual di belakang layar oleh tim Anda sendiri. Pendekatan concierge ini membuat aplikasi lebih cepat live sekaligus memberi Anda wawasan perilaku user yang autentik.
+
+Pastikan fondasi autentikasi, isolasi data antar-tenant, serta mekanisme ekspor laporan dasar sudah rapi sejak awal agar pengguna merasa aman menaruh data operasional mereka.
+
+## Checklist Kesiapan Rilis Pilot
+Uji skenario terpenting bersama tiga pengguna percontohan sambil mengamati layar mereka tanpa banyak memberi petunjuk. Setiap kali mereka ragu menekan tombol, catat sebagai utang UX yang harus dirapikan sebelum masuk ke strategi monetisasi di Part 3.`,
+		},
+		{
+			id:       "art-series-saas-3",
+			order:    3,
+			isPaid:   true,
+			title:    "Part 3: Strategi Pricing Tier, Value Metric & Paywall yang Mengonversi",
+			slug:     "panduan-bisnis-saas-part-3",
+			summary:  "Membahas arsitektur paket harga Starter, Pro, dan Enterprise, memilih value metric yang tumbuh bersama pelanggan, serta menaikkan konversi trial ke berbayar.",
+			readTime: "8 min read",
+			views:    1190,
+			cover:    "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=1200&q=80",
+			content: `Menentukan harga terlalu murah di awal adalah kesalahan klasik yang membuat bisnis SaaS sulit mendanai akuisisi pelanggan baru dan dukungan teknis. Harga bukan sekadar penjumlahan biaya server, melainkan cerminan nilai bisnis yang Anda hematkan bagi klien.
+
+Pada chapter berbayar pertama ini, kita menyusun kerangka penentuan harga berbasis value metric agar pendapatan rata-rata per akun ikut bertumbuh seiring berkembangnya bisnis pelanggan Anda.
+
+## Memilih Value Metric yang Adil dan Skalabel
+Hindari membatasi terlalu banyak fitur kecil pada paket pemula jika batas tersebut justru menghalangi pelanggan merasakan momen "aha". Sebaliknya, ikatkan kenaikan paket pada kapasitas pemakaian nyata seperti jumlah proyek aktif, kuota otomasi bulanan, atau jumlah anggota tim.
+
+Gunakan tiga tingkatan utama dengan penekanan visual pada paket tengah sebagai pilihan paling masuk akal bagi perusahaan yang sedang bertumbuh.
+
+## Psikologi Anchor dan Penagihan Tahunan
+Menampilkan opsi tagihan tahunan dengan diskon dua bulan gratis secara default mampu menjaga arus kas di muka sekaligus menekan tingkat churn jangka pendek secara signifikan.`,
+		},
+		{
+			id:       "art-series-saas-4",
+			order:    4,
+			isPaid:   true,
+			title:    "Part 4: Arsitektur Multi-Tenant Database & Isolasi Data Skala Produksi",
+			slug:     "panduan-bisnis-saas-part-4",
+			summary:  "Perbandingan row-level tenant isolation vs schema-per-tenant di PostgreSQL, indeks komposit wajib, dan pencegahan kebocoran data lintas organisasi.",
+			readTime: "9 min read",
+			views:    980,
+			cover:    "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1200&q=80",
+			content: `Ketika satu aplikasi mulai dipakai puluhan hingga ratusan perusahaan sekaligus, kebersihan isolasi data antar-tenant menjadi syarat mutlak keamanan dan kepercayaan klien korporasi.
+
+Satu kesalahan query yang lupa menyertakan filter organisasi bisa berakibat fatal bagi reputasi produk Anda. Di Part 4 ini, kita membedah pola arsitektur PostgreSQL yang paling seimbang antara kemudahan migrasi dan keamanan akses.
+
+## Row-Level Security sebagai Sabuk Pengaman Ganda
+Selain menyuntikkan klausa organization_id di lapisan repository Go atau Node.js, mengaktifkan Postgres Row-Level Security memastikan database sendiri menolak membaca baris milik tenant lain bila konteks sesi tidak disetel dengan benar.
+
+Pastikan seluruh indeks utama diawali oleh kolom tenant_id terlebih dahulu agar performa query tetap konsisten cepat ketika tabel tumbuh mencapai jutaan baris.
+
+## Audit Trail & Strategi Backup Per-Tenant
+Simpan log perubahan sensitif lengkap dengan aktor, timestamp UTC, serta payload ringkas agar tim support bisa melakukan investigasi insiden atau pemulihan data spesifik satu klien tanpa memutar balik seluruh server.`,
+		},
+		{
+			id:       "art-series-saas-5",
+			order:    5,
+			isPaid:   true,
+			title:    "Part 5: Sistem Billing Otomatis, Webhook Payment Gateway & Dunning Churn",
+			slug:     "panduan-bisnis-saas-part-5",
+			summary:  "Membangun state machine langganan yang tahan race-condition webhook, rekonsiliasi invoice, dan alur penyelamatan gagal bayar otomatis.",
+			readTime: "8 min read",
+			views:    865,
+			cover:    "https://images.unsplash.com/photo-1563013544-824ae1b704d3?auto=format&fit=crop&w=1200&q=80",
+			content: `Integrasi pembayaran berulang tampak sederhana di dokumentasi payment gateway, namun di dunia nyata penuh dengan skenario tepi: webhook datang dua kali, keterlambatan settlement bank lokal, hingga upgrade paket di tengah siklus tagihan.
+
+Jika status langganan hanya disimpan sebagai boolean biasa, tim Anda akan sering menghadapi komplain pelanggan yang sudah membayar tetapi akunnya masih terkunci.
+
+## State Machine Langganan & Idempotency Key
+Modelkan status langganan secara eksplisit menjadi trialing, active, past_due, paused, dan canceled. Setiap webhook yang masuk wajib diverifikasi tanda tangan kriptografinya lalu dicatat event ID-nya agar pemrosesan ulang tidak menimbulkan perpanjangan ganda.
+
+Berikan masa tenggang tiga hingga tujuh hari pada status past_due sambil mengirimkan pengingat bertahap sebelum akses fitur berbayar benar-benar dibatasi.
+
+## Menyelamatkan Involuntary Churn lewat Smart Retry
+Hampir sepertiga pembatalan SaaS terjadi bukan karena pelanggan membenci produk, melainkan kartu kedaluwarsa atau saldo e-wallet kurang. Penjadwalan ulang penagihan yang dipadukan tautan satu-klik perbarui metode bayar sering mengembalikan separuh pendapatan berisiko tersebut.`,
+		},
+		{
+			id:       "art-series-saas-6",
+			order:    6,
+			isPaid:   true,
+			title:    "Part 6: Mesin Pertumbuhan Organik, SEO Programatik & Product-Led Onboarding",
+			slug:     "panduan-bisnis-saas-part-6",
+			summary:  "Mengubah halaman fitur, kalkulator gratis, dan alur onboarding 5 menit pertama menjadi saluran akuisisi berbiaya rendah yang konsisten.",
+			readTime: "7 min read",
+			views:    740,
+			cover:    "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=80",
+			content: `Mengandalkan iklan berbayar sejak hari pertama sering kali membuat biaya akuisisi membengkak sebelum retensi produk benar-benar terbukti. Mesin pertumbuhan yang tahan banting menggabungkan konten edukatif berniat beli tinggi dengan pengalaman onboarding yang langsung memberi hasil cepat.
+
+Di Part 6 ini, kita memetakan corong akuisisi yang tetap bekerja setiap hari bahkan saat anggaran iklan sedang ditekan.
+
+## Membuat Template Siap Pakai di Dalam Aplikasi
+Pengguna baru enggan menatap kanvas kosong setelah mendaftar. Sediakan tiga hingga lima template spesifik sesuai industri mereka sehingga dalam dua menit pertama mereka sudah melihat simulasi dashboard berisi contoh data relevan.
+
+Checklist setup awal maksimal cukup berisi tiga langkah konkret dengan indikator progres yang memuaskan saat terselesaikan.
+
+## Artikel Berseries dan Micro-Tools untuk Akuisisi Search
+Panduan mendalam yang terhubung rapi antar-part serta kalkulator gratis terkait masalah niche Anda terbukti mendatangkan trafik pencari solusi yang siap mencoba produk tanpa rasa dipaksa berjualan.`,
+		},
+		{
+			id:       "art-series-saas-7",
+			order:    7,
+			isPaid:   true,
+			title:    "Part 7: Metrik MRR, Retensi Cohort & Menyiapkan SaaS Menuju Skala Profit",
+			slug:     "panduan-bisnis-saas-part-7",
+			summary:  "Membaca kesehatan bisnis lewat Net Revenue Retention, payback period CAC, dan efisiensi operasional tim ramping hingga menembus profitabilitas stabil.",
+			readTime: "9 min read",
+			views:    690,
+			cover:    "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80",
+			content: `Pertumbuhan jumlah pendaftar baru akan selalu terasa menipu bila pelanggan lama diam-diam berhenti berlangganan di bulan ketiga. Pada part penutup ini, kita merangkum papan instrumen metrik yang wajib dipantau founder setiap Senin pagi.
+
+Bisnis SaaS yang sehat bukan diukur dari seberapa ramai media sosial membahas peluncurannya, melainkan dari kurva cohort pelanggan yang mendatar tinggi serta arus kas bersih yang positif.
+
+## Membaca Net Revenue Retention di Atas 100%
+Ketika ekspansi penggunaan dari pelanggan setia mampu menutupi bahkan melampaui kehilangan omzet akibat churn, bisnis Anda memasuki fase compounding. Perhatikan fitur apa yang paling sering memicu upgrade paket secara sukarela dan pertegas pemicunya di dalam produk.
+
+Pisahkan selalu pelacakan Net Dollar Retention untuk segmen UKM vs korporasi agar rata-rata gabungan tidak mengaburkan masalah di salah satu segmen.
+
+## Menjaga Tim Tetap Ramping Saat Skala Membesar
+Otomasi deployment, dokumentasi self-service yang jelas, serta pemantauan error proaktif membuat rasio pelanggan per anggota tim support tetap tinggi sehingga margin laba bersih terjaga sehat dalam jangka panjang.`,
+		},
+	}
+
+	out := make([]model.Article, 0, len(chapters))
+	for i, ch := range chapters {
+		out = append(out, model.Article{
+			ID:       ch.id,
+			Title:    ch.title,
+			Slug:     ch.slug,
+			Summary:  ch.summary,
+			Content:  ch.content,
+			Category: "Business Growth",
+			Author: model.Author{
+				Name:   "Raka Pratama",
+				Role:   "SaaS Strategist",
+				Avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=256&q=80",
+				Bio:    "Praktisi produk digital & arsitektur SaaS B2B.",
+			},
+			CoverImage:  ch.cover,
+			ReadTime:    ch.readTime,
+			Views:       ch.views,
+			KeyPoints:   []string{},
+			Tags:        []string{"SaaS", "Business Growth", "Monetisasi"},
+			Featured:    ch.order == 1,
+			Status:      "published",
+			SeriesSlug:  seriesSlug,
+			SeriesTitle: seriesTitle,
+			SeriesOrder: ch.order,
+			IsPaid:      ch.isPaid,
+			PublishedAt: now.Add(time.Duration(-(7-i)*24) * time.Hour),
+		})
+	}
+	return out
+}
+
+func (ps *PostgresStore) seedDemoSeriesIfNeeded() error {
+	var existing int
+	if err := ps.db.QueryRow(`SELECT COUNT(*) FROM articles WHERE series_slug = 'panduan-membangun-bisnis-saas'`).Scan(&existing); err == nil && existing > 0 {
+		return nil
+	}
+
+	for _, art := range demoSeriesArticles() {
+		keyPointsJSON, _ := json.Marshal(art.KeyPoints)
+		tagsJSON, _ := json.Marshal(art.Tags)
+		_, err := ps.db.Exec(`
+			INSERT INTO articles (
+				id, title, slug, summary, content, category,
+				author_name, author_role, author_avatar, author_bio,
+				cover_image, read_time, views, key_points, tags, featured,
+				status, submitted_by, review_note,
+				series_slug, series_title, series_order, is_paid, published_at
+			) VALUES (
+				$1, $2, $3, $4, $5, $6,
+				$7, $8, $9, $10,
+				$11, $12, $13, $14, $15, $16,
+				'published', '', '',
+				$17, $18, $19, $20, $21
+			)
+			ON CONFLICT (slug) DO UPDATE SET
+				series_slug = EXCLUDED.series_slug,
+				series_title = EXCLUDED.series_title,
+				series_order = EXCLUDED.series_order,
+				is_paid = EXCLUDED.is_paid
+		`,
+			art.ID, art.Title, art.Slug, art.Summary, art.Content, art.Category,
+			art.Author.Name, art.Author.Role, art.Author.Avatar, art.Author.Bio,
+			art.CoverImage, art.ReadTime, art.Views, keyPointsJSON, tagsJSON, art.Featured,
+			art.SeriesSlug, art.SeriesTitle, art.SeriesOrder, art.IsPaid, art.PublishedAt,
+		)
+		if err != nil {
+			return fmt.Errorf("seed demo series part %d: %w", art.SeriesOrder, err)
+		}
+	}
+	return nil
+}
+
+func (ps *PostgresStore) seedUsersIfEmpty() error {
+	var count int
+	if err := ps.db.QueryRow("SELECT COUNT(*) FROM users").Scan(&count); err != nil {
+		return err
+	}
+	if count == 0 {
+		for _, u := range seedDefaultUsers() {
+			_, err := ps.db.Exec(`
+				INSERT INTO users (id, name, email, password_hash, role, status, avatar, created_at)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+				ON CONFLICT (email) DO NOTHING
+			`, u.ID, u.Name, u.Email, u.PasswordHash, u.Role, u.Status, u.Avatar, u.CreatedAt)
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+
+	// Ensure default admin@gmail.com always exists
+	var adminExists int
+	if err := ps.db.QueryRow("SELECT COUNT(*) FROM users WHERE LOWER(email) = 'admin@gmail.com'").Scan(&adminExists); err == nil && adminExists == 0 {
+		adminHash, _ := auth.HashPassword("admin123")
+		_, err := ps.db.Exec(`
+			INSERT INTO users (id, name, email, password_hash, role, status, avatar, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			ON CONFLICT (email) DO NOTHING
+		`, "usr-admin-001", "Super Admin Polindra", "admin@gmail.com", adminHash, "super_admin", "active", "https://images.unsplash.com/photo-1560250097-0b93528c311a?q=80&w=200&auto=format&fit=crop", time.Now())
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (ps *PostgresStore) seedCategoriesIfEmpty() error {
+	var count int
+	if err := ps.db.QueryRow("SELECT COUNT(*) FROM categories").Scan(&count); err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+	for i, c := range defaultCategories() {
+		_, err := ps.db.Exec(`
+			INSERT INTO categories (id, name, slug, description, created_at)
+			VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (name) DO NOTHING
+		`, c.ID, c.Name, c.Slug, c.Description, time.Now().Add(time.Duration(i)*time.Millisecond))
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (ps *PostgresStore) seedRBACIfEmpty() error {
+	var count int
+	if err := ps.db.QueryRow("SELECT COUNT(*) FROM role_permissions").Scan(&count); err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+	defaults := DefaultRBACMatrix()
+	for role, perms := range defaults {
+		permsJSON, _ := json.Marshal(perms)
+		if _, err := ps.db.Exec(`
+			INSERT INTO role_permissions (role, permissions, updated_at)
+			VALUES ($1, $2, NOW())
+			ON CONFLICT (role) DO NOTHING
+		`, role, permsJSON); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (ps *PostgresStore) seedIfEmpty() error {
+	var count int
+	if err := ps.db.QueryRow("SELECT COUNT(*) FROM articles").Scan(&count); err != nil {
+		return err
+	}
+	if count > 0 {
+		return nil
+	}
+
+	data, err := os.ReadFile("data/articles.json")
+	if err == nil {
+		var fileArticles []model.Article
+		if err := json.Unmarshal(data, &fileArticles); err == nil && len(fileArticles) > 0 {
+			for _, art := range fileArticles {
+				if _, err := ps.CreateArticle(art); err != nil {
+					log.Printf("Peringatan insert artikel %s: %v", art.Slug, err)
+				}
+			}
+			return nil
+		}
+	}
+
+	initialArticles := seedArticles()
+	for _, art := range initialArticles {
+		if _, err := ps.CreateArticle(art); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func scanArticle(scanner interface{ Scan(...interface{}) error }) (*model.Article, error) {
+	var a model.Article
+	var keyPointsJSON, tagsJSON []byte
+	err := scanner.Scan(
+		&a.ID, &a.Title, &a.Slug, &a.Summary, &a.Content, &a.Category,
+		&a.Author.Name, &a.Author.Role, &a.Author.Avatar, &a.Author.Bio,
+		&a.CoverImage, &a.ReadTime, &a.Views, &a.Likes, &keyPointsJSON, &tagsJSON, &a.Featured,
+		&a.Status, &a.SubmittedBy, &a.ReviewNote, &a.SeriesSlug, &a.SeriesTitle, &a.SeriesOrder, &a.IsPaid, &a.PublishedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	_ = json.Unmarshal(keyPointsJSON, &a.KeyPoints)
+	_ = json.Unmarshal(tagsJSON, &a.Tags)
+	a.Status = effectiveArticleStatus(a.Status)
+	return &a, nil
+}
+
+const articleSelectCols = `
+	id, title, slug, summary, content, category,
+	author_name, author_role, author_avatar, author_bio,
+	cover_image, read_time, views, likes, key_points, tags, featured,
+	status, submitted_by, review_note, series_slug, series_title, series_order, is_paid, published_at
+`
+
+func (ps *PostgresStore) ListArticles(query, category string) ([]model.Article, error) {
+	sqlQuery := `SELECT ` + articleSelectCols + ` FROM articles WHERE status = 'published'`
+	var args []interface{}
+	argIdx := 1
+
+	q := strings.TrimSpace(query)
+	if q != "" {
+		sqlQuery += fmt.Sprintf(" AND (LOWER(title) LIKE $%d OR LOWER(summary) LIKE $%d OR LOWER(content) LIKE $%d OR LOWER(category) LIKE $%d OR LOWER(tags::text) LIKE $%d)", argIdx, argIdx, argIdx, argIdx, argIdx)
+		args = append(args, "%"+strings.ToLower(q)+"%")
+		argIdx++
+	}
+
+	cat := strings.TrimSpace(category)
+	if cat != "" && strings.ToLower(cat) != "semua" && strings.ToLower(cat) != "view all" && strings.ToLower(cat) != "all" {
+		sqlQuery += fmt.Sprintf(" AND LOWER(category) = LOWER($%d)", argIdx)
+		args = append(args, cat)
+		argIdx++
+	}
+
+	sqlQuery += " ORDER BY published_at DESC"
+
+	rows, err := ps.db.Query(sqlQuery, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var articles []model.Article
+	for rows.Next() {
+		a, err := scanArticle(rows)
+		if err != nil {
+			return nil, err
+		}
+		articles = append(articles, *a)
+	}
+
+	return articles, nil
+}
+
+func (ps *PostgresStore) ListAllArticles(statusFilter string) ([]model.Article, error) {
+	sqlQuery := `SELECT ` + articleSelectCols + ` FROM articles WHERE 1=1`
+	var args []interface{}
+	filter := strings.ToLower(strings.TrimSpace(statusFilter))
+	if filter != "" && filter != "all" {
+		sqlQuery += " AND status = $1"
+		args = append(args, filter)
+	}
+	sqlQuery += " ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, published_at DESC"
+
+	rows, err := ps.db.Query(sqlQuery, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var articles []model.Article
+	for rows.Next() {
+		a, err := scanArticle(rows)
+		if err != nil {
+			return nil, err
+		}
+		articles = append(articles, *a)
+	}
+	return articles, nil
+}
+
+func (ps *PostgresStore) ListUserArticles(userID string) ([]model.Article, error) {
+	rows, err := ps.db.Query(`SELECT `+articleSelectCols+` FROM articles WHERE submitted_by = $1 ORDER BY published_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var articles []model.Article
+	for rows.Next() {
+		a, err := scanArticle(rows)
+		if err != nil {
+			return nil, err
+		}
+		articles = append(articles, *a)
+	}
+	return articles, nil
+}
+
+func (ps *PostgresStore) GetArticleBySlug(slug string) (*model.Article, error) {
+	row := ps.db.QueryRow(`SELECT `+articleSelectCols+` FROM articles WHERE slug = $1 AND status = 'published' LIMIT 1`, slug)
+	a, err := scanArticle(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("artikel tidak ditemukan")
+		}
+		return nil, err
+	}
+	return a, nil
+}
+
+func (ps *PostgresStore) IncrementViews(slug string) error {
+	query := "UPDATE articles SET views = views + 1 WHERE slug = $1"
+	_, err := ps.db.Exec(query, slug)
+	return err
+}
+
+func (ps *PostgresStore) ToggleArticleLike(slug, actorKey string) (int, bool, error) {
+	cleanSlug := strings.TrimSpace(slug)
+	cleanActor := strings.TrimSpace(actorKey)
+	if cleanActor == "" {
+		return 0, false, errors.New("identitas pengunjung wajib diisi")
+	}
+
+	var articleID string
+	err := ps.db.QueryRow(`SELECT id FROM articles WHERE slug = $1 AND status = 'published' LIMIT 1`, cleanSlug).Scan(&articleID)
+	if err != nil {
+		return 0, false, errors.New("artikel tidak ditemukan")
+	}
+
+	res, err := ps.db.Exec(`DELETE FROM article_likes WHERE article_id = $1 AND actor_key = $2`, articleID, cleanActor)
+	if err != nil {
+		return 0, false, err
+	}
+	removed, _ := res.RowsAffected()
+	likedNow := removed == 0
+	if likedNow {
+		_, err = ps.db.Exec(
+			`INSERT INTO article_likes (article_id, actor_key, created_at) VALUES ($1, $2, NOW()) ON CONFLICT DO NOTHING`,
+			articleID, cleanActor,
+		)
+		if err != nil {
+			return 0, false, err
+		}
+	}
+
+	var count int
+	err = ps.db.QueryRow(`
+		UPDATE articles
+		SET likes = (SELECT COUNT(*) FROM article_likes WHERE article_id = $1)
+		WHERE id = $1
+		RETURNING likes
+	`, articleID).Scan(&count)
+	if err != nil {
+		return 0, likedNow, err
+	}
+	return count, likedNow, nil
+}
+
+func (ps *PostgresStore) GetLikedArticleIDs(actorKey string) (map[string]bool, error) {
+	out := make(map[string]bool)
+	cleanActor := strings.TrimSpace(actorKey)
+	if cleanActor == "" {
+		return out, nil
+	}
+	rows, err := ps.db.Query(`SELECT article_id FROM article_likes WHERE actor_key = $1`, cleanActor)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var artID string
+		if err := rows.Scan(&artID); err == nil && artID != "" {
+			out[artID] = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	return out, nil
+}
+
+func (ps *PostgresStore) CreateArticle(article model.Article) (*model.Article, error) {
+	if article.ID == "" {
+		article.ID = fmt.Sprintf("art-%d", time.Now().UnixNano())
+	}
+	if article.Slug == "" {
+		article.Slug = slugifyCategory(article.Title)
+	}
+	if article.Slug == "" {
+		article.Slug = fmt.Sprintf("artikel-%d", time.Now().UnixNano())
+	}
+	var slugExists int
+	if err := ps.db.QueryRow("SELECT COUNT(*) FROM articles WHERE slug = $1", article.Slug).Scan(&slugExists); err == nil && slugExists > 0 {
+		article.Slug = fmt.Sprintf("%s-%d", article.Slug, time.Now().Unix()%100000)
+	}
+	article.Status = effectiveArticleStatus(article.Status)
+	if article.PublishedAt.IsZero() {
+		article.PublishedAt = time.Now()
+	}
+	article.SeriesTitle = strings.TrimSpace(article.SeriesTitle)
+	if article.SeriesTitle != "" && strings.TrimSpace(article.SeriesSlug) == "" {
+		article.SeriesSlug = slugifyCategory(article.SeriesTitle)
+	}
+	if article.SeriesSlug != "" && article.SeriesOrder < 1 {
+		article.SeriesOrder = 1
+	}
+
+	keyPointsJSON, err := json.Marshal(article.KeyPoints)
+	if err != nil {
+		keyPointsJSON = []byte("[]")
+	}
+
+	tagsJSON, err := json.Marshal(article.Tags)
+	if err != nil {
+		tagsJSON = []byte("[]")
+	}
+
+	query := `
+		INSERT INTO articles (
+			id, title, slug, summary, content, category,
+			author_name, author_role, author_avatar, author_bio,
+			cover_image, read_time, views, key_points, tags, featured,
+			status, submitted_by, review_note, series_slug, series_title, series_order, is_paid, published_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6,
+			$7, $8, $9, $10,
+			$11, $12, $13, $14, $15, $16,
+			$17, $18, $19, $20, $21, $22, $23, $24
+		)
+	`
+
+	_, err = ps.db.Exec(
+		query,
+		article.ID, article.Title, article.Slug, article.Summary, article.Content, article.Category,
+		article.Author.Name, article.Author.Role, article.Author.Avatar, article.Author.Bio,
+		article.CoverImage, article.ReadTime, article.Views, keyPointsJSON, tagsJSON, article.Featured,
+		article.Status, article.SubmittedBy, article.ReviewNote, article.SeriesSlug, article.SeriesTitle, article.SeriesOrder, article.IsPaid, article.PublishedAt,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("gagal insert artikel ke postgres: %w", err)
+	}
+
+	return &article, nil
+}
+
+func (ps *PostgresStore) ListCategories() ([]model.Category, error) {
+	countRows, err := ps.db.Query(`SELECT LOWER(category), COUNT(*) FROM articles WHERE status = 'published' GROUP BY LOWER(category)`)
+	if err != nil {
+		return nil, err
+	}
+	defer countRows.Close()
+
+	counts := make(map[string]int)
+	total := 0
+	for countRows.Next() {
+		var cat string
+		var count int
+		if err := countRows.Scan(&cat, &count); err == nil {
+			counts[cat] = count
+			total += count
+		}
+	}
+	if err := countRows.Err(); err != nil {
+		return nil, err
+	}
+
+	catRows, err := ps.db.Query(`SELECT id, name, slug, description FROM categories ORDER BY created_at ASC, name ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer catRows.Close()
+
+	categories := []model.Category{
+		{ID: "all", Name: "View all", Slug: "view-all", Description: "All articles and updates", Count: total},
+	}
+
+	for catRows.Next() {
+		var c model.Category
+		if err := catRows.Scan(&c.ID, &c.Name, &c.Slug, &c.Description); err != nil {
+			return nil, err
+		}
+		c.Count = counts[strings.ToLower(c.Name)]
+		categories = append(categories, c)
+	}
+	if err := catRows.Err(); err != nil {
+		return nil, err
+	}
+
+	return categories, nil
+}
+
+func (ps *PostgresStore) CreateCategory(name, description string) (*model.Category, error) {
+	cleanName := strings.TrimSpace(name)
+	cleanDesc := strings.TrimSpace(description)
+	slug := slugifyCategory(cleanName)
+	if cleanName == "" || slug == "" {
+		return nil, errors.New("nama kategori wajib diisi")
+	}
+	if strings.EqualFold(cleanName, "view all") || strings.EqualFold(cleanName, "semua") {
+		return nil, errors.New("nama kategori tersebut tidak diperbolehkan")
+	}
+
+	var existing int
+	if err := ps.db.QueryRow("SELECT COUNT(*) FROM categories WHERE LOWER(name) = LOWER($1) OR slug = $2", cleanName, slug).Scan(&existing); err == nil && existing > 0 {
+		return nil, errors.New("kategori tersebut sudah ada")
+	}
+
+	cat := model.Category{
+		ID:          fmt.Sprintf("cat-%d", time.Now().UnixNano()),
+		Name:        cleanName,
+		Slug:        slug,
+		Description: cleanDesc,
+	}
+	_, err := ps.db.Exec(`
+		INSERT INTO categories (id, name, slug, description, created_at)
+		VALUES ($1, $2, $3, $4, $5)
+	`, cat.ID, cat.Name, cat.Slug, cat.Description, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("gagal menambahkan kategori: %w", err)
+	}
+	return &cat, nil
+}
+
+func (ps *PostgresStore) DeleteCategory(id string) error {
+	if id == "all" {
+		return errors.New("kategori utama tidak dapat dihapus")
+	}
+	res, err := ps.db.Exec("DELETE FROM categories WHERE id = $1", id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return errors.New("kategori tidak ditemukan")
+	}
+	return nil
+}
+
+func (ps *PostgresStore) GetStats() (map[string]interface{}, error) {
+	var totalArticles, totalViews int
+	err := ps.db.QueryRow("SELECT COUNT(*), COALESCE(SUM(views), 0) FROM articles WHERE status = 'published'").Scan(&totalArticles, &totalViews)
+	if err != nil {
+		return nil, err
+	}
+
+	var pendingArticles, totalUsers, activeUsers, totalSubscribers, totalCategories int
+	_ = ps.db.QueryRow("SELECT COUNT(*) FROM articles WHERE status = 'pending'").Scan(&pendingArticles)
+	_ = ps.db.QueryRow("SELECT COUNT(*) FROM users").Scan(&totalUsers)
+	_ = ps.db.QueryRow("SELECT COUNT(*) FROM users WHERE status = 'active'").Scan(&activeUsers)
+	_ = ps.db.QueryRow("SELECT COUNT(*) FROM subscribers").Scan(&totalSubscribers)
+	_ = ps.db.QueryRow("SELECT COUNT(*) FROM categories").Scan(&totalCategories)
+
+	return map[string]interface{}{
+		"totalArticles":    totalArticles,
+		"pendingArticles":  pendingArticles,
+		"totalViews":       totalViews,
+		"categories":       totalCategories,
+		"totalUsers":       totalUsers,
+		"activeUsers":      activeUsers,
+		"totalSubscribers": totalSubscribers,
+	}, nil
+}
+
+func (ps *PostgresStore) UpdateArticle(id string, article model.Article) (*model.Article, error) {
+	tagsJSON, err := json.Marshal(article.Tags)
+	if err != nil {
+		tagsJSON = []byte("[]")
+	}
+
+	seriesTitle := strings.TrimSpace(article.SeriesTitle)
+	seriesSlug := strings.TrimSpace(article.SeriesSlug)
+	seriesOrder := article.SeriesOrder
+	if seriesTitle != "" {
+		if seriesSlug == "" {
+			seriesSlug = slugifyCategory(seriesTitle)
+		}
+		if seriesOrder < 1 {
+			seriesOrder = 1
+		}
+	} else {
+		seriesSlug = ""
+		seriesOrder = 0
+	}
+
+	query := `
+		UPDATE articles
+		SET
+			title = COALESCE(NULLIF($2, ''), title),
+			summary = COALESCE(NULLIF($3, ''), summary),
+			content = COALESCE(NULLIF($4, ''), content),
+			category = COALESCE(NULLIF($5, ''), category),
+			cover_image = COALESCE(NULLIF($6, ''), cover_image),
+			read_time = COALESCE(NULLIF($7, ''), read_time),
+			tags = CASE WHEN $8::jsonb IS NOT NULL THEN $8::jsonb ELSE tags END,
+			featured = $9,
+			status = COALESCE(NULLIF($10, ''), status),
+			series_slug = $11,
+			series_title = $12,
+			series_order = $13,
+			is_paid = $14
+		WHERE id = $1 OR slug = $1
+		RETURNING ` + articleSelectCols + `
+	`
+	row := ps.db.QueryRow(query, id, article.Title, article.Summary, article.Content, article.Category, article.CoverImage, article.ReadTime, tagsJSON, article.Featured, article.Status, seriesSlug, seriesTitle, seriesOrder, article.IsPaid)
+	a, err := scanArticle(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("artikel tidak ditemukan")
+		}
+		return nil, err
+	}
+	return a, nil
+}
+
+func (ps *PostgresStore) ReviewArticle(id, status, reviewNote string) (*model.Article, error) {
+	nextStatus := effectiveArticleStatus(status)
+	row := ps.db.QueryRow(`
+		UPDATE articles
+		SET status = $2, review_note = $3
+		WHERE id = $1 OR slug = $1
+		RETURNING `+articleSelectCols,
+		id, nextStatus, strings.TrimSpace(reviewNote),
+	)
+	a, err := scanArticle(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("artikel tidak ditemukan")
+		}
+		return nil, err
+	}
+	return a, nil
+}
+
+func (ps *PostgresStore) DeleteArticle(id string) error {
+	res, err := ps.db.Exec("DELETE FROM articles WHERE id = $1 OR slug = $1", id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return errors.New("artikel tidak ditemukan")
+	}
+	return nil
+}
+
+func scanUser(scanner interface{ Scan(...interface{}) error }) (*model.User, error) {
+	var u model.User
+	var lastLogin sql.NullTime
+	var subExpiresAt sql.NullTime
+	err := scanner.Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.Status, &u.SubscriptionTier, &subExpiresAt, &u.Avatar, &u.CreatedAt, &lastLogin)
+	if err != nil {
+		return nil, err
+	}
+	u.SubscriptionTier = NormalizeSubscriptionTier(u.SubscriptionTier)
+	if subExpiresAt.Valid {
+		t := subExpiresAt.Time
+		u.SubscriptionExpiresAt = &t
+		if u.SubscriptionTier == "premium" && t.Before(time.Now().UTC()) {
+			u.SubscriptionTier = "free"
+		}
+	}
+	if lastLogin.Valid {
+		t := lastLogin.Time
+		u.LastLoginAt = &t
+	}
+	return &u, nil
+}
+
+func (ps *PostgresStore) ListUsers() ([]model.User, error) {
+	rows, err := ps.db.Query(`
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, created_at, last_login_at
+		FROM users
+		ORDER BY created_at DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []model.User
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, *u)
+	}
+	return users, nil
+}
+
+func (ps *PostgresStore) GetUserByEmail(email string) (*model.User, error) {
+	row := ps.db.QueryRow(`
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, created_at, last_login_at
+		FROM users
+		WHERE LOWER(email) = LOWER($1)
+		LIMIT 1
+	`, strings.TrimSpace(email))
+	u, err := scanUser(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("akun tidak ditemukan")
+		}
+		return nil, err
+	}
+	return u, nil
+}
+
+func (ps *PostgresStore) GetUserByID(id string) (*model.User, error) {
+	row := ps.db.QueryRow(`
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, created_at, last_login_at
+		FROM users
+		WHERE id = $1
+		LIMIT 1
+	`, id)
+	u, err := scanUser(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("akun tidak ditemukan")
+		}
+		return nil, err
+	}
+	return u, nil
+}
+
+func (ps *PostgresStore) CreateUser(user model.User) (*model.User, error) {
+	email := strings.ToLower(strings.TrimSpace(user.Email))
+	if _, err := ps.GetUserByEmail(email); err == nil {
+		return nil, errors.New("email sudah terdaftar")
+	}
+
+	if user.ID == "" {
+		user.ID = fmt.Sprintf("usr-%d", time.Now().UnixNano())
+	}
+	user.Email = email
+	user.Role = normalizeRole(user.Role)
+	user.SubscriptionTier = NormalizeSubscriptionTier(user.SubscriptionTier)
+	if user.Status == "" {
+		user.Status = "active"
+	}
+	if user.Avatar == "" {
+		user.Avatar = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop"
+	}
+	if user.CreatedAt.IsZero() {
+		user.CreatedAt = time.Now()
+	}
+
+	_, err := ps.db.Exec(`
+		INSERT INTO users (id, name, email, password_hash, role, status, subscription_tier, avatar, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	`, user.ID, user.Name, user.Email, user.PasswordHash, user.Role, user.Status, user.SubscriptionTier, user.Avatar, user.CreatedAt)
+	if err != nil {
+		return nil, fmt.Errorf("gagal membuat akun: %w", err)
+	}
+	return &user, nil
+}
+
+func (ps *PostgresStore) UpdateUser(id string, updates model.UserUpdate) (*model.User, error) {
+	existing, err := ps.GetUserByID(id)
+	if err != nil {
+		return nil, err
+	}
+
+	name := existing.Name
+	if updates.Name != nil && strings.TrimSpace(*updates.Name) != "" {
+		name = strings.TrimSpace(*updates.Name)
+	}
+	email := existing.Email
+	if updates.Email != nil && strings.TrimSpace(*updates.Email) != "" {
+		newEmail := strings.ToLower(strings.TrimSpace(*updates.Email))
+		if newEmail != existing.Email {
+			if _, err := ps.GetUserByEmail(newEmail); err == nil {
+				return nil, errors.New("email sudah digunakan akun lain")
+			}
+		}
+		email = newEmail
+	}
+	role := existing.Role
+	if updates.Role != nil && *updates.Role != "" {
+		role = normalizeRole(*updates.Role)
+	}
+	status := existing.Status
+	if updates.Status != nil && *updates.Status != "" {
+		status = *updates.Status
+	}
+	subTier := existing.SubscriptionTier
+	subExp := existing.SubscriptionExpiresAt
+	if updates.SubscriptionTier != nil && *updates.SubscriptionTier != "" {
+		subTier = NormalizeSubscriptionTier(*updates.SubscriptionTier)
+		if subTier == "free" {
+			subExp = nil
+		}
+	}
+	if updates.ClearSubscriptionExp {
+		subExp = nil
+	} else if updates.SubscriptionExpiresAt != nil {
+		t := *updates.SubscriptionExpiresAt
+		subExp = &t
+	}
+	avatar := existing.Avatar
+	if updates.Avatar != nil && strings.TrimSpace(*updates.Avatar) != "" {
+		avatar = strings.TrimSpace(*updates.Avatar)
+	}
+	pwHash := existing.PasswordHash
+	if updates.PasswordHash != nil && *updates.PasswordHash != "" {
+		pwHash = *updates.PasswordHash
+	}
+
+	_, err = ps.db.Exec(`
+		UPDATE users
+		SET name = $2, email = $3, role = $4, status = $5, subscription_tier = $6, subscription_expires_at = $7, password_hash = $8, avatar = $9
+		WHERE id = $1
+	`, id, name, email, role, status, subTier, subExp, pwHash, avatar)
+	if err != nil {
+		return nil, err
+	}
+	_, _ = ps.db.Exec(`
+		UPDATE articles
+		SET
+			author_name = CASE WHEN $2 <> '' THEN $2 ELSE author_name END,
+			author_avatar = CASE WHEN $3 <> '' THEN $3 ELSE author_avatar END
+		WHERE submitted_by = $1
+	`, id, name, avatar)
+	return ps.GetUserByID(id)
+}
+
+func (ps *PostgresStore) DeleteUser(id string) error {
+	res, err := ps.db.Exec("DELETE FROM users WHERE id = $1", id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return errors.New("akun tidak ditemukan")
+	}
+	return nil
+}
+
+func (ps *PostgresStore) TouchUserLogin(id string) error {
+	_, err := ps.db.Exec("UPDATE users SET last_login_at = NOW() WHERE id = $1", id)
+	return err
+}
+
+func (ps *PostgresStore) ListSubscribers() ([]model.Subscriber, error) {
+	rows, err := ps.db.Query(`
+		SELECT id, email, source, created_at
+		FROM subscribers
+		ORDER BY created_at DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var subs []model.Subscriber
+	for rows.Next() {
+		var s model.Subscriber
+		if err := rows.Scan(&s.ID, &s.Email, &s.Source, &s.CreatedAt); err != nil {
+			return nil, err
+		}
+		subs = append(subs, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return subs, nil
+}
+
+func (ps *PostgresStore) CreateSubscriber(email, source string) (*model.Subscriber, error) {
+	clean := strings.ToLower(strings.TrimSpace(email))
+	if source == "" {
+		source = "web"
+	}
+	id := fmt.Sprintf("sub-%d", time.Now().UnixNano())
+	now := time.Now()
+	_, err := ps.db.Exec(`
+		INSERT INTO subscribers (id, email, source, created_at)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (email) DO NOTHING
+	`, id, clean, source, now)
+	if err != nil {
+		return nil, err
+	}
+	return &model.Subscriber{
+		ID:        id,
+		Email:     clean,
+		Source:    source,
+		CreatedAt: now,
+	}, nil
+}
+
+func (ps *PostgresStore) DeleteSubscriber(id string) error {
+	res, err := ps.db.Exec("DELETE FROM subscribers WHERE id = $1", id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return errors.New("subscriber tidak ditemukan")
+	}
+	return nil
+}
+
+func (ps *PostgresStore) GetRBACMatrix() (model.RolePermissionsMap, error) {
+	rows, err := ps.db.Query("SELECT role, permissions FROM role_permissions")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	raw := make(model.RolePermissionsMap)
+	for rows.Next() {
+		var role string
+		var permsJSON []byte
+		if err := rows.Scan(&role, &permsJSON); err != nil {
+			return nil, err
+		}
+		var perms []string
+		_ = json.Unmarshal(permsJSON, &perms)
+		raw[role] = perms
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return sanitizeRBACMatrix(raw), nil
+}
+
+func (ps *PostgresStore) UpdateRolePermissions(matrix model.RolePermissionsMap) (model.RolePermissionsMap, error) {
+	clean := sanitizeRBACMatrix(matrix)
+	for role, perms := range clean {
+		permsJSON, err := json.Marshal(perms)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := ps.db.Exec(`
+			INSERT INTO role_permissions (role, permissions, updated_at)
+			VALUES ($1, $2, NOW())
+			ON CONFLICT (role) DO UPDATE SET
+				permissions = EXCLUDED.permissions,
+				updated_at = NOW()
+		`, role, permsJSON); err != nil {
+			return nil, err
+		}
+	}
+	return clean, nil
+}
+
+func (ps *PostgresStore) ListSeriesArticles(seriesSlug string) ([]model.Article, error) {
+	rows, err := ps.db.Query(`
+		SELECT `+articleSelectCols+`
+		FROM articles
+		WHERE LOWER(series_slug) = LOWER($1) AND status = 'published'
+		ORDER BY series_order ASC, published_at ASC
+	`, strings.TrimSpace(seriesSlug))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []model.Article
+	for rows.Next() {
+		a, err := scanArticle(rows)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, *a)
+	}
+	return list, nil
+}
+
+func (ps *PostgresStore) BulkUpdateSeries(req model.BulkSeriesUpdate) ([]model.Article, error) {
+	slug := strings.TrimSpace(req.SeriesSlug)
+	title := strings.TrimSpace(req.SeriesTitle)
+	if slug == "" && title != "" {
+		slug = slugifyCategory(title)
+	}
+
+	if len(req.Parts) > 0 {
+		for _, p := range req.Parts {
+			order := p.SeriesOrder
+			if order < 1 {
+				order = 1
+			}
+			_, err := ps.db.Exec(`
+				UPDATE articles
+				SET
+					series_slug = COALESCE(NULLIF($2, ''), series_slug),
+					series_title = COALESCE(NULLIF($3, ''), series_title),
+					series_order = $4,
+					is_paid = $5
+				WHERE id = $1
+			`, p.ID, slug, title, order, p.IsPaid)
+			if err != nil {
+				return nil, err
+			}
+		}
+	} else if slug != "" && req.FreeUpToPart != nil {
+		_, err := ps.db.Exec(`
+			UPDATE articles
+			SET
+				series_title = COALESCE(NULLIF($2, ''), series_title),
+				is_paid = (series_order > $3)
+			WHERE LOWER(series_slug) = LOWER($1)
+		`, slug, title, *req.FreeUpToPart)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return ps.ListSeriesArticles(slug)
+}
+
+func (ps *PostgresStore) GetHeroSettings() (*model.HeroBannerSettings, error) {
+	var raw []byte
+	err := ps.db.QueryRow(`SELECT value FROM site_settings WHERE key = 'hero_banner'`).Scan(&raw)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			def := defaultHeroSettings()
+			return &def, nil
+		}
+		return nil, err
+	}
+	var loaded model.HeroBannerSettings
+	if err := json.Unmarshal(raw, &loaded); err != nil {
+		def := defaultHeroSettings()
+		return &def, nil
+	}
+	clean := normalizeHeroSettings(loaded)
+	return &clean, nil
+}
+
+func (ps *PostgresStore) UpdateHeroSettings(settings model.HeroBannerSettings) (*model.HeroBannerSettings, error) {
+	clean := normalizeHeroSettings(settings)
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return nil, err
+	}
+	_, err = ps.db.Exec(`
+		INSERT INTO site_settings (key, value, updated_at)
+		VALUES ('hero_banner', $1, NOW())
+		ON CONFLICT (key) DO UPDATE SET
+			value = EXCLUDED.value,
+			updated_at = NOW()
+	`, raw)
+	if err != nil {
+		return nil, err
+	}
+	return &clean, nil
+}
+
+func (ps *PostgresStore) GetPaywallSettings() (*model.PaywallSettings, error) {
+	out := defaultPaywallSettings()
+
+	var limitStr, enabledStr string
+	if err := ps.db.QueryRow(`SELECT value FROM settings WHERE key = 'free_article_limit'`).Scan(&limitStr); err == nil {
+		if n, convErr := strconv.Atoi(strings.TrimSpace(limitStr)); convErr == nil {
+			out.FreeLimit = n
+		}
+	}
+	if err := ps.db.QueryRow(`SELECT value FROM settings WHERE key = 'enable_paywall'`).Scan(&enabledStr); err == nil {
+		v := strings.ToLower(strings.TrimSpace(enabledStr))
+		out.Enabled = v == "true" || v == "1" || v == "yes"
+	}
+
+	clean := normalizePaywallSettings(out)
+	return &clean, nil
+}
+
+func (ps *PostgresStore) UpdatePaywallSettings(settings model.PaywallSettings) (*model.PaywallSettings, error) {
+	clean := normalizePaywallSettings(settings)
+	enabledVal := "false"
+	if clean.Enabled {
+		enabledVal = "true"
+	}
+
+	if _, err := ps.db.Exec(`
+		INSERT INTO settings (key, value, updated_at)
+		VALUES ('free_article_limit', $1, NOW()), ('enable_paywall', $2, NOW())
+		ON CONFLICT (key) DO UPDATE SET
+			value = EXCLUDED.value,
+			updated_at = NOW()
+	`, strconv.Itoa(clean.FreeLimit), enabledVal); err != nil {
+		return nil, err
+	}
+	return &clean, nil
+}
+
+func (ps *PostgresStore) GetAdRotationMode() (string, error) {
+	var raw string
+	err := ps.db.QueryRow(`SELECT value FROM settings WHERE key = 'ad_rotation_mode'`).Scan(&raw)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "weighted", nil
+		}
+		return "weighted", err
+	}
+	return NormalizeAdRotationMode(raw), nil
+}
+
+func (ps *PostgresStore) UpdateAdRotationMode(mode string) (string, error) {
+	clean := NormalizeAdRotationMode(mode)
+	_, err := ps.db.Exec(`
+		INSERT INTO settings (key, value, updated_at)
+		VALUES ('ad_rotation_mode', $1, NOW())
+		ON CONFLICT (key) DO UPDATE SET
+			value = EXCLUDED.value,
+			updated_at = NOW()
+	`, clean)
+	if err != nil {
+		return "", err
+	}
+	return clean, nil
+}
+
+func (ps *PostgresStore) GetMidtransSettings() (*model.MidtransSettings, error) {
+	out := defaultMidtransSettings()
+	rows, err := ps.db.Query(`
+		SELECT key, value FROM settings
+		WHERE key IN (
+			'midtrans_merchant_id',
+			'midtrans_client_key',
+			'midtrans_server_key',
+			'midtrans_is_production',
+			'ad_rotation_mode'
+		)
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		switch k {
+		case "midtrans_merchant_id":
+			if v != "" {
+				out.MerchantID = v
+			}
+		case "midtrans_client_key":
+			if v != "" {
+				out.ClientKey = v
+			}
+		case "midtrans_server_key":
+			if v != "" {
+				out.ServerKey = v
+			}
+		case "midtrans_is_production":
+			low := strings.ToLower(v)
+			out.IsProduction = low == "true" || low == "1" || low == "yes"
+		case "ad_rotation_mode":
+			out.AdRotationMode = NormalizeAdRotationMode(v)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (ps *PostgresStore) UpdateMidtransSettings(cfg model.MidtransSettings) (*model.MidtransSettings, error) {
+	clean := normalizeMidtransSettings(cfg)
+	prodVal := "false"
+	if clean.IsProduction {
+		prodVal = "true"
+	}
+	_, err := ps.db.Exec(`
+		INSERT INTO settings (key, value, updated_at)
+		VALUES
+			('midtrans_merchant_id', $1, NOW()),
+			('midtrans_client_key', $2, NOW()),
+			('midtrans_server_key', $3, NOW()),
+			('midtrans_is_production', $4, NOW()),
+			('ad_rotation_mode', $5, NOW())
+		ON CONFLICT (key) DO UPDATE SET
+			value = EXCLUDED.value,
+			updated_at = NOW()
+	`, clean.MerchantID, clean.ClientKey, clean.ServerKey, prodVal, clean.AdRotationMode)
+	if err != nil {
+		return nil, err
+	}
+	return &clean, nil
+}
+
+const sponsorAdSelectCols = `
+	id, sponsor_name, pic_name, email, whatsapp,
+	title, COALESCE(description, ''), image_url, target_url,
+	placement, package_name, price, weight, max_impressions,
+	impressions, clicks, status, payment_status,
+	COALESCE(order_id, ''), COALESCE(snap_token, ''), secret_token, COALESCE(submitted_by, ''),
+	start_date, end_date, created_at
+`
+
+func scanSponsorAd(scanner interface{ Scan(dest ...any) error }) (*model.SponsorAd, error) {
+	var ad model.SponsorAd
+	var endDate sql.NullTime
+	err := scanner.Scan(
+		&ad.ID, &ad.SponsorName, &ad.PicName, &ad.Email, &ad.Whatsapp,
+		&ad.Title, &ad.Description, &ad.ImageURL, &ad.TargetURL,
+		&ad.Placement, &ad.PackageName, &ad.Price, &ad.Weight, &ad.MaxImpressions,
+		&ad.Impressions, &ad.Clicks, &ad.Status, &ad.PaymentStatus,
+		&ad.OrderID, &ad.SnapToken, &ad.SecretToken, &ad.SubmittedBy,
+		&ad.StartDate, &endDate, &ad.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if endDate.Valid {
+		t := endDate.Time
+		ad.EndDate = &t
+	}
+	return &ad, nil
+}
+
+func (ps *PostgresStore) CreateSponsorAd(ad model.SponsorAd) (*model.SponsorAd, error) {
+	now := time.Now().UTC()
+	if strings.TrimSpace(ad.ID) == "" {
+		ad.ID = fmt.Sprintf("spad-%d", now.UnixNano())
+	}
+	if ad.StartDate.IsZero() {
+		ad.StartDate = now
+	}
+	if ad.CreatedAt.IsZero() {
+		ad.CreatedAt = now
+	}
+	if ad.EndDate == nil {
+		end := ad.StartDate.Add(30 * 24 * time.Hour)
+		ad.EndDate = &end
+	}
+
+	_, err := ps.db.Exec(`
+		INSERT INTO ads (
+			id, sponsor_name, pic_name, email, whatsapp,
+			title, description, image_url, target_url,
+			placement, package_name, price, weight, max_impressions,
+			impressions, clicks, status, payment_status,
+			order_id, snap_token, secret_token, submitted_by, start_date, end_date, created_at
+		) VALUES (
+			$1, $2, $3, $4, $5,
+			$6, $7, $8, $9,
+			$10, $11, $12, $13, $14,
+			$15, $16, $17, $18,
+			$19, $20, $21, $22, $23, $24, $25
+		)
+	`,
+		ad.ID, ad.SponsorName, ad.PicName, ad.Email, ad.Whatsapp,
+		ad.Title, ad.Description, ad.ImageURL, ad.TargetURL,
+		ad.Placement, ad.PackageName, ad.Price, ad.Weight, ad.MaxImpressions,
+		ad.Impressions, ad.Clicks, ad.Status, ad.PaymentStatus,
+		ad.OrderID, ad.SnapToken, ad.SecretToken, strings.TrimSpace(ad.SubmittedBy), ad.StartDate, ad.EndDate, ad.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &ad, nil
+}
+
+func (ps *PostgresStore) ListSponsorAds(activeOnly bool) ([]model.SponsorAd, error) {
+	q := `SELECT ` + sponsorAdSelectCols + ` FROM ads`
+	if activeOnly {
+		q += ` WHERE status = 'active' AND (max_impressions <= 0 OR impressions < max_impressions)`
+	}
+	q += ` ORDER BY created_at DESC`
+
+	rows, err := ps.db.Query(q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]model.SponsorAd, 0)
+	for rows.Next() {
+		ad, err := scanSponsorAd(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *ad)
+	}
+	return out, nil
+}
+
+func (ps *PostgresStore) ListSponsorAdsByUser(userID string) ([]model.SponsorAd, error) {
+	rows, err := ps.db.Query(`SELECT `+sponsorAdSelectCols+` FROM ads WHERE submitted_by = $1 ORDER BY created_at DESC`, strings.TrimSpace(userID))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]model.SponsorAd, 0)
+	for rows.Next() {
+		ad, err := scanSponsorAd(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *ad)
+	}
+	return out, nil
+}
+
+func (ps *PostgresStore) GetSponsorAdByID(id string) (*model.SponsorAd, error) {
+	row := ps.db.QueryRow(`SELECT `+sponsorAdSelectCols+` FROM ads WHERE id = $1`, strings.TrimSpace(id))
+	ad, err := scanSponsorAd(row)
+	if err != nil {
+		return nil, errors.New("iklan sponsor tidak ditemukan")
+	}
+	return ad, nil
+}
+
+func (ps *PostgresStore) GetSponsorAdByOrderID(orderID string) (*model.SponsorAd, error) {
+	row := ps.db.QueryRow(`SELECT `+sponsorAdSelectCols+` FROM ads WHERE order_id = $1`, strings.TrimSpace(orderID))
+	ad, err := scanSponsorAd(row)
+	if err != nil {
+		return nil, errors.New("order iklan tidak ditemukan")
+	}
+	return ad, nil
+}
+
+func (ps *PostgresStore) GetSponsorAdBySecretToken(token string) (*model.SponsorAd, error) {
+	key := strings.TrimSpace(token)
+	row := ps.db.QueryRow(`SELECT `+sponsorAdSelectCols+` FROM ads WHERE secret_token = $1 OR UPPER(order_id) = UPPER($1) LIMIT 1`, key)
+	ad, err := scanSponsorAd(row)
+	if err != nil {
+		return nil, errors.New("laporan iklan tidak ditemukan atau kode token/order tidak valid")
+	}
+	return ad, nil
+}
+
+func (ps *PostgresStore) RecoverSponsorAds(email, whatsapp string) ([]model.SponsorAd, error) {
+	targetEmail := strings.ToLower(strings.TrimSpace(email))
+	targetPhone := NormalizeSponsorPhone(whatsapp)
+	if targetEmail == "" || len(targetPhone) < 8 {
+		return nil, errors.New("email dan nomor WhatsApp wajib diisi dengan benar")
+	}
+	rows, err := ps.db.Query(
+		`SELECT `+sponsorAdSelectCols+` FROM ads WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) ORDER BY created_at DESC`,
+		targetEmail,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]model.SponsorAd, 0)
+	for rows.Next() {
+		ad, err := scanSponsorAd(rows)
+		if err != nil {
+			return nil, err
+		}
+		if NormalizeSponsorPhone(ad.Whatsapp) == targetPhone {
+			out = append(out, *ad)
+		}
+	}
+	return out, nil
+}
+
+func (ps *PostgresStore) UpdateSponsorAdPayment(orderIDOrID, paymentStatus, status string) (*model.SponsorAd, error) {
+	key := strings.TrimSpace(orderIDOrID)
+	pay := strings.TrimSpace(paymentStatus)
+	st := strings.TrimSpace(status)
+	isActive := st == "active"
+	row := ps.db.QueryRow(`
+		UPDATE ads
+		SET
+			payment_status = $2,
+			status = $3,
+			start_date = CASE WHEN $4 THEN NOW() ELSE start_date END,
+			end_date = CASE WHEN $4 AND end_date IS NULL THEN NOW() + INTERVAL '30 days' ELSE end_date END
+		WHERE id = $1 OR order_id = $1
+		RETURNING `+sponsorAdSelectCols,
+		key, pay, st, isActive,
+	)
+	ad, err := scanSponsorAd(row)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("iklan sponsor tidak ditemukan")
+		}
+		return nil, err
+	}
+	return ad, nil
+}
+
+func (ps *PostgresStore) UpdateSponsorAdStatus(id string, req model.SponsorAdStatusUpdate) (*model.SponsorAd, error) {
+	existing, err := ps.GetSponsorAdByID(id)
+	if err != nil {
+		return nil, err
+	}
+	nextStatus := existing.Status
+	nextPayment := existing.PaymentStatus
+	nextWeight := existing.Weight
+	nextMaxImp := existing.MaxImpressions
+
+	if req.Status != nil && strings.TrimSpace(*req.Status) != "" {
+		nextStatus = strings.ToLower(strings.TrimSpace(*req.Status))
+	}
+	if req.PaymentStatus != nil && strings.TrimSpace(*req.PaymentStatus) != "" {
+		nextPayment = strings.ToLower(strings.TrimSpace(*req.PaymentStatus))
+	}
+	if req.Weight != nil && *req.Weight >= 1 {
+		nextWeight = *req.Weight
+	}
+	if req.MaxImpressions != nil && *req.MaxImpressions >= 0 {
+		nextMaxImp = *req.MaxImpressions
+	}
+
+	row := ps.db.QueryRow(`
+		UPDATE ads
+		SET
+			status = $2,
+			payment_status = $3,
+			weight = $4,
+			max_impressions = $5
+		WHERE id = $1
+		RETURNING `+sponsorAdSelectCols,
+		existing.ID, nextStatus, nextPayment, nextWeight, nextMaxImp,
+	)
+	ad, err := scanSponsorAd(row)
+	if err != nil {
+		return nil, err
+	}
+	return ad, nil
+}
+
+func (ps *PostgresStore) IncrementSponsorAdImpression(id string) error {
+	_, err := ps.db.Exec(`
+		UPDATE ads
+		SET
+			impressions = impressions + 1,
+			status = CASE WHEN max_impressions > 0 AND impressions + 1 >= max_impressions THEN 'completed' ELSE status END
+		WHERE id = $1
+	`, strings.TrimSpace(id))
+	return err
+}
+
+func (ps *PostgresStore) IncrementSponsorAdClick(id string) (*model.SponsorAd, error) {
+	row := ps.db.QueryRow(`
+		UPDATE ads
+		SET clicks = clicks + 1
+		WHERE id = $1
+		RETURNING `+sponsorAdSelectCols,
+		strings.TrimSpace(id),
+	)
+	ad, err := scanSponsorAd(row)
+	if err != nil {
+		return nil, errors.New("iklan sponsor tidak ditemukan")
+	}
+	return ad, nil
+}
+
+const membershipOrderSelectCols = `
+	id, user_id, user_name, user_email, plan_id, plan_name, duration_days,
+	amount, payment_status, order_id, snap_token, paid_at, expires_at, created_at
+`
+
+func scanMembershipOrder(scanner interface{ Scan(dest ...any) error }) (*model.MembershipOrder, error) {
+	var o model.MembershipOrder
+	var paidAt sql.NullTime
+	var expiresAt sql.NullTime
+	err := scanner.Scan(
+		&o.ID, &o.UserID, &o.UserName, &o.UserEmail, &o.PlanID, &o.PlanName, &o.DurationDays,
+		&o.Amount, &o.PaymentStatus, &o.OrderID, &o.SnapToken, &paidAt, &expiresAt, &o.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if paidAt.Valid {
+		t := paidAt.Time
+		o.PaidAt = &t
+	}
+	if expiresAt.Valid {
+		t := expiresAt.Time
+		o.ExpiresAt = &t
+	}
+	return &o, nil
+}
+
+func (ps *PostgresStore) GetMembershipPlans() ([]model.MembershipPlan, error) {
+	var raw string
+	err := ps.db.QueryRow(`SELECT value FROM settings WHERE key = 'membership_plans' LIMIT 1`).Scan(&raw)
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return DefaultMembershipPlans(), nil
+	}
+	var parsed []model.MembershipPlan
+	if err := json.Unmarshal([]byte(raw), &parsed); err != nil {
+		return DefaultMembershipPlans(), nil
+	}
+	return NormalizeMembershipPlans(parsed), nil
+}
+
+func (ps *PostgresStore) UpdateMembershipPlans(plans []model.MembershipPlan) ([]model.MembershipPlan, error) {
+	clean := NormalizeMembershipPlans(plans)
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return nil, err
+	}
+	_, err = ps.db.Exec(`
+		INSERT INTO settings (key, value, updated_at)
+		VALUES ('membership_plans', $1, NOW())
+		ON CONFLICT (key) DO UPDATE SET
+			value = EXCLUDED.value,
+			updated_at = NOW()
+	`, string(raw))
+	if err != nil {
+		return nil, err
+	}
+	return clean, nil
+}
+
+func (ps *PostgresStore) CreateMembershipOrder(order model.MembershipOrder) (*model.MembershipOrder, error) {
+	now := time.Now().UTC()
+	if strings.TrimSpace(order.ID) == "" {
+		order.ID = fmt.Sprintf("mord-%d", now.UnixNano())
+	}
+	if order.CreatedAt.IsZero() {
+		order.CreatedAt = now
+	}
+	_, err := ps.db.Exec(`
+		INSERT INTO membership_orders (
+			id, user_id, user_name, user_email, plan_id, plan_name, duration_days,
+			amount, payment_status, order_id, snap_token, paid_at, expires_at, created_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7,
+			$8, $9, $10, $11, $12, $13, $14
+		)
+	`,
+		order.ID, order.UserID, order.UserName, order.UserEmail, order.PlanID, order.PlanName, order.DurationDays,
+		order.Amount, order.PaymentStatus, order.OrderID, order.SnapToken, order.PaidAt, order.ExpiresAt, order.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &order, nil
+}
+
+func (ps *PostgresStore) ListMembershipOrders() ([]model.MembershipOrder, error) {
+	rows, err := ps.db.Query(`SELECT ` + membershipOrderSelectCols + ` FROM membership_orders ORDER BY created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]model.MembershipOrder, 0)
+	for rows.Next() {
+		o, err := scanMembershipOrder(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *o)
+	}
+	return out, nil
+}
+
+func (ps *PostgresStore) ListMembershipOrdersByUser(userID string) ([]model.MembershipOrder, error) {
+	rows, err := ps.db.Query(
+		`SELECT `+membershipOrderSelectCols+` FROM membership_orders WHERE user_id = $1 ORDER BY created_at DESC`,
+		strings.TrimSpace(userID),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]model.MembershipOrder, 0)
+	for rows.Next() {
+		o, err := scanMembershipOrder(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *o)
+	}
+	return out, nil
+}
+
+func (ps *PostgresStore) GetMembershipOrderByID(id string) (*model.MembershipOrder, error) {
+	key := strings.TrimSpace(id)
+	row := ps.db.QueryRow(
+		`SELECT `+membershipOrderSelectCols+` FROM membership_orders WHERE id = $1 OR UPPER(order_id) = UPPER($1) LIMIT 1`,
+		key,
+	)
+	o, err := scanMembershipOrder(row)
+	if err != nil {
+		return nil, errors.New("transaksi membership tidak ditemukan")
+	}
+	return o, nil
+}
+
+func (ps *PostgresStore) UpdateMembershipOrderPayment(orderIDOrID, paymentStatus string) (*model.MembershipOrder, *model.User, error) {
+	existing, err := ps.GetMembershipOrderByID(orderIDOrID)
+	if err != nil {
+		return nil, nil, err
+	}
+	pay := strings.ToLower(strings.TrimSpace(paymentStatus))
+	wasPaid := existing.PaymentStatus == "paid"
+	paidAt := existing.PaidAt
+	expAt := existing.ExpiresAt
+	now := time.Now().UTC()
+
+	var updatedUser *model.User
+	if pay == "paid" && !wasPaid {
+		paidAt = &now
+		user, uErr := ps.GetUserByID(existing.UserID)
+		if uErr == nil && user != nil {
+			expAt = computeExtendedExpiry(user.SubscriptionTier, user.SubscriptionExpiresAt, existing.DurationDays)
+			prem := "premium"
+			upd := model.UserUpdate{
+				SubscriptionTier: &prem,
+			}
+			if expAt != nil {
+				upd.SubscriptionExpiresAt = expAt
+			} else {
+				upd.ClearSubscriptionExp = true
+			}
+			updatedUser, _ = ps.UpdateUser(user.ID, upd)
+		}
+	} else if existing.UserID != "" {
+		updatedUser, _ = ps.GetUserByID(existing.UserID)
+	}
+
+	row := ps.db.QueryRow(`
+		UPDATE membership_orders
+		SET payment_status = $2, paid_at = $3, expires_at = $4
+		WHERE id = $1
+		RETURNING `+membershipOrderSelectCols,
+		existing.ID, pay, paidAt, expAt,
+	)
+	order, err := scanMembershipOrder(row)
+	if err != nil {
+		return nil, updatedUser, err
+	}
+	return order, updatedUser, nil
+}

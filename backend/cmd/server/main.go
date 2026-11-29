@@ -1,0 +1,249 @@
+package main
+
+import (
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"blog-backend/internal/handler"
+	"blog-backend/internal/store"
+)
+
+func loadEnv(files ...string) {
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			parts := strings.SplitN(line, "=", 2)
+			if len(parts) == 2 {
+				key := strings.TrimSpace(parts[0])
+				val := strings.TrimSpace(parts[1])
+				if os.Getenv(key) == "" {
+					_ = os.Setenv(key, val)
+				}
+			}
+		}
+	}
+}
+
+func corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Read-Slugs, X-Quota-Exceeded")
+
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+func loggingMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		log.Printf("[%s] %s - %v", r.Method, r.URL.Path, time.Since(start))
+	})
+}
+
+func main() {
+	// Auto load .env if present
+	loadEnv(".env", filepath.Join("backend", ".env"))
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
+	var articleStore store.Store
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		dbURL = os.Getenv("POSTGRES_URL")
+	}
+
+	if dbURL != "" {
+		log.Printf("🔌 Mencoba terhubung ke PostgreSQL (%s)...", maskURL(dbURL))
+		pgStore, err := store.NewPostgresStore(dbURL)
+		if err != nil {
+			log.Printf("⚠️ Gagal menghubungkan ke PostgreSQL (%v). Menggunakan JSON FileStore sebagai fallback.", err)
+		} else {
+			log.Printf("✅ Berhasil terhubung ke database PostgreSQL! Skema tabel & seed artikel siap.")
+			articleStore = pgStore
+		}
+	}
+
+	if articleStore == nil {
+		dataPath := filepath.Join("data", "articles.json")
+		fileStore, err := store.NewFileStore(dataPath)
+		if err != nil {
+			log.Fatalf("Gagal inisialisasi file store: %v", err)
+		}
+		log.Printf("📂 Menggunakan storage JSON: %s", dataPath)
+		articleStore = fileStore
+	}
+
+	api := handler.NewAPIHandler(articleStore)
+
+	mux := http.NewServeMux()
+
+	// REST API Endpoints
+	mux.HandleFunc("GET /api/health", api.HealthCheck)
+	mux.HandleFunc("GET /api/stats", api.GetStats)
+	mux.HandleFunc("GET /api/categories", api.ListCategories)
+	mux.HandleFunc("GET /api/articles", api.ListArticles)
+	mux.HandleFunc("GET /api/articles/{slug}", api.GetArticleBySlug)
+	mux.HandleFunc("POST /api/articles/{slug}/like", api.ToggleArticleLike)
+	mux.HandleFunc("POST /api/articles", api.CreateArticle)
+	mux.HandleFunc("POST /api/subscribers", api.Subscribe)
+	mux.HandleFunc("POST /api/uploads/image", api.UploadImage)
+	mux.HandleFunc("GET /api/uploads/{filename}", api.ServeUploadedImage)
+	mux.HandleFunc("GET /api/ads/active", api.ListActiveAds)
+	mux.HandleFunc("GET /api/ads/serve", api.ServeAd)
+	mux.HandleFunc("GET /api/ads/report/{token}", api.GetSponsorAdReport)
+	mux.HandleFunc("POST /api/ads/recover", api.RecoverSponsorAds)
+	mux.HandleFunc("GET /api/hero-settings", api.GetHeroSettings)
+	mux.HandleFunc("GET /api/settings/public", api.GetPublicSettings)
+	mux.HandleFunc("POST /api/ads/apply", api.ApplySponsorAd)
+	mux.HandleFunc("POST /api/ads/{p1}/{p2}", func(w http.ResponseWriter, r *http.Request) {
+		p1 := r.PathValue("p1")
+		p2 := r.PathValue("p2")
+		if p1 == "simulate-pay" {
+			r.SetPathValue("id", p2)
+			api.SimulatePaySponsorAd(w, r)
+			return
+		}
+		r.SetPathValue("id", p1)
+		switch p2 {
+		case "click":
+			api.ClickAd(w, r)
+		case "track":
+			api.TrackAdEvent(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	mux.HandleFunc("POST /api/payment/midtrans-webhook", api.MidtransWebhook)
+	mux.HandleFunc("GET /api/membership/plans", api.GetPublicMembershipPlans)
+	mux.HandleFunc("POST /api/membership/checkout", api.CreateMembershipCheckout)
+	mux.HandleFunc("POST /api/membership/simulate-pay/{id}", api.SimulatePayMembershipOrder)
+	mux.HandleFunc("GET /api/my/membership-orders", api.MyMembershipOrders)
+	mux.HandleFunc("GET /api/settings/paywall", api.GetPaywallSettings)
+	mux.HandleFunc("POST /api/admin/settings/paywall", api.AdminUpdatePaywallSettings)
+	mux.HandleFunc("PUT /api/admin/settings/paywall", api.AdminUpdatePaywallSettings)
+
+	// Auth Endpoints
+	mux.HandleFunc("POST /api/auth/login", api.Login)
+	mux.HandleFunc("POST /api/auth/register", api.Register)
+	mux.HandleFunc("GET /api/auth/me", api.Me)
+	mux.HandleFunc("PUT /api/auth/profile", api.UpdateMyProfile)
+	mux.HandleFunc("POST /api/auth/become-author", api.BecomeAuthor)
+	mux.HandleFunc("GET /api/my/articles", api.MyArticles)
+	mux.HandleFunc("GET /api/my/sponsor-ads", api.MySponsorAds)
+	mux.HandleFunc("PUT /api/my/articles/{id}", api.UpdateMyArticle)
+	mux.HandleFunc("DELETE /api/my/articles/{id}", api.DeleteMyArticle)
+
+	// Admin Management Endpoints
+	mux.HandleFunc("GET /api/admin/users", api.AdminListUsers)
+	mux.HandleFunc("POST /api/admin/users", api.AdminCreateUser)
+	mux.HandleFunc("PUT /api/admin/users/{id}", api.AdminUpdateUser)
+	mux.HandleFunc("DELETE /api/admin/users/{id}", api.AdminDeleteUser)
+	mux.HandleFunc("GET /api/admin/articles", api.AdminListArticles)
+	mux.HandleFunc("PUT /api/admin/articles/{id}/review", api.AdminReviewArticle)
+	mux.HandleFunc("PUT /api/admin/articles/{id}", api.AdminUpdateArticle)
+	mux.HandleFunc("DELETE /api/admin/articles/{id}", api.AdminDeleteArticle)
+	mux.HandleFunc("GET /api/admin/series", api.AdminListSeries)
+	mux.HandleFunc("POST /api/admin/series/bulk-lock", api.AdminBulkUpdateSeries)
+	mux.HandleFunc("GET /api/admin/subscribers", api.AdminListSubscribers)
+	mux.HandleFunc("DELETE /api/admin/subscribers/{id}", api.AdminDeleteSubscriber)
+	mux.HandleFunc("POST /api/admin/categories", api.AdminCreateCategory)
+	mux.HandleFunc("DELETE /api/admin/categories/{id}", api.AdminDeleteCategory)
+	mux.HandleFunc("GET /api/admin/rbac", api.AdminGetRBAC)
+	mux.HandleFunc("PUT /api/admin/rbac", api.AdminUpdateRBAC)
+	mux.HandleFunc("GET /api/admin/ads", api.AdminListAds)
+	mux.HandleFunc("GET /api/admin/sponsor-ads", api.AdminListSponsorAds)
+	mux.HandleFunc("PUT /api/admin/ads/{id}/status", api.AdminUpdateSponsorAdStatus)
+	mux.HandleFunc("GET /api/admin/settings", api.AdminGetMidtransSettings)
+	mux.HandleFunc("POST /api/admin/settings", api.AdminUpdateMidtransSettings)
+	mux.HandleFunc("PUT /api/admin/settings", api.AdminUpdateMidtransSettings)
+	mux.HandleFunc("GET /api/admin/ads/settings", api.AdminGetAdSettings)
+	mux.HandleFunc("POST /api/admin/ads/settings", api.AdminUpdateAdSettings)
+	mux.HandleFunc("PUT /api/admin/ads/settings", api.AdminUpdateAdSettings)
+	mux.HandleFunc("POST /api/admin/ads", api.AdminCreateAd)
+	mux.HandleFunc("PUT /api/admin/ads/{id}", api.AdminUpdateAd)
+	mux.HandleFunc("DELETE /api/admin/ads/{id}", api.AdminDeleteAd)
+	mux.HandleFunc("POST /api/admin/ads/{id}/reset-stats", api.AdminResetAdStats)
+	mux.HandleFunc("PUT /api/admin/hero-settings", api.AdminUpdateHeroSettings)
+	mux.HandleFunc("GET /api/admin/membership/plans", api.AdminGetMembershipPlans)
+	mux.HandleFunc("PUT /api/admin/membership/plans", api.AdminUpdateMembershipPlans)
+	mux.HandleFunc("POST /api/admin/membership/plans", api.AdminUpdateMembershipPlans)
+	mux.HandleFunc("GET /api/admin/membership/orders", api.AdminListMembershipOrders)
+	mux.HandleFunc("PUT /api/admin/membership/orders/{id}/confirm", api.AdminConfirmMembershipOrder)
+
+	// Check if frontend build dist exists to serve as SPA
+	distCandidates := []string{
+		filepath.Join("..", "frontend", "dist"),
+		filepath.Join("frontend", "dist"),
+	}
+
+	var frontendDist string
+	for _, candidate := range distCandidates {
+		if stat, err := os.Stat(candidate); err == nil && stat.IsDir() {
+			frontendDist = candidate
+			break
+		}
+	}
+
+	if frontendDist != "" {
+		log.Printf("📦 Menyajikan frontend React dari: %s", frontendDist)
+		fs := http.FileServer(http.Dir(frontendDist))
+		mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/api") {
+				http.NotFound(w, r)
+				return
+			}
+			fPath := filepath.Join(frontendDist, filepath.Clean(r.URL.Path))
+			if info, err := os.Stat(fPath); os.IsNotExist(err) || info.IsDir() {
+				http.ServeFile(w, r, filepath.Join(frontendDist, "index.html"))
+				return
+			}
+			fs.ServeHTTP(w, r)
+		})
+	}
+
+	handlerChain := loggingMiddleware(corsMiddleware(mux))
+
+	server := &http.Server{
+		Addr:         ":" + port,
+		Handler:      handlerChain,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 15 * time.Second,
+	}
+
+	log.Printf("=================================================================")
+	log.Printf("🚀 Server Blog Korporat (React + Go + PostgreSQL) aktif di: http://localhost:%s", port)
+	log.Printf("=================================================================")
+
+	if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Fatalf("Server error: %v", err)
+	}
+}
+
+func maskURL(url string) string {
+	parts := strings.Split(url, "@")
+	if len(parts) == 2 {
+		return "postgres://***@" + parts[1]
+	}
+	return "postgres://..."
+}

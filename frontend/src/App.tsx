@@ -1,0 +1,1303 @@
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { Article, Category, User, AdBanner, HeroBannerSettings, SeriesPartSummary } from './types';
+import { hasPermission } from './types';
+import { Navbar } from './components/Navbar';
+import { CategoryFilter, type ArticleSortOption } from './components/CategoryFilter';
+import { ArticleCard } from './components/ArticleCard';
+import { ArticleDetail } from './components/ArticleDetail';
+import { LoginPage } from './components/LoginPage';
+import { RegisterPage } from './components/RegisterPage';
+import { AdminDashboard } from './components/AdminDashboard';
+import { ReaderDashboard } from './components/ReaderDashboard';
+import { ArticleEditor } from './components/ArticleEditor';
+import { HeroBannerSlider } from './components/HeroBannerSlider';
+import {
+  LandingPopupAd,
+  ArticleFloatingAd,
+  AdBannerSlot,
+  DesktopFloatingAd,
+  BottomStickyAd,
+  pickAdForSlot,
+} from './components/AdSlots';
+import { Footer } from './components/Footer';
+import { InfoPage, INFO_PAGES } from './components/InfoPage';
+import { ProfilePage } from './components/ProfilePage';
+import { ReadingQuotaBadge } from './components/ReadingQuotaBadge';
+import { AdminSettingsModal } from './components/AdminSettingsModal';
+import { ApplyAdModal } from './components/ApplyAdModal';
+import { AdReportModal } from './components/AdReportModal';
+import { AdminAdManagerModal } from './components/AdminAdManagerModal';
+import { UpgradePremiumModal } from './components/UpgradePremiumModal';
+import { useReadingQuota } from './hooks/useReadingQuota';
+import { getOrCreateVisitorId } from './utils/visitorId';
+
+const TOKEN_STORAGE_KEY = 'polindra_auth_token';
+const USER_STORAGE_KEY = 'polindra_auth_user';
+const ARTICLES_PER_PAGE = 6;
+
+export default function App() {
+  const [currentRoute, setCurrentRoute] = useState<string>(() => window.location.pathname);
+  const [authToken, setAuthToken] = useState<string>(() => localStorage.getItem(TOKEN_STORAGE_KEY) || '');
+  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+    try {
+      const raw = localStorage.getItem(USER_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [bannerArticles, setBannerArticles] = useState<Article[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('View all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [, setSelectedArticleSlug] = useState<string | null>(null);
+  const [directArticle, setDirectArticle] = useState<Article | null>(null);
+  const [seriesParts, setSeriesParts] = useState<SeriesPartSummary[]>([]);
+  const [articleLoading, setArticleLoading] = useState<boolean>(false);
+  const [popularActive, setPopularActive] = useState(false);
+  const [articleSortBy, setArticleSortBy] = useState<ArticleSortOption>('latest');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [writeTab, setWriteTab] = useState<'compose' | 'history'>('compose');
+  const [pendingSubmittedArticle, setPendingSubmittedArticle] = useState<Article | null>(null);
+  const [myArticles, setMyArticles] = useState<Article[]>([]);
+  const [activeAds, setActiveAds] = useState<AdBanner[]>([]);
+  const [paywallModalOpen, setPaywallModalOpen] = useState(false);
+  const [applyAdOpen, setApplyAdOpen] = useState(false);
+  const [adminAdManagerOpen, setAdminAdManagerOpen] = useState(false);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [adReportOpen, setAdReportOpen] = useState(
+    () => typeof window !== 'undefined' && window.location.pathname.startsWith('/sponsor/report')
+  );
+  const [adReportToken, setAdReportToken] = useState(
+    () =>
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/sponsor/report')
+        ? new URLSearchParams(window.location.search).get('token') || ''
+        : ''
+  );
+  const {
+    readSlugs,
+    usedCount,
+    freeLimit,
+    remainingQuota,
+    paywallEnabled,
+    paywallSettings,
+    settingsLoaded,
+    setPaywallSettings,
+    refreshPaywallSettings,
+    isQuotaExceededForSlug,
+    recordArticleRead,
+  } = useReadingQuota(Boolean(currentUser));
+  const [heroSettings, setHeroSettings] = useState<HeroBannerSettings>({
+    maxSlides: 5,
+    sortBy: 'latest',
+    selectionMode: 'auto_category',
+    selectedSlugs: [],
+  });
+
+  const fetchHeroSettings = useCallback(async () => {
+    try {
+      const res = await fetch('/api/hero-settings');
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data) {
+          setHeroSettings(json.data);
+        }
+      }
+    } catch {
+      // ignore fallback to default hero settings
+    }
+  }, []);
+
+  const fetchActiveAds = useCallback(async () => {
+    try {
+      const res = await fetch('/api/ads/active');
+      if (res.ok) {
+        const json = await res.json();
+        setActiveAds(json.data || []);
+      }
+    } catch {
+      // ignore ad load failures on public UI
+    }
+  }, []);
+
+  // Helper to extract article slug from pathname
+  const extractArticleSlug = (pathname: string): string | null => {
+    if (pathname.startsWith('/article/')) {
+      return pathname.replace('/article/', '').split('/')[0] || null;
+    }
+    if (pathname.startsWith('/blog/')) {
+      return pathname.replace('/blog/', '').split('/')[0] || null;
+    }
+    if (pathname.startsWith('/articles/')) {
+      return pathname.replace('/articles/', '').split('/')[0] || null;
+    }
+    if (
+      pathname !== '/' && 
+      !pathname.startsWith('/login') && 
+      !pathname.startsWith('/register') && 
+      !pathname.startsWith('/admin') && 
+      !pathname.startsWith('/super-admin') && 
+      !pathname.startsWith('/dashboard') && 
+      !pathname.startsWith('/reader') && 
+      !pathname.startsWith('/write') && 
+      !pathname.startsWith('/profile') && 
+      !pathname.startsWith('/halaman') && 
+      !pathname.startsWith('/sponsor') && 
+      !pathname.startsWith('/api')
+    ) {
+      const segment = pathname.replace(/^\//, '').split('/')[0];
+      if (segment && !segment.includes('.')) {
+        return segment;
+      }
+    }
+    return null;
+  };
+
+  // Sync with browser back/forward buttons
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentRoute(window.location.pathname);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigate = (path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setCurrentRoute(path);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Extract slug from current route and synchronize article selection + metered paywall check
+  useEffect(() => {
+    const slug = extractArticleSlug(currentRoute);
+    if (!slug) {
+      setSelectedArticleSlug(null);
+      setDirectArticle(null);
+      setSeriesParts([]);
+      return;
+    }
+
+    setSelectedArticleSlug(slug);
+    if (!settingsLoaded && !authToken) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const lockedByQuota = !authToken && isQuotaExceededForSlug(slug);
+    const url = lockedByQuota
+      ? `/api/articles/${encodeURIComponent(slug)}?quotaExceeded=1`
+      : `/api/articles/${encodeURIComponent(slug)}`;
+
+    const headers: Record<string, string> = {};
+    const visitorId = getOrCreateVisitorId();
+    if (visitorId) {
+      headers['X-Visitor-Id'] = visitorId;
+    }
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`;
+    } else if (readSlugs.length > 0) {
+      headers['X-Read-Slugs'] = readSlugs.join(',');
+    }
+
+    setArticleLoading(true);
+    fetch(url, { headers, signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error('Artikel tidak ditemukan');
+        return res.json();
+      })
+      .then((data) => {
+        if (data.data) {
+          setDirectArticle(data.data);
+          setSeriesParts(Array.isArray(data.seriesParts) ? data.seriesParts : []);
+          if (!data.data.isLocked && !authToken) {
+            recordArticleRead(slug);
+          }
+        } else {
+          setDirectArticle(null);
+          setSeriesParts([]);
+        }
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setDirectArticle(null);
+        setSeriesParts([]);
+      })
+      .finally(() => {
+        setArticleLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [
+    currentRoute,
+    authToken,
+    currentUser?.subscriptionTier,
+    settingsLoaded,
+    paywallSettings.enabled,
+    paywallSettings.freeLimit,
+  ]);
+
+  // Fetch articles from Go Backend API
+  const fetchArticles = async (query = '', cat = '') => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (query) params.append('q', query);
+      if (cat && cat.toLowerCase() !== 'semua' && cat.toLowerCase() !== 'view all') {
+        params.append('category', cat);
+      }
+
+      const headers: Record<string, string> = {};
+      const visitorId = getOrCreateVisitorId();
+      if (visitorId) headers['X-Visitor-Id'] = visitorId;
+      if (authToken) headers.Authorization = `Bearer ${authToken}`;
+
+      const res = await fetch(`/api/articles?${params.toString()}`, { headers });
+      if (!res.ok) throw new Error('Gagal mengambil data artikel');
+      const data = await res.json();
+      const list: Article[] = data.data || [];
+      setArticles(list);
+      if (!query && (!cat || cat.toLowerCase() === 'semua' || cat.toLowerCase() === 'view all')) {
+        setBannerArticles(list);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchBannerArticles = async () => {
+    try {
+      const res = await fetch('/api/articles');
+      if (!res.ok) return;
+      const data = await res.json();
+      setBannerArticles(data.data || []);
+    } catch {
+      // ignore background refresh errors
+    }
+  };
+
+  // Fetch categories from Go Backend API
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch('/api/categories');
+      if (!res.ok) throw new Error('Gagal mengambil kategori');
+      const data = await res.json();
+      setCategories(data.data || []);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    fetchBannerArticles();
+    fetchCategories();
+    fetchActiveAds();
+    fetchHeroSettings();
+  }, [fetchActiveAds, fetchHeroSettings]);
+
+  useEffect(() => {
+    if (!currentRoute.startsWith('/admin') && !currentRoute.startsWith('/super-admin')) {
+      fetchActiveAds();
+    }
+  }, [currentRoute, fetchActiveAds]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchArticles(searchQuery, selectedCategory);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery, selectedCategory]);
+
+  const handleSelectArticle = (slug: string) => {
+    setPopularActive(false);
+    setSelectedArticleSlug(slug);
+    navigate(`/article/${slug}`);
+  };
+
+  const handleGoHome = () => {
+    setPopularActive(false);
+    setArticleSortBy('latest');
+    setSelectedArticleSlug(null);
+    setDirectArticle(null);
+    setSelectedCategory('View all');
+    setSearchQuery('');
+    navigate('/');
+  };
+
+  const handleArticleCreated = (newArt: Article) => {
+    setPopularActive(false);
+    fetchCategories();
+    if (newArt.status === 'draft') {
+      setPendingSubmittedArticle(null);
+      setMyArticles((prev) => [newArt, ...prev]);
+      setWriteTab('history');
+      return;
+    }
+    if (newArt.status === 'pending') {
+      setPendingSubmittedArticle(newArt);
+      setMyArticles((prev) => [newArt, ...prev]);
+      return;
+    }
+    setPendingSubmittedArticle(null);
+    setArticles((prev) => [newArt, ...prev]);
+    setBannerArticles((prev) => [newArt, ...prev]);
+    setSelectedArticleSlug(newArt.slug);
+    setDirectArticle(newArt);
+    navigate(`/article/${newArt.slug}`);
+  };
+
+  const handleAuthSuccess = (token: string, user: User) => {
+    setAuthToken(token);
+    setCurrentUser(user);
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+  };
+
+  const handleLogout = () => {
+    setAuthToken('');
+    setCurrentUser(null);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(USER_STORAGE_KEY);
+    if (
+      currentRoute.startsWith('/admin') ||
+      currentRoute.startsWith('/super-admin') ||
+      currentRoute.startsWith('/dashboard') ||
+      currentRoute.startsWith('/reader') ||
+      currentRoute.startsWith('/write') ||
+      currentRoute.startsWith('/profile')
+    ) {
+      navigate('/');
+    }
+  };
+
+  useEffect(() => {
+    if (!authToken || (!currentRoute.startsWith('/write') && !currentRoute.startsWith('/profile'))) return;
+    fetch('/api/my/articles', {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((json) => setMyArticles(json.data || []))
+      .catch(() => {});
+  }, [authToken, currentRoute]);
+
+  const refreshCurrentUser = () => {
+    if (!authToken) return;
+    fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((json) => {
+        if (json.data) {
+          setCurrentUser(json.data);
+          localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(json.data));
+        }
+      })
+      .catch(() => {
+        setAuthToken('');
+        setCurrentUser(null);
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        localStorage.removeItem(USER_STORAGE_KEY);
+      });
+  };
+
+  useEffect(() => {
+    refreshCurrentUser();
+  }, [authToken]);
+
+  const activeArticleSlug = extractArticleSlug(currentRoute);
+  const activeArticle = directArticle;
+
+  useEffect(() => {
+    if (currentRoute.startsWith('/login')) {
+      document.title = 'Log In — Polindra Blog';
+    } else if (currentRoute.startsWith('/register')) {
+      document.title = 'Register — Polindra Blog';
+    } else if (currentRoute.startsWith('/super-admin')) {
+      document.title = 'Super Admin Panel — Polindra Blog';
+    } else if (currentRoute.startsWith('/admin')) {
+      document.title = 'Admin Panel — Polindra Blog';
+    } else if (currentRoute.startsWith('/dashboard') || currentRoute.startsWith('/reader')) {
+      document.title = 'Dashboard Pembaca — Polindra Blog';
+    } else if (currentRoute.startsWith('/write')) {
+      document.title = 'Tulis Artikel — Polindra Blog';
+    } else if (currentRoute.startsWith('/halaman/')) {
+      const page = INFO_PAGES[currentRoute.replace('/halaman/', '').split('/')[0]];
+      document.title = `${page ? page.title : 'Halaman'} — Polindra Blog`;
+    } else if (activeArticle) {
+      document.title = `${activeArticle.title} — Polindra Blog`;
+    } else {
+      document.title = 'Polindra Blog — Publikasi & Inovasi';
+    }
+  }, [currentRoute, activeArticle]);
+
+  const seriesCountMap = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const art of articles) {
+      const s = art.seriesSlug?.trim().toLowerCase();
+      if (!s) continue;
+      counts.set(s, (counts.get(s) || 0) + 1);
+    }
+    return counts;
+  }, [articles]);
+
+  const displayArticles = useMemo(() => {
+    const parseReadMins = (rt?: string) => {
+      const m = /\d+/.exec(rt || '');
+      return m ? Number(m[0]) : 99;
+    };
+    let base = [...articles];
+    if (!searchQuery.trim()) {
+      // Collapse multi-part series into their earliest chapter on Beranda so 7 parts don't flood the grid
+      const grouped = new Map<string, Article>();
+      for (const art of base) {
+        const s = art.seriesSlug?.trim().toLowerCase();
+        if (!s) continue;
+        const existing = grouped.get(s);
+        if (!existing || (art.seriesOrder || 999) < (existing.seriesOrder || 999)) {
+          grouped.set(s, art);
+        }
+      }
+      const seenSeries = new Set<string>();
+      base = base.filter((art) => {
+        const s = art.seriesSlug?.trim().toLowerCase();
+        if (!s) return true;
+        if (seenSeries.has(s)) return false;
+        seenSeries.add(s);
+        return true;
+      }).map((art) => {
+        const s = art.seriesSlug?.trim().toLowerCase();
+        if (!s) return art;
+        return grouped.get(s) || art;
+      });
+    }
+    switch (articleSortBy) {
+      case 'most_liked':
+        return base.sort((a, b) => {
+          const diff = (b.likes || 0) - (a.likes || 0);
+          return diff !== 0 ? diff : (b.views || 0) - (a.views || 0);
+        });
+      case 'most_viewed':
+        return base.sort((a, b) => (b.views || 0) - (a.views || 0));
+      case 'oldest':
+        return base.sort(
+          (a, b) => new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
+        );
+      case 'shortest':
+        return base.sort((a, b) => parseReadMins(a.readTime) - parseReadMins(b.readTime));
+      case 'title_asc':
+        return base.sort((a, b) => a.title.localeCompare(b.title, 'id-ID'));
+      default:
+        return base.sort(
+          (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+        );
+    }
+  }, [articles, articleSortBy, searchQuery]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCategory, searchQuery, articleSortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(displayArticles.length / ARTICLES_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+
+  const paginatedArticles = useMemo(() => {
+    const start = (safePage - 1) * ARTICLES_PER_PAGE;
+    return displayArticles.slice(start, start + ARTICLES_PER_PAGE);
+  }, [displayArticles, safePage]);
+
+  const paginationItems = useMemo(() => {
+    const items: Array<number | 'ellipsis'> = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) items.push(i);
+      return items;
+    }
+    items.push(1);
+    if (safePage > 3) items.push('ellipsis');
+    const start = Math.max(2, safePage - 1);
+    const end = Math.min(totalPages - 1, safePage + 1);
+    for (let i = start; i <= end; i++) items.push(i);
+    if (safePage < totalPages - 2) items.push('ellipsis');
+    items.push(totalPages);
+    return items;
+  }, [totalPages, safePage]);
+
+  const handleUserUpgraded = useCallback(
+    (updatedUser: User) => {
+      setCurrentUser(updatedUser);
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
+      fetchArticles(searchQuery, selectedCategory);
+      fetchBannerArticles();
+    },
+    [searchQuery, selectedCategory]
+  );
+
+  const visibleAds = useMemo(
+    () => (currentUser?.subscriptionTier === 'premium' ? [] : activeAds),
+    [activeAds, currentUser?.subscriptionTier]
+  );
+
+  // Dedicated routes for /login, /register, and /admin
+  if (currentRoute === '/login' || currentRoute.startsWith('/login')) {
+    return <LoginPage onNavigate={navigate} onLoginSuccess={handleAuthSuccess} />;
+  }
+
+  if (currentRoute === '/register' || currentRoute.startsWith('/register')) {
+    return <RegisterPage onNavigate={navigate} onRegisterSuccess={handleAuthSuccess} />;
+  }
+
+  if (
+    currentRoute === '/admin' ||
+    currentRoute.startsWith('/admin') ||
+    currentRoute === '/super-admin' ||
+    currentRoute.startsWith('/super-admin')
+  ) {
+    return (
+      <AdminDashboard
+        token={authToken}
+        currentUser={currentUser}
+        onNavigate={navigate}
+        onLogout={handleLogout}
+        onPermissionsChanged={refreshCurrentUser}
+        onAdsChanged={fetchActiveAds}
+        onHeroSettingsChanged={fetchHeroSettings}
+        onPaywallSettingsChanged={() => {
+          refreshPaywallSettings();
+        }}
+        onArticlesChanged={() => {
+          fetchArticles(searchQuery, selectedCategory);
+          fetchBannerArticles();
+          fetchCategories();
+        }}
+      />
+    );
+  }
+
+  if (
+    currentRoute === '/dashboard' ||
+    currentRoute.startsWith('/dashboard') ||
+    currentRoute === '/reader' ||
+    currentRoute.startsWith('/reader')
+  ) {
+    return (
+      <ReaderDashboard
+        token={authToken}
+        currentUser={currentUser}
+        categories={categories}
+        onNavigate={navigate}
+        onLogout={handleLogout}
+        onOpenUpgrade={() => setUpgradeModalOpen(true)}
+        onAdsChanged={fetchActiveAds}
+        onArticlesChanged={() => {
+          fetchArticles(searchQuery, selectedCategory);
+          fetchBannerArticles();
+          fetchCategories();
+        }}
+      />
+    );
+  }
+
+  const navCategories = categories
+    .filter((c) => c.id !== 'all' && c.name.toLowerCase() !== 'view all' && c.name.toLowerCase() !== 'semua')
+    .map((c) => c.name);
+
+  const activeKey = currentRoute.startsWith('/profile')
+    ? 'profile'
+    : currentRoute.startsWith('/write')
+      ? 'write'
+    : currentRoute.startsWith('/halaman')
+      ? 'page'
+      : activeArticleSlug
+        ? 'article'
+        : popularActive
+          ? 'popular'
+          : selectedCategory !== 'View all'
+            ? selectedCategory
+            : 'home';
+
+  const scrollToArticleList = () => {
+    window.setTimeout(() => {
+      document.getElementById('daftar-artikel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
+  };
+
+  const handleNavCategory = (cat: string) => {
+    setPopularActive(false);
+    setSelectedCategory(cat);
+    setSearchQuery('');
+    setSelectedArticleSlug(null);
+    setDirectArticle(null);
+    navigate('/');
+    if (cat !== 'View all') scrollToArticleList();
+  };
+
+  const handleSelectPopular = () => {
+    setPopularActive(true);
+    setArticleSortBy('most_viewed');
+    setSelectedCategory('View all');
+    setSearchQuery('');
+    setSelectedArticleSlug(null);
+    setDirectArticle(null);
+    navigate('/');
+    scrollToArticleList();
+  };
+
+  const handleOpenCreate = () => {
+    setPopularActive(false);
+    navigate('/write');
+  };
+
+  const infoPageSlug = currentRoute.startsWith('/halaman/')
+    ? currentRoute.replace('/halaman/', '').split('/')[0]
+    : null;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#FFFFFF] text-[#101828]">
+      
+      {/* Top Navbar */}
+      <Navbar
+        activeKey={activeKey}
+        categories={navCategories}
+        currentUser={currentUser}
+        onLogout={handleLogout}
+        onSearch={(q) => {
+          setPopularActive(false);
+          setSearchQuery(q);
+          if (currentRoute !== '/') navigate('/');
+        }}
+        searchQuery={searchQuery}
+        onOpenCreate={handleOpenCreate}
+        onSelectCategory={handleNavCategory}
+        onSelectPopular={handleSelectPopular}
+        onGoHome={handleGoHome}
+        onNavigate={navigate}
+        onOpenPaywallSettings={() => setPaywallModalOpen(true)}
+        onOpenApplyAd={() => setApplyAdOpen(true)}
+        onOpenAdminAdManager={() => setAdminAdManagerOpen(true)}
+      />
+
+      {/* Main Body with top padding for floating navbar */}
+      <main className="flex-1 pt-20 sm:pt-28">
+        {currentRoute === '/profile' || currentRoute.startsWith('/profile') ? (
+          <ProfilePage
+            currentUser={currentUser}
+            authToken={authToken}
+            myArticles={myArticles}
+            onUserUpdated={(updatedUser) => {
+              setCurrentUser(updatedUser);
+              localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
+              fetchArticles(searchQuery, selectedCategory);
+              fetchBannerArticles();
+            }}
+            onOpenUpgrade={() => setUpgradeModalOpen(true)}
+            onNavigate={navigate}
+            onSelectArticle={handleSelectArticle}
+            onLogout={handleLogout}
+          />
+        ) : infoPageSlug !== null ? (
+          <InfoPage
+            slug={infoPageSlug}
+            onBack={handleGoHome}
+            onNavigate={navigate}
+            onOpenCreate={handleOpenCreate}
+          />
+        ) : currentRoute === '/write' || currentRoute.startsWith('/write') ? (
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-10 space-y-5 sm:space-y-8">
+            {!currentUser ? (
+              <div className="max-w-lg mx-auto bg-white rounded-3xl border border-[#EAECF0] shadow-sm p-6 sm:p-8 text-center space-y-4 my-6">
+                <h1 className="text-xl sm:text-2xl font-bold text-[#101828]">
+                  Masuk untuk Mulai Menulis
+                </h1>
+                <p className="text-sm text-[#475467] leading-relaxed">
+                  Daftar sebagai <strong>Pembaca</strong> atau masuk dengan akunmu. Artikel kiriman Pembaca akan melewati konfirmasi Admin sebelum tayang ke publik.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/login')}
+                    className="min-h-[44px] flex-1 px-5 py-2.5 rounded-full bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold cursor-pointer"
+                  >
+                    Log In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/register')}
+                    className="min-h-[44px] flex-1 px-5 py-2.5 rounded-full border border-[#D0D5DD] hover:bg-[#F9FAFB] text-sm font-semibold text-[#344054] cursor-pointer"
+                  >
+                    Daftar Pembaca
+                  </button>
+                </div>
+              </div>
+            ) : !hasPermission(currentUser, 'articles:create') ? (
+              <div className="max-w-lg mx-auto bg-white rounded-3xl border border-[#EAECF0] shadow-sm p-6 sm:p-8 text-center space-y-4 my-6">
+                <h1 className="text-xl font-bold text-[#101828]">Akses Menulis Dinonaktifkan</h1>
+                <p className="text-sm text-[#475467] leading-relaxed">
+                  Role kamu saat ini belum memiliki izin <code>articles:create</code> berdasarkan pengaturan RBAC admin.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleGoHome}
+                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#0C111D] text-white text-sm font-semibold cursor-pointer"
+                >
+                  Kembali ke Blog
+                </button>
+              </div>
+            ) : pendingSubmittedArticle ? (
+              <div className="max-w-xl mx-auto bg-white rounded-3xl border border-[#EAECF0] shadow-sm p-6 sm:p-8 space-y-4 my-4">
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                  Menunggu Konfirmasi Admin
+                </span>
+                <h1 className="text-xl sm:text-2xl font-bold text-[#101828]">
+                  Artikel Terkirim untuk Moderasi
+                </h1>
+                <p className="text-sm text-[#475467] leading-relaxed">
+                  Artikel berjudul <strong>&ldquo;{pendingSubmittedArticle.title}&rdquo;</strong> sudah kami terima. Admin akan meninjau kontennya terlebih dahulu sebelum tampil di halaman utama blog.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingSubmittedArticle(null)}
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold cursor-pointer"
+                  >
+                    Tulis Artikel Lain
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingSubmittedArticle(null);
+                      handleGoHome();
+                    }}
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#D0D5DD] text-sm font-semibold text-[#344054] hover:bg-[#F9FAFB] cursor-pointer"
+                  >
+                    Kembali ke Blog
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {myArticles.length > 0 && (
+                  <div className="inline-flex p-1 rounded-xl bg-[#F2F4F7] border border-[#EAECF0]">
+                    <button
+                      type="button"
+                      onClick={() => setWriteTab('compose')}
+                      className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                        writeTab === 'compose'
+                          ? 'bg-white text-[#101828] shadow-xs'
+                          : 'text-[#667085] hover:text-[#101828]'
+                      }`}
+                    >
+                      Tulis Artikel Baru
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWriteTab('history')}
+                      className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                        writeTab === 'history'
+                          ? 'bg-white text-[#101828] shadow-xs'
+                          : 'text-[#667085] hover:text-[#101828]'
+                      }`}
+                    >
+                      Artikel Saya ({myArticles.length})
+                    </button>
+                  </div>
+                )}
+
+                {writeTab === 'compose' || myArticles.length === 0 ? (
+                  <ArticleEditor
+                    currentUser={currentUser}
+                    authToken={authToken}
+                    categories={navCategories}
+                    backLabel="Kembali ke Beranda"
+                    onCancel={handleGoHome}
+                    onSaved={(newArt) => handleArticleCreated(newArt)}
+                    onOpenTerms={() => navigate('/halaman/syarat-ketentuan')}
+                  />
+                ) : (
+                  <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
+                    <div className="px-5 py-4 border-b border-[#EAECF0] flex flex-wrap items-center justify-between gap-3">
+                      <h2 className="text-sm font-bold text-[#101828]">
+                        Riwayat Kiriman Artikel Anda ({myArticles.length})
+                      </h2>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => navigate('/dashboard/artikel')}
+                          className="text-xs font-semibold text-[#475467] hover:text-[#101828] cursor-pointer"
+                        >
+                          Buka Dashboard &amp; Views →
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setWriteTab('compose')}
+                          className="text-xs font-semibold text-[#101828] hover:underline cursor-pointer"
+                        >
+                          + Tulis Artikel Baru
+                        </button>
+                      </div>
+                    </div>
+                    <div className="divide-y divide-[#EAECF0]">
+                      {myArticles.map((item) => (
+                        <div
+                          key={item.id}
+                          className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-[#101828] truncate">
+                              {item.title}
+                            </div>
+                            <div className="text-xs text-[#667085] mt-0.5">
+                              {item.category} •{' '}
+                              {new Date(item.publishedAt).toLocaleDateString('id-ID', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })}{' '}
+                              • {(item.views || 0).toLocaleString('id-ID')} dibaca
+                              {item.reviewNote && (
+                                <span className="text-rose-600 ml-2">
+                                  • Catatan admin: {item.reviewNote}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span
+                              className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                                item.status === 'draft'
+                                  ? 'bg-slate-100 text-slate-700 border-slate-200'
+                                  : item.status === 'pending'
+                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : item.status === 'rejected'
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              }`}
+                            >
+                              {item.status === 'draft'
+                                ? 'Draf'
+                                : item.status === 'pending'
+                                  ? 'Menunggu Konfirmasi'
+                                  : item.status === 'rejected'
+                                    ? 'Ditolak'
+                                    : 'Tayang'}
+                            </span>
+                            {item.status === 'published' && (
+                              <button
+                                type="button"
+                                onClick={() => handleSelectArticle(item.slug)}
+                                className="text-xs font-semibold text-[#101828] hover:underline cursor-pointer"
+                              >
+                                Lihat →
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        ) : activeArticleSlug ? (
+          activeArticle ? (
+            <ArticleDetail
+              article={activeArticle}
+              onBack={handleGoHome}
+              onSelectArticle={handleSelectArticle}
+              onSelectTag={(tag) => {
+                setSearchQuery(tag);
+                setSelectedCategory('View all');
+                setSelectedArticleSlug(null);
+                setDirectArticle(null);
+                navigate('/');
+              }}
+              allArticles={articles}
+              activeAds={visibleAds}
+              paywallLimit={freeLimit}
+              seriesParts={seriesParts}
+              currentUser={currentUser}
+              authToken={authToken}
+              onLoginClick={() => navigate('/login')}
+              onRegisterClick={() => navigate('/register')}
+              onUpgradeClick={() => setUpgradeModalOpen(true)}
+              onArticleLiked={(articleId, likes, likedByMe) => {
+                setDirectArticle((prev) =>
+                  prev && prev.id === articleId ? { ...prev, likes, likedByMe } : prev
+                );
+                setArticles((prev) =>
+                  prev.map((a) => (a.id === articleId ? { ...a, likes, likedByMe } : a))
+                );
+                setBannerArticles((prev) =>
+                  prev.map((a) => (a.id === articleId ? { ...a, likes, likedByMe } : a))
+                );
+              }}
+            />
+          ) : articleLoading ? (
+            <div
+              aria-busy="true"
+              aria-label="Memuat detail artikel"
+              className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6"
+            >
+              <div className="h-9 w-32 rounded-full skeleton" />
+              <div className="flex items-center gap-3">
+                <div className="h-6 w-24 rounded-full skeleton" />
+                <div className="h-5 w-28 rounded-full skeleton" />
+              </div>
+              <div className="space-y-3">
+                <div className="h-9 sm:h-11 w-full rounded-xl skeleton" />
+                <div className="h-9 sm:h-11 w-3/4 rounded-xl skeleton" />
+              </div>
+              <div className="aspect-[16/9] rounded-2xl sm:rounded-3xl skeleton" />
+              <div className="space-y-3 pt-2">
+                <div className="h-4 w-full rounded-md skeleton" />
+                <div className="h-4 w-11/12 rounded-md skeleton" />
+                <div className="h-4 w-5/6 rounded-md skeleton" />
+                <div className="h-4 w-full rounded-md skeleton" />
+                <div className="h-4 w-2/3 rounded-md skeleton" />
+              </div>
+            </div>
+          ) : (
+            <div className="py-20 sm:py-24 text-center max-w-lg mx-auto px-4">
+              <p className="text-4xl mb-3">📄</p>
+              <h3 className="text-xl sm:text-2xl font-bold text-[#101828]">Artikel Tidak Ditemukan</h3>
+              <p className="text-sm text-[#475467] mt-2 leading-relaxed">
+                Artikel dengan slug <code className="bg-gray-100 text-pink-600 px-2 py-0.5 rounded font-mono text-xs break-all">{activeArticleSlug}</code> tidak ditemukan atau telah dipindahkan.
+              </p>
+              <button
+                onClick={handleGoHome}
+                className="mt-6 min-h-[44px] px-6 py-2.5 bg-[#0C111D] text-white text-sm font-semibold rounded-full hover:bg-[#1D2939] transition-all cursor-pointer shadow-xs active:scale-95"
+              >
+                Kembali ke Beranda Blog
+              </button>
+            </div>
+          )
+        ) : (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4">
+
+            <AdBannerSlot
+              ads={visibleAds}
+              placement="landing_top_leaderboard"
+              className="mb-5 sm:mb-6"
+            />
+
+            {/* 5-Category Latest Article Banner Slider */}
+            <HeroBannerSlider
+              articles={bannerArticles.length > 0 ? bannerArticles : articles}
+              categories={categories}
+              settings={heroSettings}
+              loading={loading && bannerArticles.length === 0}
+              onSelectArticle={handleSelectArticle}
+              onSelectCategory={(cat) => {
+                setSelectedCategory(cat);
+                setSelectedArticleSlug(null);
+              }}
+            />
+
+            <AdBannerSlot
+              ads={visibleAds}
+              placement="landing_below_hero"
+              className="mb-6 sm:mb-8"
+            />
+
+            {/* Category Filter Tabs + Compact Sort Select */}
+            <div id="daftar-artikel" className="scroll-mt-24 sm:scroll-mt-28">
+              <CategoryFilter
+                categories={categories}
+                selectedCategory={selectedCategory}
+                onSelectCategory={(cat) => {
+                  setSelectedCategory(cat);
+                  setSelectedArticleSlug(null);
+                }}
+                sortBy={articleSortBy}
+                onChangeSort={(nextSort) => {
+                  setArticleSortBy(nextSort);
+                  setPopularActive(nextSort === 'most_viewed');
+                }}
+              />
+            </div>
+
+            {/* If searching, show search query title */}
+            {searchQuery && (
+              <div className="mb-5 sm:mb-6 flex items-center justify-between gap-3">
+                <h2 className="text-lg sm:text-xl font-bold text-[#101828] truncate">
+                  Hasil pencarian "{searchQuery}"
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="text-xs font-semibold text-[#475467] hover:text-[#101828] shrink-0 cursor-pointer"
+                >
+                  Hapus
+                </button>
+              </div>
+            )}
+
+            {/* Article Cards 2-Column Grid (matching Untitled UI design) */}
+            {loading ? (
+              <div
+                aria-busy="true"
+                aria-label="Memuat daftar artikel"
+                className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 sm:gap-y-14 mb-12 sm:mb-20"
+              >
+                {[0, 1, 2, 3].map((idx) => (
+                  <div key={idx} className="flex flex-col">
+                    <div className="relative aspect-[16/10] overflow-hidden rounded-2xl skeleton mb-4 sm:mb-5">
+                      <div className="absolute inset-x-0 bottom-0 px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 border-t border-white/40 bg-white/30">
+                        <div className="space-y-1.5">
+                          <div className="h-3.5 w-28 rounded bg-white/70" />
+                          <div className="h-3 w-20 rounded bg-white/55" />
+                        </div>
+                        <div className="h-4 w-20 rounded bg-white/65" />
+                      </div>
+                    </div>
+                    <div className="space-y-2.5">
+                      <div className="h-6 sm:h-7 w-11/12 rounded-lg skeleton" />
+                      <div className="h-6 sm:h-7 w-2/3 rounded-lg skeleton" />
+                      <div className="h-4 w-full rounded-md skeleton mt-3" />
+                      <div className="h-4 w-4/5 rounded-md skeleton" />
+                      <div className="h-4 w-24 rounded-md skeleton mt-4" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : displayArticles.length === 0 ? (
+              <div className="py-12 sm:py-16 text-center bg-white rounded-2xl border border-[#EAECF0] p-6 sm:p-8 my-6">
+                <p className="text-base font-semibold text-[#101828]">Belum ada artikel</p>
+                <p className="text-sm text-[#475467] mt-1">Coba kategori lain atau hapus kata pencarian.</p>
+                <button
+                  onClick={handleGoHome}
+                  className="mt-4 min-h-[44px] px-5 py-2 text-xs font-semibold text-white bg-[#0C111D] rounded-full hover:bg-[#1D2939] transition-colors cursor-pointer"
+                >
+                  Reset Filter
+                </button>
+              </div>
+            ) : pickAdForSlot(visibleAds, 'landing_between_grid', undefined, true) ? (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 sm:gap-y-14 mb-8 sm:mb-12">
+                  {paginatedArticles.slice(0, 2).map((art) => (
+                    <ArticleCard
+                      key={art.id}
+                      article={art}
+                      onSelectArticle={handleSelectArticle}
+                    />
+                  ))}
+                </div>
+                <AdBannerSlot
+                  ads={visibleAds}
+                  placement="landing_between_grid"
+                  className="mb-10 sm:mb-14"
+                />
+                {paginatedArticles.length > 2 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 sm:gap-y-14 mb-10 sm:mb-12">
+                    {paginatedArticles.slice(2).map((art) => (
+                      <ArticleCard
+                        key={art.id}
+                        article={art}
+                        onSelectArticle={handleSelectArticle}
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 sm:gap-y-14 mb-10 sm:mb-12">
+                {paginatedArticles.map((art) => (
+                  <ArticleCard
+                    key={art.id}
+                    article={art}
+                    seriesCount={
+                      !searchQuery.trim() && art.seriesSlug
+                        ? seriesCountMap.get(art.seriesSlug.toLowerCase())
+                        : undefined
+                    }
+                    onSelectArticle={handleSelectArticle}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Beranda Pagination 1 2 3 */}
+            {!loading && displayArticles.length > 0 && totalPages > 1 && (
+              <nav
+                aria-label="Navigasi halaman artikel"
+                className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-[#E7E2D8] mb-12 sm:mb-20"
+              >
+                <span className="text-xs sm:text-sm text-[#667085] font-medium">
+                  Halaman <strong className="text-[#101828]">{safePage}</strong> dari{' '}
+                  <strong className="text-[#101828]">{totalPages}</strong> • Total{' '}
+                  <strong className="text-[#101828]">{displayArticles.length}</strong> artikel
+                </span>
+
+                <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.max(1, p - 1));
+                      scrollToArticleList();
+                    }}
+                    className="min-h-[40px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[#344054] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span className="hidden sm:inline">Sebelumnya</span>
+                  </button>
+
+                  {paginationItems.map((item, idx) =>
+                    item === 'ellipsis' ? (
+                      <span
+                        key={`dots-${idx}`}
+                        className="px-2 text-sm text-[#667085] select-none"
+                      >
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setCurrentPage(item);
+                          scrollToArticleList();
+                        }}
+                        aria-current={safePage === item ? 'page' : undefined}
+                        className={`min-w-[40px] min-h-[40px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                          safePage === item
+                            ? 'bg-[#101828] text-white shadow-xs'
+                            : 'bg-white border border-[#D0D5DD] text-[#344054] hover:bg-[#F9FAFB]'
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => {
+                      setCurrentPage((p) => Math.min(totalPages, p + 1));
+                      scrollToArticleList();
+                    }}
+                    className="min-h-[40px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[#344054] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  >
+                    <span className="hidden sm:inline">Berikutnya</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </nav>
+            )}
+
+          </div>
+        )}
+      </main>
+
+      {!(currentRoute === '/write' || currentRoute.startsWith('/write')) && (
+        <>
+          {!activeArticleSlug && infoPageSlug === null && <LandingPopupAd ads={visibleAds} />}
+          {activeArticleSlug && activeArticle && (
+            <ArticleFloatingAd
+              ads={visibleAds}
+              category={activeArticle.category}
+              articleSlug={activeArticle.slug}
+            />
+          )}
+          <DesktopFloatingAd ads={visibleAds} />
+          <BottomStickyAd
+            ads={visibleAds}
+            category={activeArticle?.category}
+            articleSlug={activeArticle?.slug}
+          />
+          {!currentUser &&
+            paywallEnabled &&
+            settingsLoaded &&
+            (activeArticleSlug ? Boolean(activeArticle && !activeArticle.isLocked) : usedCount > 0) && (
+              <ReadingQuotaBadge
+                usedCount={usedCount}
+                remaining={remainingQuota}
+                freeLimit={freeLimit}
+                onRegister={() => navigate('/register')}
+                onLogin={() => navigate('/login')}
+              />
+            )}
+        </>
+      )}
+
+      <AdminSettingsModal
+        isOpen={paywallModalOpen}
+        token={authToken}
+        initialSettings={paywallSettings}
+        onClose={() => setPaywallModalOpen(false)}
+        onSaved={(next) => {
+          setPaywallSettings(next);
+        }}
+      />
+
+      <ApplyAdModal
+        isOpen={applyAdOpen}
+        authToken={authToken}
+        onClose={() => setApplyAdOpen(false)}
+        onActivated={() => {
+          fetchActiveAds();
+        }}
+        onOpenReport={(secretToken) => {
+          setAdReportToken(secretToken);
+          setAdReportOpen(true);
+        }}
+      />
+
+      <AdReportModal
+        isOpen={adReportOpen}
+        initialToken={adReportToken}
+        onClose={() => {
+          setAdReportOpen(false);
+          if (currentRoute.startsWith('/sponsor/report')) {
+            navigate('/');
+          }
+        }}
+      />
+
+      <UpgradePremiumModal
+        isOpen={upgradeModalOpen}
+        authToken={authToken}
+        currentUser={currentUser}
+        onClose={() => setUpgradeModalOpen(false)}
+        onLoginClick={() => navigate('/login')}
+        onUpgraded={handleUserUpgraded}
+      />
+
+      <AdminAdManagerModal
+        isOpen={adminAdManagerOpen}
+        token={authToken}
+        onClose={() => setAdminAdManagerOpen(false)}
+        onChanged={() => {
+          fetchActiveAds();
+        }}
+        onOpenReport={(secretToken) => {
+          setAdReportToken(secretToken);
+          setAdReportOpen(true);
+        }}
+      />
+
+      {/* Footer */}
+      <Footer
+        categories={navCategories}
+        onNavigate={navigate}
+        onGoHome={handleGoHome}
+        onSelectCategory={handleNavCategory}
+        onSelectPopular={handleSelectPopular}
+        onOpenCreate={handleOpenCreate}
+        onOpenApplyAd={() => setApplyAdOpen(true)}
+        onOpenAdReport={() => {
+          setAdReportToken('');
+          setAdReportOpen(true);
+        }}
+        isLoggedIn={!!currentUser}
+      />
+    </div>
+  );
+}

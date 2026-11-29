@@ -1,0 +1,1323 @@
+package handler
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"blog-backend/internal/auth"
+	"blog-backend/internal/model"
+	"blog-backend/internal/store"
+)
+
+type APIHandler struct {
+	store store.Store
+}
+
+func NewAPIHandler(s store.Store) *APIHandler {
+	return &APIHandler{store: s}
+}
+
+func (h *APIHandler) writeJSON(w http.ResponseWriter, status int, data interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		http.Error(w, `{"error":"failed to encode response"}`, http.StatusInternalServerError)
+	}
+}
+
+func truncateToTwoParagraphs(content string) string {
+	normalized := strings.ReplaceAll(content, "\r\n", "\n")
+	lines := strings.Split(normalized, "\n")
+	var kept []string
+	var currentPara []string
+	paraCount := 0
+
+	flushPara := func() bool {
+		if len(currentPara) == 0 {
+			return false
+		}
+		paraCount++
+		kept = append(kept, strings.Join(currentPara, "\n"))
+		currentPara = nil
+		return paraCount >= 2
+	}
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			if flushPara() {
+				break
+			}
+			continue
+		}
+		if strings.HasPrefix(trimmed, "#") || trimmed == "---" || strings.HasPrefix(trimmed, ">") || strings.HasPrefix(trimmed, "- ") || strings.HasPrefix(trimmed, "* ") {
+			if len(currentPara) > 0 && flushPara() {
+				break
+			}
+			if paraCount >= 2 {
+				break
+			}
+			kept = append(kept, line)
+			continue
+		}
+		currentPara = append(currentPara, line)
+	}
+	if paraCount < 2 {
+		flushPara()
+	}
+	return strings.Join(kept, "\n\n")
+}
+
+func (h *APIHandler) hasAuthenticatedSession(r *http.Request) bool {
+	user, _, _ := h.extractUser(r)
+	return user != nil
+}
+
+func (h *APIHandler) isRequestQuotaExceeded(r *http.Request, slug string, paywall *model.PaywallSettings) bool {
+	if paywall == nil || !paywall.Enabled {
+		return false
+	}
+	if paywall.FreeLimit <= 0 {
+		return true
+	}
+	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("quotaExceeded")))
+	l := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("locked")))
+	hx := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Quota-Exceeded")))
+	if q == "true" || q == "1" || l == "true" || l == "1" || hx == "true" || hx == "1" {
+		return true
+	}
+	readHeader := strings.TrimSpace(r.Header.Get("X-Read-Slugs"))
+	if readHeader == "" {
+		return false
+	}
+	seen := make(map[string]bool)
+	alreadyRead := false
+	for _, part := range strings.Split(readHeader, ",") {
+		s := strings.TrimSpace(part)
+		if s == "" {
+			continue
+		}
+		if s == slug {
+			alreadyRead = true
+		}
+		seen[s] = true
+	}
+	return !alreadyRead && len(seen) >= paywall.FreeLimit
+}
+
+func (h *APIHandler) userCanAccessPaidArticle(r *http.Request, article *model.Article) bool {
+	user, _, _ := h.extractUser(r)
+	if user == nil {
+		return false
+	}
+	if isAdminRole(user.Role) || user.Role == "penulis" || strings.EqualFold(user.SubscriptionTier, "premium") {
+		return true
+	}
+	if article != nil && article.SubmittedBy != "" && article.SubmittedBy == user.ID {
+		return true
+	}
+	return false
+}
+
+func (h *APIHandler) buildSeriesPartSummaries(seriesSlug string) []model.SeriesPartSummary {
+	slug := strings.TrimSpace(seriesSlug)
+	if slug == "" {
+		return nil
+	}
+	parts, err := h.store.ListSeriesArticles(slug)
+	if err != nil || len(parts) == 0 {
+		return nil
+	}
+	out := make([]model.SeriesPartSummary, 0, len(parts))
+	for _, p := range parts {
+		out = append(out, model.SeriesPartSummary{
+			ID:          p.ID,
+			Title:       p.Title,
+			Slug:        p.Slug,
+			SeriesOrder: p.SeriesOrder,
+			IsPaid:      p.IsPaid,
+			ReadTime:    p.ReadTime,
+			Views:       p.Views,
+			PublishedAt: p.PublishedAt,
+		})
+	}
+	return out
+}
+
+func (h *APIHandler) resolveLikeActorKey(r *http.Request, bodyVisitorID string) string {
+	if user, _, _ := h.extractUser(r); user != nil {
+		return "user:" + user.ID
+	}
+	v := strings.TrimSpace(r.Header.Get("X-Visitor-Id"))
+	if v == "" {
+		v = strings.TrimSpace(bodyVisitorID)
+	}
+	if len(v) > 80 {
+		v = v[:80]
+	}
+	if v == "" {
+		return ""
+	}
+	return "visitor:" + v
+}
+
+func (h *APIHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query().Get("q")
+	category := r.URL.Query().Get("category")
+
+	articles, err := h.store.ListArticles(query, category)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	actorKey := h.resolveLikeActorKey(r, "")
+	likedMap, _ := h.store.GetLikedArticleIDs(actorKey)
+
+	paywall, _ := h.store.GetPaywallSettings()
+	isAuthed := h.hasAuthenticatedSession(r)
+	for i := range articles {
+		if likedMap[articles[i].ID] {
+			articles[i].LikedByMe = true
+		}
+		if (paywall != nil && paywall.Enabled && !isAuthed) || (articles[i].IsPaid && !h.userCanAccessPaidArticle(r, &articles[i])) {
+			articles[i].Content = ""
+		}
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    articles,
+		"count":   len(articles),
+	})
+}
+
+func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
+	slug := r.PathValue("slug")
+	if slug == "" {
+		// Fallback for query param or manual parsing if needed
+		parts := strings.Split(r.URL.Path, "/")
+		if len(parts) > 0 {
+			slug = parts[len(parts)-1]
+		}
+	}
+
+	article, err := h.store.GetArticleBySlug(slug)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Artikel tidak ditemukan"})
+		return
+	}
+
+	actorKey := h.resolveLikeActorKey(r, "")
+	if likedMap, err := h.store.GetLikedArticleIDs(actorKey); err == nil && likedMap[article.ID] {
+		article.LikedByMe = true
+	}
+
+	seriesParts := h.buildSeriesPartSummaries(article.SeriesSlug)
+
+	if article.IsPaid && !h.userCanAccessPaidArticle(r, article) {
+		lockedCopy := *article
+		lockedCopy.Content = truncateToTwoParagraphs(article.Content)
+		lockedCopy.IsLocked = true
+		lockedCopy.LockedReason = "paid"
+		resp := map[string]interface{}{
+			"success": true,
+			"data":    lockedCopy,
+		}
+		if len(seriesParts) > 0 {
+			resp["seriesParts"] = seriesParts
+		}
+		h.writeJSON(w, http.StatusOK, resp)
+		return
+	}
+
+	paywall, _ := h.store.GetPaywallSettings()
+	isAuthed := h.hasAuthenticatedSession(r)
+	if !isAuthed && h.isRequestQuotaExceeded(r, slug, paywall) {
+		lockedCopy := *article
+		lockedCopy.Content = truncateToTwoParagraphs(article.Content)
+		lockedCopy.IsLocked = true
+		lockedCopy.LockedReason = "quota"
+		resp := map[string]interface{}{
+			"success": true,
+			"data":    lockedCopy,
+		}
+		if len(seriesParts) > 0 {
+			resp["seriesParts"] = seriesParts
+		}
+		h.writeJSON(w, http.StatusOK, resp)
+		return
+	}
+
+	// Increment view count in background
+	go func(s string) {
+		_ = h.store.IncrementViews(s)
+	}(slug)
+
+	resp := map[string]interface{}{
+		"success": true,
+		"data":    article,
+	}
+	if len(seriesParts) > 0 {
+		resp["seriesParts"] = seriesParts
+	}
+	h.writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *APIHandler) ToggleArticleLike(w http.ResponseWriter, r *http.Request) {
+	slug := strings.TrimSpace(r.PathValue("slug"))
+	if slug == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Slug artikel wajib diisi"})
+		return
+	}
+	var body struct {
+		VisitorID string `json:"visitorId"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	actorKey := h.resolveLikeActorKey(r, body.VisitorID)
+	if actorKey == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Identitas pengunjung tidak tersedia"})
+		return
+	}
+
+	likes, liked, err := h.store.ToggleArticleLike(slug, actorKey)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"likes": likes,
+			"liked": liked,
+		},
+	})
+}
+
+func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
+	user, ok := h.requirePermission(w, r, "articles:create")
+	if !ok {
+		return
+	}
+
+	var payload model.Article
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
+		return
+	}
+
+	isDraft := strings.EqualFold(strings.TrimSpace(payload.Status), "draft")
+	if strings.TrimSpace(payload.Title) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul artikel wajib diisi"})
+		return
+	}
+	if !isDraft && strings.TrimSpace(payload.Content) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul dan konten wajib diisi"})
+		return
+	}
+
+	payload.SubmittedBy = user.ID
+	if strings.TrimSpace(user.Avatar) != "" {
+		payload.Author.Avatar = user.Avatar
+	}
+	if strings.TrimSpace(user.Name) != "" && strings.TrimSpace(payload.Author.Name) == "" {
+		payload.Author.Name = user.Name
+	}
+	if isDraft {
+		payload.Status = "draft"
+		payload.Featured = false
+	} else if user.Role == "pembaca" {
+		// Reader submissions always wait for Admin approval before appearing publicly
+		payload.Status = "pending"
+		payload.Featured = false
+	} else {
+		payload.Status = "published"
+	}
+	payload.ReviewNote = ""
+
+	created, err := h.store.CreateArticle(payload)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true,
+		"data":    created,
+	})
+}
+
+func (h *APIHandler) MyArticles(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	list, err := h.store.ListUserArticles(user.ID)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    list,
+	})
+}
+
+func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
+	user, ok := h.requirePermission(w, r, "articles:create")
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	owned, err := h.store.ListUserArticles(user.ID)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	var existing *model.Article
+	for i := range owned {
+		if owned[i].ID == id || owned[i].Slug == id {
+			existing = &owned[i]
+			break
+		}
+	}
+	if existing == nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Artikel tidak ditemukan atau bukan milik Anda"})
+		return
+	}
+
+	var payload model.Article
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
+		return
+	}
+
+	isDraft := strings.EqualFold(strings.TrimSpace(payload.Status), "draft")
+	if strings.TrimSpace(payload.Title) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul artikel wajib diisi"})
+		return
+	}
+	if !isDraft && strings.TrimSpace(payload.Content) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul dan konten wajib diisi sebelum dikirim"})
+		return
+	}
+
+	nextStatus := "published"
+	if isDraft {
+		nextStatus = "draft"
+	} else if user.Role == "pembaca" {
+		nextStatus = "pending"
+	}
+
+	payload.Status = nextStatus
+	payload.Featured = existing.Featured
+	updated, err := h.store.UpdateArticle(existing.ID, payload)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if cleared, reviewErr := h.store.ReviewArticle(existing.ID, nextStatus, ""); reviewErr == nil {
+		updated = cleared
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    updated,
+	})
+}
+
+func (h *APIHandler) DeleteMyArticle(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	id := r.PathValue("id")
+	owned, err := h.store.ListUserArticles(user.ID)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	var existingID string
+	for _, a := range owned {
+		if a.ID == id || a.Slug == id {
+			existingID = a.ID
+			break
+		}
+	}
+	if existingID == "" {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Artikel tidak ditemukan atau bukan milik Anda"})
+		return
+	}
+	if err := h.store.DeleteArticle(existingID); err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
+}
+
+func (h *APIHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
+	categories, err := h.store.ListCategories()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    categories,
+	})
+}
+
+func (h *APIHandler) GetStats(w http.ResponseWriter, r *http.Request) {
+	stats, err := h.store.GetStats()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    stats,
+	})
+}
+
+func (h *APIHandler) HealthCheck(w http.ResponseWriter, r *http.Request) {
+	h.writeJSON(w, http.StatusOK, map[string]string{
+		"status":  "healthy",
+		"version": "1.0.0",
+		"service": "corporate-blog-api",
+	})
+}
+
+func (h *APIHandler) extractUser(r *http.Request) (*model.User, int, string) {
+	var token string
+	authHeader := r.Header.Get("Authorization")
+	if strings.HasPrefix(authHeader, "Bearer ") {
+		token = strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+	} else if c, err := r.Cookie("auth_token"); err == nil && c.Value != "" {
+		token = strings.TrimSpace(c.Value)
+	} else if c, err := r.Cookie("token"); err == nil && c.Value != "" {
+		token = strings.TrimSpace(c.Value)
+	}
+	if token == "" {
+		return nil, http.StatusUnauthorized, "Sesi login diperlukan"
+	}
+	claims, err := auth.VerifyToken(token)
+	if err != nil {
+		return nil, http.StatusUnauthorized, err.Error()
+	}
+	user, err := h.store.GetUserByID(claims.UserID)
+	if err != nil {
+		return nil, http.StatusUnauthorized, "Akun tidak ditemukan"
+	}
+	if user.Status == "suspended" {
+		return nil, http.StatusForbidden, "Akun ini telah dinonaktifkan"
+	}
+	return user, http.StatusOK, ""
+}
+
+func isAdminRole(role string) bool {
+	return role == "admin" || role == "super_admin"
+}
+
+func (h *APIHandler) hasPermission(role, perm string) bool {
+	if role == "super_admin" {
+		return true
+	}
+	matrix, err := h.store.GetRBACMatrix()
+	if err != nil {
+		matrix = store.DefaultRBACMatrix()
+	}
+	for _, p := range matrix[role] {
+		if p == perm {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *APIHandler) withUserPermissions(u *model.User) model.User {
+	out := *u
+	matrix, err := h.store.GetRBACMatrix()
+	if err != nil {
+		matrix = store.DefaultRBACMatrix()
+	}
+	if out.Role == "super_admin" {
+		out.Permissions = matrix["super_admin"]
+	} else {
+		out.Permissions = matrix[out.Role]
+	}
+	return out
+}
+
+func (h *APIHandler) requireAdmin(w http.ResponseWriter, r *http.Request) (*model.User, bool) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return nil, false
+	}
+	if !isAdminRole(user.Role) {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akses khusus Admin atau Super Admin"})
+		return nil, false
+	}
+	return user, true
+}
+
+func (h *APIHandler) requirePermission(w http.ResponseWriter, r *http.Request, perm string) (*model.User, bool) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return nil, false
+	}
+	if !h.hasPermission(user.Role, perm) {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Role Anda tidak memiliki izin untuk mengakses fitur ini"})
+		return nil, false
+	}
+	return user, true
+}
+
+func (h *APIHandler) Login(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format permintaan tidak valid"})
+		return
+	}
+
+	user, err := h.store.GetUserByEmail(req.Email)
+	if err != nil || !auth.VerifyPassword(req.Password, user.PasswordHash) {
+		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Email atau password salah"})
+		return
+	}
+	if user.Status == "suspended" {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akun Anda sedang dinonaktifkan oleh Admin"})
+		return
+	}
+
+	_ = h.store.TouchUserLogin(user.ID)
+	token, err := auth.SignToken(user.ID, user.Email, user.Name, user.Role)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal membuat sesi login"})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"token": token,
+			"user":  h.withUserPermissions(user),
+		},
+	})
+}
+
+func (h *APIHandler) Register(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name     string `json:"name"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
+		return
+	}
+
+	req.Name = strings.TrimSpace(req.Name)
+	req.Email = strings.TrimSpace(req.Email)
+	if req.Name == "" || req.Email == "" || len(req.Password) < 6 {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nama, email valid, dan password minimal 6 karakter wajib diisi"})
+		return
+	}
+
+	pwHash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memproses password"})
+		return
+	}
+
+	created, err := h.store.CreateUser(model.User{
+		Name:         req.Name,
+		Email:        req.Email,
+		PasswordHash: pwHash,
+		Role:         "pembaca",
+		Status:       "active",
+	})
+	if err != nil {
+		h.writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		return
+	}
+
+	token, err := auth.SignToken(created.ID, created.Email, created.Name, created.Role)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Akun dibuat tapi gagal membuat sesi"})
+		return
+	}
+
+	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"token": token,
+			"user":  h.withUserPermissions(created),
+		},
+	})
+}
+
+func (h *APIHandler) Me(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    h.withUserPermissions(user),
+	})
+}
+
+func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+
+	var req struct {
+		Name            *string `json:"name"`
+		Email           *string `json:"email"`
+		Avatar          *string `json:"avatar"`
+		CurrentPassword string  `json:"currentPassword"`
+		NewPassword     string  `json:"newPassword"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format profil tidak valid"})
+		return
+	}
+
+	updates := model.UserUpdate{
+		Name:   req.Name,
+		Email:  req.Email,
+		Avatar: req.Avatar,
+	}
+
+	if strings.TrimSpace(req.NewPassword) != "" {
+		if len(req.NewPassword) < 6 {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password baru minimal 6 karakter"})
+			return
+		}
+		if !auth.VerifyPassword(req.CurrentPassword, user.PasswordHash) {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password saat ini tidak sesuai"})
+			return
+		}
+		hashed, err := auth.HashPassword(req.NewPassword)
+		if err != nil {
+			h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memproses password baru"})
+			return
+		}
+		updates.PasswordHash = &hashed
+	}
+
+	updated, err := h.store.UpdateUser(user.ID, updates)
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    h.withUserPermissions(updated),
+	})
+}
+
+func (h *APIHandler) BecomeAuthor(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+
+	updated := user
+	if user.Role == "pembaca" {
+		nextRole := "penulis"
+		resUser, err := h.store.UpdateUser(user.ID, model.UserUpdate{Role: &nextRole})
+		if err != nil {
+			h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal mengaktifkan akses penulis"})
+			return
+		}
+		updated = resUser
+	}
+
+	token, err := auth.SignToken(updated.ID, updated.Email, updated.Name, updated.Role)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memperbarui sesi login"})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"token": token,
+			"user":  h.withUserPermissions(updated),
+		},
+	})
+}
+
+func (h *APIHandler) AdminListUsers(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "users:manage"); !ok {
+		return
+	}
+	users, err := h.store.ListUsers()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    users,
+	})
+}
+
+func (h *APIHandler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
+	actor, ok := h.requirePermission(w, r, "users:manage")
+	if !ok {
+		return
+	}
+	var req struct {
+		Name             string `json:"name"`
+		Email            string `json:"email"`
+		Password         string `json:"password"`
+		Role             string `json:"role"`
+		Status           string `json:"status"`
+		SubscriptionTier string `json:"subscriptionTier"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
+		return
+	}
+	if strings.TrimSpace(req.Name) == "" || strings.TrimSpace(req.Email) == "" || len(req.Password) < 6 {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nama, email, dan password minimal 6 karakter wajib diisi"})
+		return
+	}
+	if actor.Role != "super_admin" && (req.Role == "super_admin" || req.Role == "admin") {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya Super Admin yang dapat membuat akun Admin atau Super Admin"})
+		return
+	}
+	pwHash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal mengenkripsi password"})
+		return
+	}
+	created, err := h.store.CreateUser(model.User{
+		Name:             strings.TrimSpace(req.Name),
+		Email:            req.Email,
+		PasswordHash:     pwHash,
+		Role:             req.Role,
+		Status:           req.Status,
+		SubscriptionTier: store.NormalizeSubscriptionTier(req.SubscriptionTier),
+	})
+	if err != nil {
+		h.writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true,
+		"data":    created,
+	})
+}
+
+func (h *APIHandler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
+	adminUser, ok := h.requirePermission(w, r, "users:manage")
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	var req struct {
+		Name             *string `json:"name"`
+		Email            *string `json:"email"`
+		Role             *string `json:"role"`
+		Status           *string `json:"status"`
+		SubscriptionTier *string `json:"subscriptionTier"`
+		Password         *string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
+		return
+	}
+	targetUser, err := h.store.GetUserByID(id)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Akun tidak ditemukan"})
+		return
+	}
+	if adminUser.Role != "super_admin" {
+		if targetUser.Role == "super_admin" || targetUser.Role == "admin" && targetUser.ID != adminUser.ID {
+			h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya Super Admin yang dapat mengubah akun Admin atau Super Admin"})
+			return
+		}
+		if req.Role != nil && (*req.Role == "super_admin" || *req.Role == "admin") && *req.Role != targetUser.Role {
+			h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya Super Admin yang dapat menetapkan role Admin atau Super Admin"})
+			return
+		}
+	}
+	if id == adminUser.ID {
+		if req.Status != nil && *req.Status == "suspended" {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tidak dapat menonaktifkan akun admin yang sedang digunakan"})
+			return
+		}
+		if req.Role != nil && !isAdminRole(*req.Role) {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tidak dapat menurunkan role akun admin Anda sendiri"})
+			return
+		}
+		if adminUser.Role == "super_admin" && req.Role != nil && *req.Role != "super_admin" {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tidak dapat menurunkan role Super Admin Anda sendiri"})
+			return
+		}
+	}
+
+	updates := model.UserUpdate{
+		Name:             req.Name,
+		Email:            req.Email,
+		Role:             req.Role,
+		Status:           req.Status,
+		SubscriptionTier: req.SubscriptionTier,
+	}
+	if req.Password != nil && strings.TrimSpace(*req.Password) != "" {
+		if len(*req.Password) < 6 {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password baru minimal 6 karakter"})
+			return
+		}
+		hash, err := auth.HashPassword(*req.Password)
+		if err != nil {
+			h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal mengenkripsi password"})
+			return
+		}
+		updates.PasswordHash = &hash
+	}
+
+	updated, err := h.store.UpdateUser(id, updates)
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    updated,
+	})
+}
+
+func (h *APIHandler) AdminDeleteUser(w http.ResponseWriter, r *http.Request) {
+	adminUser, ok := h.requirePermission(w, r, "users:manage")
+	if !ok {
+		return
+	}
+	id := r.PathValue("id")
+	if id == adminUser.ID {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tidak dapat menghapus akun yang sedang aktif login"})
+		return
+	}
+	targetUser, err := h.store.GetUserByID(id)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Akun tidak ditemukan"})
+		return
+	}
+	if adminUser.Role != "super_admin" && isAdminRole(targetUser.Role) {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya Super Admin yang dapat menghapus akun Admin atau Super Admin"})
+		return
+	}
+	if err := h.store.DeleteUser(id); err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
+}
+
+func (h *APIHandler) AdminListArticles(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "articles:manage"); !ok {
+		return
+	}
+	status := r.URL.Query().Get("status")
+	articles, err := h.store.ListAllArticles(status)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    articles,
+	})
+}
+
+func (h *APIHandler) AdminReviewArticle(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "articles:manage"); !ok {
+		return
+	}
+	id := r.PathValue("id")
+	var req struct {
+		Status     string `json:"status"`
+		ReviewNote string `json:"reviewNote"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
+		return
+	}
+	if req.Status != "published" && req.Status != "rejected" && req.Status != "pending" && req.Status != "draft" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Status review tidak valid"})
+		return
+	}
+	updated, err := h.store.ReviewArticle(id, req.Status, req.ReviewNote)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    updated,
+	})
+}
+
+func (h *APIHandler) AdminUpdateArticle(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "articles:manage"); !ok {
+		return
+	}
+	id := r.PathValue("id")
+	var payload model.Article
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
+		return
+	}
+	updated, err := h.store.UpdateArticle(id, payload)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    updated,
+	})
+}
+
+func (h *APIHandler) AdminDeleteArticle(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "articles:manage"); !ok {
+		return
+	}
+	id := r.PathValue("id")
+	if err := h.store.DeleteArticle(id); err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
+}
+
+func (h *APIHandler) AdminListSeries(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "articles:manage"); !ok {
+		return
+	}
+	articles, err := h.store.ListAllArticles("")
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	type seriesGroup struct {
+		SeriesSlug  string          `json:"seriesSlug"`
+		SeriesTitle string          `json:"seriesTitle"`
+		FreeCount   int             `json:"freeCount"`
+		PaidCount   int             `json:"paidCount"`
+		Parts       []model.Article `json:"parts"`
+	}
+
+	groupMap := make(map[string]*seriesGroup)
+	orderKeys := make([]string, 0)
+	for _, a := range articles {
+		slug := strings.TrimSpace(a.SeriesSlug)
+		if slug == "" {
+			continue
+		}
+		key := strings.ToLower(slug)
+		grp, exists := groupMap[key]
+		if !exists {
+			title := strings.TrimSpace(a.SeriesTitle)
+			if title == "" {
+				title = slug
+			}
+			grp = &seriesGroup{
+				SeriesSlug:  slug,
+				SeriesTitle: title,
+				Parts:       []model.Article{},
+			}
+			groupMap[key] = grp
+			orderKeys = append(orderKeys, key)
+		}
+		if strings.TrimSpace(a.SeriesTitle) != "" && grp.SeriesTitle == grp.SeriesSlug {
+			grp.SeriesTitle = strings.TrimSpace(a.SeriesTitle)
+		}
+		a.Content = ""
+		if a.IsPaid {
+			grp.PaidCount++
+		} else {
+			grp.FreeCount++
+		}
+		grp.Parts = append(grp.Parts, a)
+	}
+
+	out := make([]seriesGroup, 0, len(orderKeys))
+	for _, key := range orderKeys {
+		grp := groupMap[key]
+		sort.SliceStable(grp.Parts, func(i, j int) bool {
+			if grp.Parts[i].SeriesOrder != grp.Parts[j].SeriesOrder {
+				return grp.Parts[i].SeriesOrder < grp.Parts[j].SeriesOrder
+			}
+			return grp.Parts[i].PublishedAt.Before(grp.Parts[j].PublishedAt)
+		})
+		out = append(out, *grp)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return strings.ToLower(out[i].SeriesTitle) < strings.ToLower(out[j].SeriesTitle)
+	})
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    out,
+	})
+}
+
+func (h *APIHandler) AdminBulkUpdateSeries(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "articles:manage"); !ok {
+		return
+	}
+	var req model.BulkSeriesUpdate
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data series tidak valid"})
+		return
+	}
+	if strings.TrimSpace(req.SeriesSlug) == "" && strings.TrimSpace(req.SeriesTitle) == "" && len(req.Parts) == 0 {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Series slug atau daftar part wajib diisi"})
+		return
+	}
+	updated, err := h.store.BulkUpdateSeries(req)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	for i := range updated {
+		updated[i].Content = ""
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    updated,
+	})
+}
+
+func (h *APIHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email  string `json:"email"`
+		Source string `json:"source"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Email) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email valid wajib diisi"})
+		return
+	}
+	sub, err := h.store.CreateSubscriber(req.Email, req.Source)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true,
+		"data":    sub,
+	})
+}
+
+func (h *APIHandler) AdminListSubscribers(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "subscribers:manage"); !ok {
+		return
+	}
+	subs, err := h.store.ListSubscribers()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    subs,
+	})
+}
+
+func (h *APIHandler) AdminDeleteSubscriber(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "subscribers:manage"); !ok {
+		return
+	}
+	id := r.PathValue("id")
+	if err := h.store.DeleteSubscriber(id); err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
+}
+
+func (h *APIHandler) AdminCreateCategory(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "categories:manage"); !ok {
+		return
+	}
+	var body struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
+		return
+	}
+	cat, err := h.store.CreateCategory(body.Name, body.Description)
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true,
+		"data":    cat,
+	})
+}
+
+func (h *APIHandler) AdminDeleteCategory(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "categories:manage"); !ok {
+		return
+	}
+	id := r.PathValue("id")
+	if err := h.store.DeleteCategory(id); err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
+}
+
+func (h *APIHandler) AdminGetRBAC(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
+	matrix, err := h.store.GetRBACMatrix()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"definitions": store.AllPermissions(),
+			"matrix":      matrix,
+		},
+	})
+}
+
+func (h *APIHandler) AdminUpdateRBAC(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "rbac:manage"); !ok {
+		return
+	}
+	var req struct {
+		Matrix       model.RolePermissionsMap `json:"matrix"`
+		ResetDefault bool                     `json:"resetDefault"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data RBAC tidak valid"})
+		return
+	}
+	next := req.Matrix
+	if req.ResetDefault {
+		next = store.DefaultRBACMatrix()
+	}
+	updated, err := h.store.UpdateRolePermissions(next)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"definitions": store.AllPermissions(),
+			"matrix":      updated,
+		},
+	})
+}
+
+func (h *APIHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 12<<20)
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Ukuran gambar terlalu besar (maksimal 10 MB)"})
+		return
+	}
+
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "File gambar wajib disertakan"})
+		return
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(io.LimitReader(file, 10<<20))
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Gagal membaca file gambar"})
+		return
+	}
+
+	contentType := http.DetectContentType(data)
+	var ext string
+	switch contentType {
+	case "image/webp":
+		ext = "webp"
+	case "image/png":
+		ext = "png"
+	case "image/jpeg":
+		ext = "jpg"
+	case "image/gif":
+		ext = "gif"
+	default:
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format gambar tidak didukung. Gunakan WebP, PNG, JPG, atau GIF."})
+		return
+	}
+
+	uploadDir := filepath.Join("data", "uploads")
+	if err := os.MkdirAll(uploadDir, 0755); err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal menyiapkan direktori upload"})
+		return
+	}
+
+	filename := fmt.Sprintf("cov-%d.%s", time.Now().UnixNano(), ext)
+	fullPath := filepath.Join(uploadDir, filename)
+	if err := os.WriteFile(fullPath, data, 0644); err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal menyimpan gambar"})
+		return
+	}
+
+	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"url":      "/api/uploads/" + filename,
+			"filename": filename,
+			"size":     len(data),
+			"format":   ext,
+		},
+	})
+}
+
+func (h *APIHandler) ServeUploadedImage(w http.ResponseWriter, r *http.Request) {
+	name := filepath.Base(r.PathValue("filename"))
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+		http.NotFound(w, r)
+		return
+	}
+	fullPath := filepath.Join("data", "uploads", name)
+	if _, err := os.Stat(fullPath); os.IsNotExist(err) {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=31536000")
+	http.ServeFile(w, r, fullPath)
+}

@@ -1,0 +1,668 @@
+package handler
+
+import (
+	"encoding/json"
+	"math/rand"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	"blog-backend/internal/model"
+	"blog-backend/internal/store"
+)
+
+func isAdWithinScheduleAndQuota(ad model.AdBanner, now time.Time) bool {
+	if !ad.IsActive {
+		return false
+	}
+	if ad.StartDate != nil && now.Before(*ad.StartDate) {
+		return false
+	}
+	if ad.EndDate != nil && now.After(*ad.EndDate) {
+		return false
+	}
+	if ad.MaxImpressions > 0 && ad.Impressions >= ad.MaxImpressions {
+		return false
+	}
+	return true
+}
+
+func matchesServePlacement(placements []string, target string) (string, bool) {
+	t := strings.ToLower(strings.TrimSpace(target))
+	if t == "" {
+		if len(placements) > 0 {
+			return placements[0], true
+		}
+		return "", false
+	}
+	if t == "in-article" {
+		for _, p := range placements {
+			if p == "in-article" || p == "article_middle" {
+				return p, true
+			}
+		}
+		return "", false
+	}
+	if t == "sidebar" {
+		for _, p := range placements {
+			if p == "sidebar" || p == "article_sidebar_top" || p == "article_sidebar_middle" || p == "article_sidebar_bottom" {
+				return p, true
+			}
+		}
+		return "", false
+	}
+	for _, p := range placements {
+		if strings.EqualFold(p, t) {
+			return p, true
+		}
+	}
+	return "", false
+}
+
+func matchesServeTarget(ad model.AdBanner, category, slug string) bool {
+	if len(ad.TargetArticleSlugs) > 0 {
+		matched := false
+		for _, s := range ad.TargetArticleSlugs {
+			if slug != "" && strings.EqualFold(strings.TrimSpace(s), slug) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	if ad.TargetCategory != "" {
+		if category == "" || !strings.EqualFold(ad.TargetCategory, category) {
+			return false
+		}
+	}
+	return true
+}
+
+func selectAdByRotationMode(candidates []model.AdBanner, mode string) *model.AdBanner {
+	if len(candidates) == 0 {
+		return nil
+	}
+	if len(candidates) == 1 {
+		cp := candidates[0]
+		return &cp
+	}
+
+	switch store.NormalizeAdRotationMode(mode) {
+	case "random":
+		cp := candidates[rand.Intn(len(candidates))]
+		return &cp
+
+	case "capped":
+		capped := make([]model.AdBanner, 0, len(candidates))
+		for _, ad := range candidates {
+			if ad.MaxImpressions > 0 && ad.Impressions < ad.MaxImpressions {
+				capped = append(capped, ad)
+			}
+		}
+		pool := capped
+		if len(pool) == 0 {
+			// Fallback to random among unlimited active candidates when no bounded-quota ad exists
+			cp := candidates[rand.Intn(len(candidates))]
+			return &cp
+		}
+		rand.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
+		sort.SliceStable(pool, func(i, j int) bool {
+			ratioI := float64(pool[i].Impressions) / float64(pool[i].MaxImpressions)
+			ratioJ := float64(pool[j].Impressions) / float64(pool[j].MaxImpressions)
+			return ratioI < ratioJ
+		})
+		cp := pool[0]
+		return &cp
+
+	default: // "weighted"
+		totalWeight := 0
+		for _, ad := range candidates {
+			w := ad.Weight
+			if w < 1 {
+				w = 1
+			}
+			totalWeight += w
+		}
+		if totalWeight <= 0 {
+			cp := candidates[rand.Intn(len(candidates))]
+			return &cp
+		}
+		r := rand.Intn(totalWeight) + 1
+		acc := 0
+		for _, ad := range candidates {
+			w := ad.Weight
+			if w < 1 {
+				w = 1
+			}
+			acc += w
+			if r <= acc {
+				cp := ad
+				return &cp
+			}
+		}
+		cp := candidates[0]
+		return &cp
+	}
+}
+
+func sponsorAdToBanner(sp model.SponsorAd, placements []string) model.AdBanner {
+	wVal := sp.Weight
+	if wVal < 1 {
+		wVal = 1
+	}
+	freq := "always"
+	isPopup := false
+	isCorner := false
+	for _, p := range placements {
+		if p == "landing_popup" {
+			freq = "once_per_session"
+			isPopup = true
+		} else if p == "desktop_floating_corner" {
+			isCorner = true
+		}
+	}
+	desktopWidth := "100%"
+	if isPopup {
+		desktopWidth = "920px"
+	} else if isCorner {
+		desktopWidth = "340px"
+	}
+	return model.AdBanner{
+		ID:                sp.ID,
+		SponsorName:       sp.SponsorName,
+		Title:             sp.Title,
+		Description:       sp.Description,
+		ImageURL:          sp.ImageURL,
+		TargetURL:         sp.TargetURL,
+		OpenNewTab:        true,
+		CtaText:           "Kunjungi Mitra",
+		Placements:        placements,
+		DesktopWidth:      desktopWidth,
+		DesktopHeight:     "auto",
+		UseCustomPosition: isCorner,
+		CanvasX:           50,
+		CanvasY:           50,
+		PopupBackdrop:     isPopup,
+		Alignment:         "center",
+		ObjectFit:         "cover",
+		Frequency:         freq,
+		Priority:          wVal * 20,
+		Weight:            wVal,
+		MaxImpressions:    sp.MaxImpressions,
+		IsActive:          true,
+		Impressions:       sp.Impressions,
+		Clicks:            sp.Clicks,
+		StartDate:         &sp.StartDate,
+		EndDate:           sp.EndDate,
+		CreatedAt:         sp.CreatedAt,
+	}
+}
+
+func (h *APIHandler) ListActiveAds(w http.ResponseWriter, r *http.Request) {
+	ads, err := h.store.ListAds(true)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	now := time.Now()
+	eligible := make([]model.AdBanner, 0, len(ads))
+	for _, ad := range ads {
+		if isAdWithinScheduleAndQuota(ad, now) {
+			eligible = append(eligible, ad)
+		}
+	}
+	if sponsorAds, spErr := h.store.ListSponsorAds(true); spErr == nil {
+		for _, sp := range sponsorAds {
+			spPlace := strings.ToLower(strings.TrimSpace(sp.Placement))
+			var targetPlacements []string
+			switch spPlace {
+			case "", "all", "both":
+				// Package "all" serves via rotated InArticleAd & SidebarAd slots instead of repeating across all 4 static banners
+				targetPlacements = []string{"in-article", "sidebar"}
+			case "in-article":
+				targetPlacements = []string{"in-article"}
+			case "sidebar":
+				targetPlacements = []string{"sidebar"}
+			default:
+				targetPlacements = []string{spPlace}
+			}
+			eligible = append(eligible, sponsorAdToBanner(sp, targetPlacements))
+		}
+	}
+	mode, _ := h.store.GetAdRotationMode()
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":      true,
+		"rotationMode": mode,
+		"data":         eligible,
+	})
+}
+
+func (h *APIHandler) ServeAd(w http.ResponseWriter, r *http.Request) {
+	placement := strings.TrimSpace(r.URL.Query().Get("placement"))
+	if placement == "" {
+		placement = "in-article"
+	}
+	category := strings.TrimSpace(r.URL.Query().Get("category"))
+	slug := strings.TrimSpace(r.URL.Query().Get("slug"))
+	excludeID := strings.TrimSpace(r.URL.Query().Get("excludeId"))
+	inlineOnly := r.URL.Query().Get("inline") == "1" || r.URL.Query().Get("inline") == "true"
+	skipTrack := r.URL.Query().Get("track") == "0" || r.URL.Query().Get("track") == "false"
+
+	ads, err := h.store.ListAds(true)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	mode, _ := h.store.GetAdRotationMode()
+	mode = store.NormalizeAdRotationMode(mode)
+
+	now := time.Now()
+	candidates := make([]model.AdBanner, 0)
+	resolvedPlacements := make(map[string]string)
+
+	for _, ad := range ads {
+		if !isAdWithinScheduleAndQuota(ad, now) {
+			continue
+		}
+		if inlineOnly && ad.UseCustomPosition {
+			continue
+		}
+		resolvedP, ok := matchesServePlacement(ad.Placements, placement)
+		if !ok {
+			continue
+		}
+		if !matchesServeTarget(ad, category, slug) {
+			continue
+		}
+		candidates = append(candidates, ad)
+		resolvedPlacements[ad.ID] = resolvedP
+	}
+
+	// Gabungkan iklan sponsor berbayar aktif (`ads` table) ke dalam engine rotasi yang sama
+	if sponsorAds, spErr := h.store.ListSponsorAds(true); spErr == nil {
+		for _, sp := range sponsorAds {
+			spPlace := strings.ToLower(strings.TrimSpace(sp.Placement))
+			resolvedP := placement
+			matched := spPlace == "all" || spPlace == "both" || spPlace == ""
+			if !matched {
+				if rp, ok := matchesServePlacement([]string{spPlace}, placement); ok {
+					matched = true
+					resolvedP = rp
+				}
+			}
+			if !matched {
+				continue
+			}
+			candidates = append(candidates, sponsorAdToBanner(sp, []string{resolvedP}))
+			resolvedPlacements[sp.ID] = resolvedP
+		}
+	}
+
+	if excludeID != "" {
+		excluded := make(map[string]bool)
+		for _, part := range strings.Split(excludeID, ",") {
+			if trimmed := strings.TrimSpace(part); trimmed != "" {
+				excluded[trimmed] = true
+			}
+		}
+		if len(excluded) > 0 {
+			filtered := make([]model.AdBanner, 0, len(candidates))
+			for _, c := range candidates {
+				if !excluded[c.ID] {
+					filtered = append(filtered, c)
+				}
+			}
+			candidates = filtered
+		}
+	}
+
+	selected := selectAdByRotationMode(candidates, mode)
+	if selected == nil {
+		h.writeJSON(w, http.StatusOK, map[string]interface{}{
+			"success":   true,
+			"mode":      mode,
+			"placement": placement,
+			"data":      nil,
+		})
+		return
+	}
+
+	if !skipTrack {
+		pKey := resolvedPlacements[selected.ID]
+		go func(adID, pl, artSlug string) {
+			if strings.HasPrefix(adID, "spad-") {
+				_ = h.store.IncrementSponsorAdImpression(adID)
+				return
+			}
+			_, _ = h.store.TrackAdEvent(adID, "impression", pl, artSlug, "")
+		}(selected.ID, pKey, slug)
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":   true,
+		"mode":      mode,
+		"placement": placement,
+		"data":      selected,
+	})
+}
+
+func (h *APIHandler) ClickAd(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID iklan wajib diisi"})
+		return
+	}
+	var req model.AdTrackRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	if strings.HasPrefix(id, "spad-") {
+		updated, err := h.store.IncrementSponsorAdClick(id)
+		if err != nil {
+			h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+			return
+		}
+		h.writeJSON(w, http.StatusOK, map[string]interface{}{
+			"success":   true,
+			"targetUrl": updated.TargetURL,
+			"data": map[string]interface{}{
+				"id":          updated.ID,
+				"targetUrl":   updated.TargetURL,
+				"impressions": updated.Impressions,
+				"clicks":      updated.Clicks,
+			},
+		})
+		return
+	}
+
+	updated, err := h.store.TrackAdEvent(id, "click", req.Placement, req.ArticleSlug, req.PagePath)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":   true,
+		"targetUrl": updated.TargetURL,
+		"data": map[string]interface{}{
+			"id":          updated.ID,
+			"targetUrl":   updated.TargetURL,
+			"impressions": updated.Impressions,
+			"clicks":      updated.Clicks,
+		},
+	})
+}
+
+func (h *APIHandler) TrackAdEvent(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if strings.TrimSpace(id) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID iklan wajib diisi"})
+		return
+	}
+
+	var req model.AdTrackRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format tracking tidak valid"})
+		return
+	}
+
+	if strings.HasPrefix(id, "spad-") {
+		if req.EventType == "impression" {
+			_ = h.store.IncrementSponsorAdImpression(id)
+		} else if req.EventType == "click" {
+			if updated, err := h.store.IncrementSponsorAdClick(id); err == nil {
+				h.writeJSON(w, http.StatusOK, map[string]interface{}{
+					"success": true,
+					"data": map[string]interface{}{
+						"id":          updated.ID,
+						"impressions": updated.Impressions,
+						"clicks":      updated.Clicks,
+						"closes":      0,
+					},
+				})
+				return
+			}
+		}
+		h.writeJSON(w, http.StatusOK, map[string]interface{}{
+			"success": true,
+			"data": map[string]interface{}{
+				"id": id,
+			},
+		})
+		return
+	}
+
+	updated, err := h.store.TrackAdEvent(id, req.EventType, req.Placement, req.ArticleSlug, req.PagePath)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"id":          updated.ID,
+			"impressions": updated.Impressions,
+			"clicks":      updated.Clicks,
+			"closes":      updated.Closes,
+		},
+	})
+}
+
+func (h *APIHandler) AdminListAds(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+	ads, err := h.store.ListAds(false)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	sponsorAds, _ := h.store.ListSponsorAds(false)
+	mode, _ := h.store.GetAdRotationMode()
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":      true,
+		"rotationMode": mode,
+		"data":         ads,
+		"sponsorAds":   sponsorAds,
+	})
+}
+
+func (h *APIHandler) AdminGetAdSettings(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+	mode, err := h.store.GetAdRotationMode()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":      true,
+		"rotationMode": mode,
+		"data": model.AdRotationSettings{
+			RotationMode: mode,
+		},
+	})
+}
+
+func (h *APIHandler) AdminUpdateAdSettings(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+	var req model.AdRotationSettings
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format pengaturan rotasi iklan tidak valid"})
+		return
+	}
+	updated, err := h.store.UpdateAdRotationMode(req.RotationMode)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":      true,
+		"rotationMode": updated,
+		"data": model.AdRotationSettings{
+			RotationMode: updated,
+		},
+	})
+}
+
+func (h *APIHandler) AdminCreateAd(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+	var payload model.AdBanner
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data iklan tidak valid"})
+		return
+	}
+	if strings.TrimSpace(payload.Title) == "" || strings.TrimSpace(payload.TargetURL) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul dan Link Tujuan wajib diisi"})
+		return
+	}
+	if strings.TrimSpace(payload.ImageURL) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Gambar banner iklan wajib diisi"})
+		return
+	}
+	created, err := h.store.CreateAd(payload)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true,
+		"data":    created,
+	})
+}
+
+func (h *APIHandler) AdminUpdateAd(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+	id := r.PathValue("id")
+	var payload model.AdBanner
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data iklan tidak valid"})
+		return
+	}
+	if strings.TrimSpace(payload.Title) == "" || strings.TrimSpace(payload.TargetURL) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul dan Link Tujuan wajib diisi"})
+		return
+	}
+	updated, err := h.store.UpdateAd(id, payload)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    updated,
+	})
+}
+
+func (h *APIHandler) AdminDeleteAd(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+	id := r.PathValue("id")
+	if err := h.store.DeleteAd(id); err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
+}
+
+func (h *APIHandler) AdminResetAdStats(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+	id := r.PathValue("id")
+	updated, err := h.store.ResetAdStats(id)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    updated,
+	})
+}
+
+func (h *APIHandler) GetHeroSettings(w http.ResponseWriter, r *http.Request) {
+	settings, err := h.store.GetHeroSettings()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    settings,
+	})
+}
+
+func (h *APIHandler) AdminUpdateHeroSettings(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	if !h.hasPermission(user.Role, "articles:manage") && !h.hasPermission(user.Role, "ads:manage") {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Role Anda tidak memiliki izin mengubah pengaturan banner"})
+		return
+	}
+	var payload model.HeroBannerSettings
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format pengaturan banner tidak valid"})
+		return
+	}
+	updated, err := h.store.UpdateHeroSettings(payload)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    updated,
+	})
+}
+
+func (h *APIHandler) GetPaywallSettings(w http.ResponseWriter, r *http.Request) {
+	settings, err := h.store.GetPaywallSettings()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":   true,
+		"enabled":   settings.Enabled,
+		"freeLimit": settings.FreeLimit,
+		"data":      settings,
+	})
+}
+
+func (h *APIHandler) AdminUpdatePaywallSettings(w http.ResponseWriter, r *http.Request) {
+	user, ok := h.requireAdmin(w, r)
+	if !ok || user == nil {
+		return
+	}
+	var payload model.PaywallSettings
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format pengaturan paywall tidak valid"})
+		return
+	}
+	updated, err := h.store.UpdatePaywallSettings(payload)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":   true,
+		"enabled":   updated.Enabled,
+		"freeLimit": updated.FreeLimit,
+		"data":      updated,
+	})
+}

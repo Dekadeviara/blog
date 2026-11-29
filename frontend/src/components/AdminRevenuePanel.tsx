@@ -1,0 +1,1111 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Wallet,
+  Clock,
+  Users,
+  Award,
+  Search,
+  Download,
+  ExternalLink,
+  CheckCircle2,
+  X,
+  UserCheck,
+  UserX,
+  Crown,
+  SlidersHorizontal,
+  Plus,
+  Trash2,
+  Save,
+  AlertCircle,
+} from 'lucide-react';
+import type { SponsorAd, MembershipOrder, MembershipPlan, User } from '../types';
+import { ROLE_LABELS } from '../types';
+
+interface AdminRevenuePanelProps {
+  token: string;
+  sponsorAds: SponsorAd[];
+  membershipOrders?: MembershipOrder[];
+  membershipPlans?: MembershipPlan[];
+  users: User[];
+  onRefresh: () => Promise<void> | void;
+  onAdsChanged?: () => void;
+  onPlansSaved?: (plans: MembershipPlan[]) => void;
+  onToast: (msg: string) => void;
+  onOpenReport?: (secretToken: string) => void;
+  onNavigateTab?: (tab: 'ads' | 'users') => void;
+}
+
+interface UnifiedTxRow {
+  uid: string;
+  id: string;
+  kind: 'sponsor' | 'member';
+  createdAt: string;
+  orderId: string;
+  payerKey: string;
+  payerName: string;
+  payerSub: string;
+  email: string;
+  whatsapp: string;
+  linkedUser?: User;
+  submittedBy?: string;
+  packageName: string;
+  itemTitle: string;
+  itemDetail: string;
+  amount: number;
+  paymentStatus: 'paid' | 'unpaid' | 'failed';
+  adStatus: string;
+  secretToken?: string;
+}
+
+interface PayerSummary {
+  key: string;
+  name: string;
+  subLabel: string;
+  email: string;
+  whatsapp: string;
+  linkedUser?: User;
+  paidAmount: number;
+  pendingAmount: number;
+  paidCount: number;
+  unpaidCount: number;
+  totalCount: number;
+  lastCreatedAt: string;
+}
+
+function formatIDR(amount: number): string {
+  return `Rp ${Math.round(amount || 0).toLocaleString('id-ID')}`;
+}
+
+export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
+  token,
+  sponsorAds,
+  membershipOrders = [],
+  membershipPlans = [],
+  users,
+  onRefresh,
+  onAdsChanged,
+  onPlansSaved,
+  onToast,
+  onOpenReport,
+  onNavigateTab,
+}) => {
+  const [subTab, setSubTab] = useState<'ledger' | 'plans'>('ledger');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'sponsor' | 'member'>('all');
+  const [paymentFilter, setPaymentFilter] = useState<'all' | 'paid' | 'unpaid' | 'rejected'>('all');
+  const [selectedPayerKey, setSelectedPayerKey] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [updatingKey, setUpdatingKey] = useState<string | null>(null);
+
+  // Membership plans editor state (editable dynamically from DB, zero hardcoding)
+  const [planDrafts, setPlanDrafts] = useState<MembershipPlan[]>(membershipPlans);
+  const [savingPlans, setSavingPlans] = useState(false);
+  const [plansError, setPlansError] = useState('');
+
+  useEffect(() => {
+    setPlanDrafts(membershipPlans);
+  }, [membershipPlans]);
+
+  const userById = useMemo(() => {
+    const map = new Map<string, User>();
+    users.forEach((u) => map.set(u.id, u));
+    return map;
+  }, [users]);
+
+  const allTransactions = useMemo<UnifiedTxRow[]>(() => {
+    const sponsorRows: UnifiedTxRow[] = sponsorAds.map((sp) => {
+      const linked = sp.submittedBy ? userById.get(sp.submittedBy) : undefined;
+      const payerKey = sp.submittedBy?.trim()
+        ? `user:${sp.submittedBy.trim()}`
+        : `email:${(sp.email || sp.sponsorName || sp.id).trim().toLowerCase()}`;
+      return {
+        uid: `sponsor-${sp.id}`,
+        id: sp.id,
+        kind: 'sponsor',
+        createdAt: sp.createdAt,
+        orderId: sp.orderId,
+        payerKey,
+        payerName: sp.sponsorName,
+        payerSub: `PIC: ${sp.picName}`,
+        email: sp.email,
+        whatsapp: sp.whatsapp,
+        linkedUser: linked,
+        submittedBy: sp.submittedBy,
+        packageName: sp.packageName,
+        itemTitle: sp.title,
+        itemDetail: `Kuota ${sp.maxImpressions.toLocaleString('id-ID')} tayangan`,
+        amount: sp.price || 0,
+        paymentStatus: sp.paymentStatus === 'paid' ? 'paid' : 'unpaid',
+        adStatus: sp.status,
+        secretToken: sp.secretToken,
+      };
+    });
+
+    const memberRows: UnifiedTxRow[] = membershipOrders.map((mo) => {
+      const linked = mo.userId ? userById.get(mo.userId) : undefined;
+      const payerKey = mo.userId
+        ? `user:${mo.userId}`
+        : `email:${(mo.userEmail || mo.id).trim().toLowerCase()}`;
+      return {
+        uid: `member-${mo.id}`,
+        id: mo.id,
+        kind: 'member',
+        createdAt: mo.createdAt,
+        orderId: mo.orderId,
+        payerKey,
+        payerName: linked?.name || mo.userName || 'Member',
+        payerSub: 'Upgrade Member Premium',
+        email: linked?.email || mo.userEmail,
+        whatsapp: '',
+        linkedUser: linked,
+        submittedBy: mo.userId,
+        packageName: mo.planName,
+        itemTitle: mo.durationDays > 0 ? `Aktif ${mo.durationDays} Hari` : 'Akses Seumur Hidup',
+        itemDetail: mo.expiresAt
+          ? `s/d ${new Date(mo.expiresAt).toLocaleDateString('id-ID')}`
+          : 'Langganan Member',
+        amount: mo.amount || 0,
+        paymentStatus:
+          mo.paymentStatus === 'paid'
+            ? 'paid'
+            : mo.paymentStatus === 'failed'
+              ? 'failed'
+              : 'unpaid',
+        adStatus: mo.paymentStatus === 'paid' ? 'active' : mo.paymentStatus,
+      };
+    });
+
+    return [...sponsorRows, ...memberRows].sort(
+      (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+    );
+  }, [sponsorAds, membershipOrders, userById]);
+
+  const metrics = useMemo(() => {
+    const paidRows = allTransactions.filter(
+      (t) => t.paymentStatus === 'paid' && t.adStatus !== 'rejected'
+    );
+    const unpaidRows = allTransactions.filter(
+      (t) => t.paymentStatus === 'unpaid' && t.adStatus !== 'rejected'
+    );
+    const rejectedRows = allTransactions.filter(
+      (t) => t.adStatus === 'rejected' || t.paymentStatus === 'failed'
+    );
+
+    const sponsorPaidTotal = paidRows
+      .filter((t) => t.kind === 'sponsor')
+      .reduce((s, t) => s + t.amount, 0);
+    const memberPaidTotal = paidRows
+      .filter((t) => t.kind === 'member')
+      .reduce((s, t) => s + t.amount, 0);
+    const totalPaidRevenue = sponsorPaidTotal + memberPaidTotal;
+    const totalPendingRevenue = unpaidRows.reduce((s, t) => s + t.amount, 0);
+    const avgPaidTicket =
+      paidRows.length > 0 ? Math.round(totalPaidRevenue / paidRows.length) : 0;
+    const premiumUsersCount = users.filter((u) => u.subscriptionTier === 'premium').length;
+
+    return {
+      paidRows,
+      unpaidRows,
+      rejectedRows,
+      sponsorPaidTotal,
+      memberPaidTotal,
+      totalPaidRevenue,
+      totalPendingRevenue,
+      avgPaidTicket,
+      premiumUsersCount,
+    };
+  }, [allTransactions, users]);
+
+  const payerSummaries = useMemo(() => {
+    const map = new Map<string, PayerSummary>();
+
+    allTransactions.forEach((tx) => {
+      const existing = map.get(tx.payerKey) || {
+        key: tx.payerKey,
+        name: tx.payerName,
+        subLabel: tx.payerSub,
+        email: tx.email,
+        whatsapp: tx.whatsapp,
+        linkedUser: tx.linkedUser,
+        paidAmount: 0,
+        pendingAmount: 0,
+        paidCount: 0,
+        unpaidCount: 0,
+        totalCount: 0,
+        lastCreatedAt: tx.createdAt,
+      };
+
+      existing.totalCount += 1;
+      if (!existing.linkedUser && tx.linkedUser) {
+        existing.linkedUser = tx.linkedUser;
+      }
+      if (!existing.whatsapp && tx.whatsapp) {
+        existing.whatsapp = tx.whatsapp;
+      }
+      if (tx.adStatus !== 'rejected' && tx.paymentStatus !== 'failed') {
+        if (tx.paymentStatus === 'paid') {
+          existing.paidAmount += tx.amount;
+          existing.paidCount += 1;
+        } else {
+          existing.pendingAmount += tx.amount;
+          existing.unpaidCount += 1;
+        }
+      }
+
+      map.set(tx.payerKey, existing);
+    });
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (b.paidAmount !== a.paidAmount) return b.paidAmount - a.paidAmount;
+      if (b.pendingAmount !== a.pendingAmount) return b.pendingAmount - a.pendingAmount;
+      return b.totalCount - a.totalCount;
+    });
+  }, [allTransactions]);
+
+  const topPayer = payerSummaries.find((p) => p.paidAmount > 0) || null;
+
+  const filteredTransactions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allTransactions.filter((tx) => {
+      if (sourceFilter !== 'all' && tx.kind !== sourceFilter) return false;
+      if (selectedPayerKey && tx.payerKey !== selectedPayerKey) return false;
+      if (paymentFilter === 'paid' && (tx.paymentStatus !== 'paid' || tx.adStatus === 'rejected')) {
+        return false;
+      }
+      if (
+        paymentFilter === 'unpaid' &&
+        (tx.paymentStatus !== 'unpaid' || tx.adStatus === 'rejected')
+      ) {
+        return false;
+      }
+      if (
+        paymentFilter === 'rejected' &&
+        tx.adStatus !== 'rejected' &&
+        tx.paymentStatus !== 'failed'
+      ) {
+        return false;
+      }
+      if (q) {
+        const hay = [
+          tx.orderId,
+          tx.payerName,
+          tx.payerSub,
+          tx.email,
+          tx.whatsapp,
+          tx.packageName,
+          tx.itemTitle,
+          tx.linkedUser?.name || '',
+          tx.linkedUser?.email || '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [allTransactions, sourceFilter, selectedPayerKey, paymentFilter, searchQuery]);
+
+  const handleConfirmPaid = async (tx: UnifiedTxRow) => {
+    setUpdatingKey(tx.uid);
+    try {
+      const endpoint =
+        tx.kind === 'sponsor'
+          ? `/api/admin/ads/${encodeURIComponent(tx.id)}/status`
+          : `/api/admin/membership/orders/${encodeURIComponent(tx.id)}/confirm`;
+      const res = await fetch(endpoint, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body:
+          tx.kind === 'sponsor'
+            ? JSON.stringify({ paymentStatus: 'paid', status: 'active' })
+            : undefined,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal mengonfirmasi pembayaran');
+      onToast(
+        tx.kind === 'sponsor'
+          ? `Pembayaran sponsor ${tx.orderId} lunas & iklan diaktifkan.`
+          : `Pembayaran membership ${tx.orderId} lunas & Member Premium aktif.`
+      );
+      await onRefresh();
+      if (tx.kind === 'sponsor') onAdsChanged?.();
+    } catch (err: unknown) {
+      onToast(err instanceof Error ? err.message : 'Gagal memperbarui pembayaran');
+    } finally {
+      setUpdatingKey(null);
+    }
+  };
+
+  const handleSavePlans = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (planDrafts.length === 0) {
+      setPlansError('Minimal harus ada 1 paket membership.');
+      return;
+    }
+    setSavingPlans(true);
+    setPlansError('');
+    try {
+      const res = await fetch('/api/admin/membership/plans', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ plans: planDrafts }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal menyimpan paket membership');
+      const saved: MembershipPlan[] = Array.isArray(json.data) ? json.data : planDrafts;
+      setPlanDrafts(saved);
+      onPlansSaved?.(saved);
+      onToast('Harga & paket Member Premium berhasil disimpan ke database.');
+    } catch (err: unknown) {
+      setPlansError(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan paket');
+    } finally {
+      setSavingPlans(false);
+    }
+  };
+
+  const handleAddPlan = () => {
+    setPlanDrafts((prev) => [
+      ...prev,
+      {
+        id: `plan-${Date.now().toString(36)}`,
+        name: 'Paket Baru',
+        price: 25000,
+        durationDays: 30,
+        description: 'Akses penuh seluruh series berbayar & bebas iklan.',
+        badge: '',
+        popular: false,
+        enabled: true,
+      },
+    ]);
+  };
+
+  const handleExportCSV = () => {
+    const header = [
+      'Tanggal',
+      'Order ID',
+      'Sumber',
+      'Pembayar / Mitra',
+      'Detail / PIC',
+      'Email',
+      'WhatsApp',
+      'Akun Portal',
+      'Paket',
+      'Keterangan Item',
+      'Nominal (IDR)',
+      'Status Bayar',
+    ].join(',');
+
+    const escapeCsv = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const rows = filteredTransactions.map((tx) => {
+      const accountLabel = tx.linkedUser
+        ? `${tx.linkedUser.name} (${tx.linkedUser.email})`
+        : tx.submittedBy
+          ? tx.submittedBy
+          : 'Tamu (Tanpa Login)';
+      return [
+        escapeCsv(tx.createdAt ? new Date(tx.createdAt).toLocaleString('id-ID') : ''),
+        escapeCsv(tx.orderId),
+        escapeCsv(tx.kind === 'sponsor' ? 'Iklan Sponsor' : 'Member Premium'),
+        escapeCsv(tx.payerName),
+        escapeCsv(tx.payerSub),
+        escapeCsv(tx.email),
+        escapeCsv(tx.whatsapp || '-'),
+        escapeCsv(accountLabel),
+        escapeCsv(tx.packageName),
+        escapeCsv(tx.itemTitle),
+        tx.amount,
+        escapeCsv(tx.paymentStatus === 'paid' ? 'Lunas' : 'Belum Lunas'),
+      ].join(',');
+    });
+
+    const csv = '\uFEFF' + [header, ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'polindra-laporan-pendapatan.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const selectedPayerObj = selectedPayerKey
+    ? payerSummaries.find((p) => p.key === selectedPayerKey) || null
+    : null;
+
+  return (
+    <div className="space-y-6">
+      {/* Sub-navigation: Ledger vs Paket Member Settings */}
+      <div className="bg-white rounded-2xl border border-[#EAECF0] p-1.5 inline-flex flex-wrap items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setSubTab('ledger')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+            subTab === 'ledger'
+              ? 'bg-[#0C111D] text-white'
+              : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
+          }`}
+        >
+          <Wallet className="w-4 h-4" />
+          <span>Buku Kas &amp; Pembayar ({allTransactions.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('plans')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+            subTab === 'plans'
+              ? 'bg-[#0C111D] text-white'
+              : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
+          }`}
+        >
+          <SlidersHorizontal className="w-4 h-4" />
+          <span>Atur Harga &amp; Paket Member ({planDrafts.length})</span>
+        </button>
+      </div>
+
+      {subTab === 'plans' ? (
+        <form onSubmit={handleSavePlans} className="space-y-4">
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-[#101828]">
+                Pengaturan Paket &amp; Harga Member Premium
+              </h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Semua harga dan durasi di bawah disimpan di database PostgreSQL (tidak hardcoded). Perubahan langsung berlaku di modal Upgrade Pembaca &amp; checkout Midtrans.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleAddPlan}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah Paket</span>
+              </button>
+              <button
+                type="submit"
+                disabled={savingPlans}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{savingPlans ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+              </button>
+            </div>
+          </div>
+
+          {plansError && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{plansError}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {planDrafts.map((plan, idx) => (
+              <div
+                key={plan.id}
+                className={`bg-white rounded-2xl border p-5 space-y-3.5 ${
+                  plan.enabled ? 'border-[#EAECF0]' : 'border-dashed border-[#D0D5DD] opacity-75'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F2F4F7]">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#F2F4F7] text-[#475467]">
+                      {plan.id}
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#344054] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={plan.enabled}
+                        onChange={(e) =>
+                          setPlanDrafts((prev) =>
+                            prev.map((p, i) =>
+                              i === idx ? { ...p, enabled: e.target.checked } : p
+                            )
+                          )
+                        }
+                        className="rounded border-[#D0D5DD]"
+                      />
+                      <span>Aktif</span>
+                    </label>
+                  </div>
+                  {planDrafts.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPlanDrafts((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      aria-label={`Hapus paket ${plan.name}`}
+                      className="p-1.5 rounded-lg text-[#98A2B3] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#344054] mb-1">
+                    Nama Paket
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={plan.name}
+                    onChange={(e) =>
+                      setPlanDrafts((prev) =>
+                        prev.map((p, i) => (i === idx ? { ...p, name: e.target.value } : p))
+                      )
+                    }
+                    className="w-full min-h-[38px] px-3 py-1.5 text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#344054] mb-1">
+                      Harga (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={1000}
+                      step={500}
+                      required
+                      value={plan.price}
+                      onChange={(e) =>
+                        setPlanDrafts((prev) =>
+                          prev.map((p, i) =>
+                            i === idx ? { ...p, price: Number(e.target.value) || 0 } : p
+                          )
+                        )
+                      }
+                      className="w-full min-h-[38px] px-3 py-1.5 text-sm font-bold border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#344054] mb-1">
+                      Durasi (Hari, 0=Lifetime)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      value={plan.durationDays}
+                      onChange={(e) =>
+                        setPlanDrafts((prev) =>
+                          prev.map((p, i) =>
+                            i === idx
+                              ? { ...p, durationDays: Math.max(0, Number(e.target.value) || 0) }
+                              : p
+                          )
+                        )
+                      }
+                      className="w-full min-h-[38px] px-3 py-1.5 text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 items-end">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#344054] mb-1">
+                      Badge Promo (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={plan.badge || ''}
+                      placeholder="Mis. Paling Populer"
+                      onChange={(e) =>
+                        setPlanDrafts((prev) =>
+                          prev.map((p, i) => (i === idx ? { ...p, badge: e.target.value } : p))
+                        )
+                      }
+                      className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                    />
+                  </div>
+                  <label className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] inline-flex items-center gap-2 text-xs font-semibold text-[#344054] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(plan.popular)}
+                      onChange={(e) =>
+                        setPlanDrafts((prev) =>
+                          prev.map((p, i) =>
+                            i === idx ? { ...p, popular: e.target.checked } : p
+                          )
+                        )
+                      }
+                      className="rounded border-[#D0D5DD]"
+                    />
+                    <span>Sorot Populer</span>
+                  </label>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#344054] mb-1">
+                    Deskripsi Singkat
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={plan.description}
+                    onChange={(e) =>
+                      setPlanDrafts((prev) =>
+                        prev.map((p, i) =>
+                          i === idx ? { ...p, description: e.target.value } : p
+                        )
+                      )
+                    }
+                    className="w-full px-3 py-2 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </form>
+      ) : (
+        <>
+          {/* Top 4 KPI Cards */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="bg-[#101828] text-white rounded-2xl p-5 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between text-xs font-medium text-slate-300">
+                <span>Total Pendapatan Lunas</span>
+                <Wallet className="w-4 h-4 text-emerald-400" />
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-bold tracking-tight">
+                  {formatIDR(metrics.totalPaidRevenue)}
+                </div>
+                <div className="mt-1 text-xs text-slate-300">
+                  Sponsor {formatIDR(metrics.sponsorPaidTotal)} • Member {formatIDR(metrics.memberPaidTotal)}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setPaymentFilter(metrics.unpaidRows.length > 0 ? 'unpaid' : 'all')}
+              className="text-left bg-white rounded-2xl border border-[#EAECF0] hover:border-[#D0D5DD] p-5 flex flex-col justify-between gap-3 cursor-pointer transition-colors"
+            >
+              <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
+                <span>Tagihan Tertunda (Pending)</span>
+                <Clock className="w-4 h-4 text-[#B54708]" />
+              </div>
+              <div>
+                <div className="text-2xl font-bold tracking-tight text-[#101828]">
+                  {formatIDR(metrics.totalPendingRevenue)}
+                </div>
+                <div className="mt-1 text-xs text-[#667085]">
+                  {metrics.unpaidRows.length} order menunggu pembayaran
+                </div>
+              </div>
+            </button>
+
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
+                <span>Pembayar Terbesar</span>
+                <Award className="w-4 h-4 text-[#101828]" />
+              </div>
+              <div>
+                <div className="text-lg font-bold tracking-tight text-[#101828] truncate">
+                  {topPayer ? topPayer.name : 'Belum ada transaksi lunas'}
+                </div>
+                <div className="mt-1 text-xs text-[#475467]">
+                  {topPayer
+                    ? `${formatIDR(topPayer.paidAmount)} (${topPayer.paidCount}× order) • Rata² ${formatIDR(metrics.avgPaidTicket)}`
+                    : 'Pembayaran sponsor maupun member yang lunas akan muncul di sini'}
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between text-xs font-medium text-[#667085]">
+                <span>Pembayar &amp; Member Aktif</span>
+                <Users className="w-4 h-4 text-[#101828]" />
+              </div>
+              <div>
+                <div className="text-2xl font-bold tracking-tight text-[#101828]">
+                  {payerSummaries.length}{' '}
+                  <span className="text-sm font-medium text-[#667085]">pembayar unik</span>
+                </div>
+                <div className="mt-1 text-xs text-[#475467] flex items-center gap-1.5 flex-wrap">
+                  <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>{metrics.premiumUsersCount} Member Premium</span>
+                  {onNavigateTab && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('users')}
+                      className="font-semibold text-[#101828] underline hover:no-underline cursor-pointer"
+                    >
+                      Lihat Akun
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Payer Breakdown ("Uangnya Dari Siapa Saja") */}
+          <section className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#EAECF0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-[#101828]">
+                  Rincian Sumber Dana per Pembayar
+                </h2>
+                <p className="text-xs text-[#667085]">
+                  Menampilkan total uang masuk dari tiap pengiklan maupun pembaca yang upgrade Member Premium. Klik baris untuk menyaring buku kas.
+                </p>
+              </div>
+              {selectedPayerKey && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedPayerKey(null)}
+                  className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D0D5DD] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-xs font-semibold text-[#101828] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Reset Filter Pembayar</span>
+                </button>
+              )}
+            </div>
+
+            {payerSummaries.length === 0 ? (
+              <div className="p-8 text-center text-xs sm:text-sm text-[#667085]">
+                Belum ada transaksi pengiklan maupun upgrade Member Premium.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+                      <th className="py-3 px-5">Pembayar</th>
+                      <th className="py-3 px-4">Kontak</th>
+                      <th className="py-3 px-4">Akun Portal</th>
+                      <th className="py-3 px-4 text-center">Transaksi</th>
+                      <th className="py-3 px-5 text-right">Uang Masuk (Lunas)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAECF0] text-xs sm:text-sm">
+                    {payerSummaries.map((payer) => {
+                      const isSelected = selectedPayerKey === payer.key;
+                      return (
+                        <tr
+                          key={payer.key}
+                          onClick={() =>
+                            setSelectedPayerKey((prev) => (prev === payer.key ? null : payer.key))
+                          }
+                          className={`cursor-pointer transition-colors ${
+                            isSelected ? 'bg-[#F2F4F7]' : 'hover:bg-[#F9FAFB]'
+                          }`}
+                        >
+                          <td className="py-3.5 px-5">
+                            <div className="font-bold text-[#101828]">{payer.name}</div>
+                            <div className="text-[11px] text-[#667085]">{payer.subLabel}</div>
+                          </td>
+                          <td className="py-3.5 px-4 text-xs text-[#475467]">
+                            <div>{payer.email}</div>
+                            {payer.whatsapp && (
+                              <div className="font-mono text-[11px] text-[#667085]">
+                                {payer.whatsapp}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {payer.linkedUser ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#ECFDF3] text-[#027A48] border border-[#ABEFC6]">
+                                <UserCheck className="w-3 h-3" />
+                                <span>
+                                  {payer.linkedUser.name} ({ROLE_LABELS[payer.linkedUser.role]})
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F2F4F7] text-[#475467] border border-[#EAECF0]">
+                                <UserX className="w-3 h-3" />
+                                <span>Pengiklan Tamu</span>
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-center text-xs">
+                            <span className="font-semibold text-[#027A48]">
+                              {payer.paidCount} lunas
+                            </span>
+                            {payer.unpaidCount > 0 && (
+                              <span className="text-[#B54708] font-semibold">
+                                {' '}
+                                • {payer.unpaidCount} pending
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-5 text-right">
+                            <div className="font-bold text-[#101828]">
+                              {formatIDR(payer.paidAmount)}
+                            </div>
+                            {payer.pendingAmount > 0 && (
+                              <div className="text-[11px] text-[#B54708]">
+                                +{formatIDR(payer.pendingAmount)} tertunda
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Transaction Ledger */}
+          <section className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-[#EAECF0] space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm sm:text-base font-bold text-[#101828]">
+                    Buku Kas Transaksi Masuk
+                    {selectedPayerObj ? ` — ${selectedPayerObj.name}` : ''}
+                  </h2>
+                  <p className="text-xs text-[#667085]">
+                    Gabungan transaksi Iklan Sponsor dan Upgrade Member Premium lengkap dengan Order ID, identitas pembayar, nominal, dan status.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={filteredTransactions.length === 0}
+                  onClick={handleExportCSV}
+                  className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer disabled:opacity-50 shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export CSV ({filteredTransactions.length})</span>
+                </button>
+              </div>
+
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: `Semua Sumber` },
+                      { id: 'sponsor', label: `Iklan Sponsor` },
+                      { id: 'member', label: `Member Premium` },
+                    ] as const
+                  ).map((src) => (
+                    <button
+                      key={src.id}
+                      type="button"
+                      onClick={() => setSourceFilter(src.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                        sourceFilter === src.id
+                          ? 'bg-[#0C111D] text-white border-[#0C111D]'
+                          : 'bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F9FAFB]'
+                      }`}
+                    >
+                      {src.label}
+                    </button>
+                  ))}
+
+                  <span className="h-5 w-px bg-[#EAECF0] mx-1 hidden sm:inline-block" />
+
+                  {(
+                    [
+                      { id: 'all', label: `Semua (${allTransactions.length})` },
+                      { id: 'paid', label: `Lunas (${metrics.paidRows.length})` },
+                      { id: 'unpaid', label: `Belum Lunas (${metrics.unpaidRows.length})` },
+                      { id: 'rejected', label: `Ditolak/Gagal (${metrics.rejectedRows.length})` },
+                    ] as const
+                  ).map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setPaymentFilter(chip.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                        paymentFilter === chip.id
+                          ? 'bg-[#344054] text-white border-[#344054]'
+                          : 'bg-[#F9FAFB] text-[#475467] border-[#EAECF0] hover:bg-white'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative w-full lg:w-72">
+                  <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari Order ID, pembayar, email..."
+                    className="w-full min-h-[38px] pl-9 pr-8 py-1.5 text-xs rounded-xl border border-[#D0D5DD] bg-[#F9FAFB] focus:bg-white focus:border-[#0C111D] outline-none text-[#101828]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Hapus pencarian"
+                      className="p-1 text-[#667085] hover:text-[#101828] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {filteredTransactions.length === 0 ? (
+              <div className="p-10 text-center text-xs sm:text-sm text-[#667085]">
+                Tidak ada transaksi yang cocok dengan filter saat ini.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+                      <th className="py-3 px-5">Tanggal &amp; Order ID</th>
+                      <th className="py-3 px-4">Dari Siapa (Pembayar)</th>
+                      <th className="py-3 px-4">Sumber &amp; Paket</th>
+                      <th className="py-3 px-4 text-right">Nominal</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-5 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAECF0] text-xs sm:text-sm">
+                    {filteredTransactions.map((tx) => {
+                      const busy = updatingKey === tx.uid;
+                      return (
+                        <tr key={tx.uid} className="hover:bg-[#F9FAFB]/70">
+                          <td className="py-3.5 px-5 align-top whitespace-nowrap">
+                            <div className="text-xs font-semibold text-[#101828]">
+                              {tx.createdAt
+                                ? new Date(tx.createdAt).toLocaleDateString('id-ID', {
+                                    day: 'numeric',
+                                    month: 'short',
+                                    year: 'numeric',
+                                  })
+                                : '-'}
+                            </div>
+                            <div className="text-[11px] text-[#667085]">
+                              {tx.createdAt
+                                ? new Date(tx.createdAt).toLocaleTimeString('id-ID', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
+                                : ''}
+                            </div>
+                            <div className="text-[11px] font-mono text-[#475467] mt-1">
+                              {tx.orderId}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top">
+                            <div className="font-bold text-[#101828]">{tx.payerName}</div>
+                            <div className="text-[11px] text-[#475467]">
+                              {tx.payerSub}
+                              {tx.whatsapp ? ` • ${tx.whatsapp}` : ''}
+                            </div>
+                            <div className="text-[11px] text-[#667085]">{tx.email}</div>
+                            <div className="mt-1">
+                              {tx.linkedUser ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#ECFDF3] text-[#027A48] border border-[#ABEFC6]">
+                                  Akun: {tx.linkedUser.name}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F2F4F7] text-[#475467] border border-[#EAECF0]">
+                                  Tamu (Tanpa Login)
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top max-w-[260px]">
+                            <div className="flex items-center gap-1.5 mb-0.5">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                  tx.kind === 'member'
+                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : 'bg-[#EFF8FF] text-[#175CD3] border-[#B2DDFF]'
+                                }`}
+                              >
+                                {tx.kind === 'member' ? 'MEMBER PREMIUM' : 'IKLAN SPONSOR'}
+                              </span>
+                            </div>
+                            <div className="text-xs font-bold text-[#101828] truncate">
+                              {tx.packageName}
+                            </div>
+                            <div className="text-xs text-[#475467] truncate">{tx.itemTitle}</div>
+                            <div className="text-[11px] text-[#667085] mt-0.5">{tx.itemDetail}</div>
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                            <div className="text-sm font-extrabold text-[#101828]">
+                              {formatIDR(tx.amount)}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap space-y-1">
+                            <div>
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                  tx.paymentStatus === 'paid'
+                                    ? 'bg-[#ECFDF3] text-[#027A48] border-[#ABEFC6]'
+                                    : tx.paymentStatus === 'failed'
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                      : 'bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]'
+                                }`}
+                              >
+                                {tx.paymentStatus === 'paid'
+                                  ? 'Lunas (Midtrans)'
+                                  : tx.paymentStatus === 'failed'
+                                    ? 'Gagal / Expired'
+                                    : 'Belum Lunas'}
+                              </span>
+                            </div>
+                            {tx.kind === 'sponsor' && (
+                              <div className="text-[11px] text-[#667085]">
+                                Iklan:{' '}
+                                <span className="font-semibold uppercase text-[#344054]">
+                                  {tx.adStatus}
+                                </span>
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-5 align-top text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              {tx.paymentStatus === 'unpaid' && tx.adStatus !== 'rejected' && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleConfirmPaid(tx)}
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>{busy ? '...' : 'Konfirmasi Lunas'}</span>
+                                </button>
+                              )}
+                              {tx.kind === 'sponsor' && tx.secretToken && onOpenReport && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenReport(tx.secretToken!)}
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  <span>Laporan</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+};

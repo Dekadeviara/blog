@@ -1,0 +1,36 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Internal docs & test plans
+PRD.md
+TESTING_PLAN.md
+
+# Runtime data & user uploads
+backend/data/
+
+# Binaries & build outputs
+*.exe
+*.dll
+*.so
+*.dylib
+dist/
+dist-ssr/
+
+# Dependencies
+node_modules/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Editor & OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.sw?
