@@ -44,10 +44,6 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 		return nil, fmt.Errorf("gagal seeding artikel awal: %w", err)
 	}
 
-	if err := ps.seedDemoSeriesIfNeeded(); err != nil {
-		return nil, fmt.Errorf("gagal seeding demo series: %w", err)
-	}
-
 	if err := ps.seedUsersIfEmpty(); err != nil {
 		return nil, fmt.Errorf("gagal seeding user awal: %w", err)
 	}

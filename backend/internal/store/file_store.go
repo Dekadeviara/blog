@@ -658,8 +658,6 @@ func normalizeRole(role string) string {
 func seedDefaultUsers() []model.User {
 	superHash, _ := auth.HashPassword("admin123")
 	adminHash, _ := auth.HashPassword("admin123")
-	penulisHash, _ := auth.HashPassword("penulis123")
-	pembacaHash, _ := auth.HashPassword("pembaca123")
 	now := time.Now()
 	return []model.User{
 		{
@@ -681,26 +679,6 @@ func seedDefaultUsers() []model.User {
 			Status:       "active",
 			Avatar:       "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop",
 			CreatedAt:    now.Add(-72 * time.Hour),
-		},
-		{
-			ID:           "usr-penulis-003",
-			Name:         "Penulis Polindra",
-			Email:        "penulis@gmail.com",
-			PasswordHash: penulisHash,
-			Role:         "penulis",
-			Status:       "active",
-			Avatar:       "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop",
-			CreatedAt:    now.Add(-48 * time.Hour),
-		},
-		{
-			ID:           "usr-pembaca-004",
-			Name:         "Pembaca Polindra",
-			Email:        "pembaca@gmail.com",
-			PasswordHash: pembacaHash,
-			Role:         "pembaca",
-			Status:       "active",
-			Avatar:       "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=200&auto=format&fit=crop",
-			CreatedAt:    now.Add(-24 * time.Hour),
 		},
 	}
 }
@@ -1484,6 +1462,12 @@ func (fs *FileStore) GetStats() (map[string]interface{}, error) {
 
 func seedArticles() []model.Article {
 	now := time.Now()
+	superAdminAuthor := model.Author{
+		Name:   "Super Admin Polindra",
+		Role:   "Super Admin",
+		Avatar: "https://images.unsplash.com/photo-1560250097-0b93528c311a?q=80&w=200&auto=format&fit=crop",
+		Bio:    "Administrator utama dan editor portal wawasan teknologi & bisnis Polindra.",
+	}
 	return []model.Article{
 		{
 			ID:          "art-001",
@@ -1493,15 +1477,12 @@ func seedArticles() []model.Article {
 			Category:    "Teknologi & Inovasi",
 			CoverImage:  "https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=1200&auto=format&fit=crop",
 			ReadTime:    "6 min read",
-			Views:       1420,
+			Views:       0,
 			Featured:    true,
+			Status:      "published",
+			SubmittedBy: "usr-superadmin-001",
 			PublishedAt: now.Add(-24 * time.Hour * 3),
-			Author: model.Author{
-				Name:   "Ahmad Rizky Pratama, M.Sc",
-				Role:   "VP of Engineering",
-				Avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop",
-				Bio:    "Praktisi sistem terdistribusi dengan 12+ tahun pengalaman dalam arsitektur cloud enterprise.",
-			},
+			Author:      superAdminAuthor,
 			KeyPoints: []string{
 				"Migrasi bertahap menggunakan Strangler Fig pattern untuk meminimalisir downtime operasional.",
 				"Pemanfaatan Go untuk microservices krusial menghasilkan pengurangan pemakaian memori hingga 75%.",
@@ -1553,15 +1534,12 @@ Modernisasi arsitektur bukan sekadar mengganti teknologi, melainkan menyelaraska
 			Category:    "Studi Kasus",
 			CoverImage:  "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=1200&auto=format&fit=crop",
 			ReadTime:    "5 min read",
-			Views:       980,
+			Views:       0,
 			Featured:    false,
+			Status:      "published",
+			SubmittedBy: "usr-superadmin-001",
 			PublishedAt: now.Add(-24 * time.Hour * 7),
-			Author: model.Author{
-				Name:   "Dian Sastrohandoko",
-				Role:   "Principal Solutions Architect",
-				Avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop",
-				Bio:    "Konsultan transformasi proses bisnis dan integrasi sistem rantai pasok industri terkemuka.",
-			},
+			Author:      superAdminAuthor,
 			KeyPoints: []string{
 				"Eliminasi input manual 10.000+ airway bills per minggu dengan integrasi API OCR.",
 				"Pelacakan armada secara real-time via IoT dashboard dengan alert prediktif.",
@@ -1598,15 +1576,12 @@ Dalam evaluasi kuartal pertama pasca peluncuran:
 			Category:    "Insight Bisnis",
 			CoverImage:  "https://images.unsplash.com/photo-1563986768609-322da13575f3?q=80&w=1200&auto=format&fit=crop",
 			ReadTime:    "8 min read",
-			Views:       2150,
+			Views:       0,
 			Featured:    false,
+			Status:      "published",
+			SubmittedBy: "usr-superadmin-001",
 			PublishedAt: now.Add(-24 * time.Hour * 12),
-			Author: model.Author{
-				Name:   "Bambang Hermanto, S.H., CISA",
-				Role:   "Head of Governance & Compliance",
-				Avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=200&auto=format&fit=crop",
-				Bio:    "Auditor keamanan sistem informasi dan konsultan regulasi privasi data korporasi.",
-			},
+			Author:      superAdminAuthor,
 			KeyPoints: []string{
 				"Pemetaan siklus hidup data (Data Lifecycle Mapping) sebagai fondasi kepatuhan.",
 				"Penerapan enkripsi end-to-end dan prinsip hak akses paling minim (Least Privilege Access).",
@@ -1644,15 +1619,12 @@ Sanksi bagi kelalaian pengelolaan data pribadi kini mencakup denda administratif
 			Category:    "Kabar Perusahaan",
 			CoverImage:  "https://images.unsplash.com/photo-1551836022-d5d88e9218df?q=80&w=1200&auto=format&fit=crop",
 			ReadTime:    "4 min read",
-			Views:       740,
+			Views:       0,
 			Featured:    false,
+			Status:      "published",
+			SubmittedBy: "usr-superadmin-001",
 			PublishedAt: now.Add(-24 * time.Hour * 18),
-			Author: model.Author{
-				Name:   "Maya Anggraini",
-				Role:   "Corporate Communications Lead",
-				Avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=200&auto=format&fit=crop",
-				Bio:    "Spesialis komunikasi korporat dan hubungan pemangku kepentingan perusahaan.",
-			},
+			Author:      superAdminAuthor,
 			KeyPoints: []string{
 				"Audit menyeluruh oleh badan sertifikasi independen internasional.",
 				"Cakupan pengujian meliputi keamanan fisik, infrastruktur jaringan, hingga proses SDLC tim software.",
@@ -1671,6 +1643,38 @@ Standar ISO 27001:2022 menghadirkan pembaruan kontrol keamanan yang sangat konte
 - Pengendalian kebocoran data (*Data Leakage Prevention*).
 
 Dengan sertifikasi ini, seluruh mitra korporasi kami dapat yakin bahwa setiap baris kode, arsitektur cloud, dan alur kerja operasional kami dijalankan di bawah protokol keamanan berstandar dunia.`,
+		},
+		{
+			ID:          "art-005",
+			Title:       "Membangun Budaya Engineering Berkecepatan Tinggi Tanpa Mengorbankan Kualitas Kode",
+			Slug:        "budaya-engineering-berkecepatan-tinggi",
+			Summary:     "Panduan praktis menyelaraskan CI/CD otomatis, code review yang konstruktif, dan observabilitas produksi agar tim produk bisa merilis fitur setiap hari dengan aman.",
+			Category:    "Teknologi & Inovasi",
+			CoverImage:  "https://images.unsplash.com/photo-1522071820081-009f0129c71c?q=80&w=1200&auto=format&fit=crop",
+			ReadTime:    "5 min read",
+			Views:       0,
+			Featured:    false,
+			Status:      "published",
+			SubmittedBy: "usr-superadmin-001",
+			PublishedAt: now.Add(-24 * time.Hour * 21),
+			Author:      superAdminAuthor,
+			KeyPoints: []string{
+				"Otomatisasi pengujian unit dan integrasi di setiap pull request.",
+				"Feature flags memisahkan waktu deployment kode dari waktu rilis ke pengguna.",
+				"Blameless postmortem mendorong tim belajar cepat dari setiap insiden.",
+			},
+			Tags: []string{"Engineering", "CI/CD", "Productivity", "Culture"},
+			Content: `### Kecepatan dan Stabilitas Bukan Pilihan Biner
+
+Banyak organisasi mengira pengiriman fitur yang cepat pasti mengorbankan stabilitas sistem. Dalam praktiknya, tim engineering dengan performa tertinggi justru mencapai keduanya melalui otomatisasi dan umpan balik yang singkat.
+
+### Praktik Inti yang Diterapkan
+
+1. **Small Batch Pull Requests**: Perubahan kecil lebih mudah direview, lebih cepat diuji, dan jauh lebih aman saat dirilis.
+2. **Automated Quality Gates**: Linting, type-checking, dan test suite berjalan otomatis sebelum kode boleh digabung ke branch utama.
+3. **Progressive Delivery dengan Feature Flags**: Fitur baru dapat diaktifkan bertahap ke sebagian kecil pengguna sebelum rilis penuh.
+
+Dengan fondasi ini, tim produk dapat berfokus pada nilai bisnis yang dirasakan langsung oleh pelanggan.`,
 		},
 	}
 }

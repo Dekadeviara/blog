@@ -93,9 +93,21 @@ func NewHandler(serveSPA bool) http.Handler {
 				dataPath = filepath.Join("backend", "data", "articles.json")
 			}
 		}
+		// Vercel serverless filesystem is read-only outside /tmp; use os.TempDir() when running on Vercel
+		if os.Getenv("VERCEL") != "" {
+			dataPath = filepath.Join(os.TempDir(), "blog-data", "articles.json")
+		}
 		fileStore, err := store.NewFileStore(dataPath)
 		if err != nil {
-			log.Fatalf("Gagal inisialisasi file store: %v", err)
+			tmpPath := filepath.Join(os.TempDir(), "blog-data", "articles.json")
+			if dataPath != tmpPath {
+				log.Printf("⚠️ Gagal inisialisasi storage di %s (%v), mencoba fallback %s", dataPath, err, tmpPath)
+				fileStore, err = store.NewFileStore(tmpPath)
+				dataPath = tmpPath
+			}
+			if err != nil {
+				log.Fatalf("Gagal inisialisasi file store: %v", err)
+			}
 		}
 		log.Printf("📂 Menggunakan storage JSON: %s", dataPath)
 		articleStore = fileStore
