@@ -300,22 +300,6 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		}
 	}
 
-	// Ensure demo 7-part Series exists in FileStore as well
-	existingSlugs := make(map[string]bool, len(fs.articles))
-	for _, a := range fs.articles {
-		existingSlugs[strings.ToLower(a.Slug)] = true
-	}
-	addedDemo := false
-	for _, demo := range demoSeriesArticles() {
-		if !existingSlugs[strings.ToLower(demo.Slug)] {
-			fs.articles = append(fs.articles, demo)
-			addedDemo = true
-		}
-	}
-	if addedDemo {
-		_ = fs.persist()
-	}
-
 	if _, err := os.Stat(fs.usersPath); os.IsNotExist(err) {
 		fs.users = seedDefaultUsers()
 		if err := fs.persistUsers(); err != nil {

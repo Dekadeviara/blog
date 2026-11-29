@@ -40,6 +40,10 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 		return nil, fmt.Errorf("gagal migrasi skema tabel: %w", err)
 	}
 
+	if err := ps.resetProductionSeedOnce(); err != nil {
+		return nil, fmt.Errorf("gagal reset seed produksi: %w", err)
+	}
+
 	if err := ps.seedIfEmpty(); err != nil {
 		return nil, fmt.Errorf("gagal seeding artikel awal: %w", err)
 	}
@@ -61,6 +65,32 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	return ps, nil
+}
+
+// resetProductionSeedOnce clears legacy demo data exactly once on Vercel production
+// so only admin/super_admin accounts and the 5 super_admin articles remain.
+func (ps *PostgresStore) resetProductionSeedOnce() error {
+	if os.Getenv("VERCEL") == "" {
+		return nil
+	}
+	var inserted string
+	err := ps.db.QueryRow(`
+		INSERT INTO schema_migrations (name)
+		VALUES ('clean_production_seed_v1')
+		ON CONFLICT (name) DO NOTHING
+		RETURNING name
+	`).Scan(&inserted)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+
+	_, err = ps.db.Exec(`
+		TRUNCATE TABLE articles, users, ad_banners, ads, subscribers, article_likes, membership_orders RESTART IDENTITY CASCADE
+	`)
+	return err
 }
 
 func (ps *PostgresStore) migrate() error {
