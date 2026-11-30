@@ -24,6 +24,7 @@ import { SponsorAdManagerPanel } from './SponsorAdManagerPanel';
 import { AdminRevenuePanel } from './AdminRevenuePanel';
 import { AdReportModal } from './AdReportModal';
 import { AdminSettingsModal } from './AdminSettingsModal';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import {
   LayoutDashboard,
   Wallet,
@@ -2163,24 +2164,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     })}
                                   </td>
                                   <td className="py-3.5 px-5 text-right">
-                                    {confirmDeleteUserId === u.id ? (
-                                      <div className="inline-flex items-center gap-1.5">
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeleteUser(u.id)}
-                                          className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 cursor-pointer"
-                                        >
-                                          Hapus
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setConfirmDeleteUserId(null)}
-                                          className="px-2.5 py-1 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] hover:bg-gray-50 cursor-pointer"
-                                        >
-                                          Batal
-                                        </button>
-                                      </div>
-                                    ) : (
                                       <div className="inline-flex items-center gap-1">
                                         {canEditTarget && (
                                           <button
@@ -2210,7 +2193,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                           </span>
                                         )}
                                       </div>
-                                    )}
                                   </td>
                                 </tr>
                               );
@@ -2290,16 +2272,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   >
                                     Edit
                                   </button>
-                                  {!isSelf &&
-                                    (confirmDeleteUserId === u.id ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteUser(u.id)}
-                                        className="min-h-[40px] px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
-                                      >
-                                        Konfirmasi Hapus
-                                      </button>
-                                    ) : (
+                                  {!isSelf && (
                                       <button
                                         type="button"
                                         onClick={() => setConfirmDeleteUserId(u.id)}
@@ -2307,7 +2280,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       >
                                         Hapus
                                       </button>
-                                    ))}
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -2775,24 +2748,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <Pencil className="w-4 h-4" />
                                 </button>
 
-                                {confirmDeleteArticleId === art.id ? (
-                                  <div className="inline-flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteArticle(art.id)}
-                                      className="min-h-[40px] px-2.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
-                                    >
-                                      Hapus
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmDeleteArticleId(null)}
-                                      className="min-h-[40px] px-2.5 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] cursor-pointer"
-                                    >
-                                      Batal
-                                    </button>
-                                  </div>
-                                ) : (
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteArticleId(art.id)}
@@ -2802,7 +2757,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
-                                )}
                               </div>
                             </div>
                           );
@@ -2970,24 +2924,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <Pencil className="w-4 h-4" />
                                 </button>
 
-                                {confirmDeleteArticleId === art.id ? (
-                                  <div className="inline-flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteArticle(art.id)}
-                                      className="min-h-[40px] px-2.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
-                                    >
-                                      Hapus
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmDeleteArticleId(null)}
-                                      className="min-h-[40px] px-2.5 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] cursor-pointer"
-                                    >
-                                      Batal
-                                    </button>
-                                  </div>
-                                ) : (
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteArticleId(art.id)}
@@ -2997,7 +2933,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   >
                                     <Trash2 className="w-4 h-4" />
                                   </button>
-                                )}
                               </div>
                             </div>
 
@@ -3535,34 +3470,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                           </div>
 
-                          {confirmDeleteSubId === sub.id ? (
-                            <div className="inline-flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteSubscriber(sub.id)}
-                                className="min-h-[38px] px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
-                              >
-                                Hapus
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteSubId(null)}
-                                className="min-h-[38px] px-2.5 py-1 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] cursor-pointer"
-                              >
-                                Batal
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteSubId(sub.id)}
-                              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
-                              title="Hapus subscriber"
-                              aria-label={`Hapus subscriber ${sub.email}`}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteSubId(sub.id)}
+                            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+                            title="Hapus subscriber"
+                            aria-label={`Hapus subscriber ${sub.email}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -3994,53 +3910,78 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* Modal Konfirmasi Hapus Kategori */}
-      {confirmDeleteCategoryId && (() => {
-        const targetCat = categories.find((c) => c.id === confirmDeleteCategoryId);
-        if (!targetCat) return null;
-        return (
-          <div
-            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4"
-            onClick={() => !deletingCategory && setConfirmDeleteCategoryId(null)}
-          >
-            <div
-              className="w-full max-w-md bg-white rounded-2xl border border-[#EAECF0] shadow-xl p-5 sm:p-6 space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
-                  <Trash2 className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold text-[#101828]">
-                    Hapus Kategori "{targetCat.name}"?
-                  </h3>
-                  <p className="text-xs sm:text-sm text-[#475467] mt-1 leading-relaxed">
-                    Kategori <span className="font-mono text-[#101828]">/{targetCat.slug}</span> akan dihapus dari daftar topik blog. Tindakan ini tidak dapat dibatalkan.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={deletingCategory}
-                  onClick={() => setConfirmDeleteCategoryId(null)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl border border-[#D0D5DD] text-xs sm:text-sm font-semibold text-[#344054] hover:bg-gray-50 cursor-pointer disabled:opacity-60"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  disabled={deletingCategory}
-                  onClick={() => handleDeleteCategory(targetCat.id)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
-                >
-                  {deletingCategory ? 'Menghapus...' : 'Ya, Hapus'}
-                </button>
-              </div>
-            </div>
-          </div>
-        );
+      {/* Modal Konfirmasi Hapus (Kategori / Artikel / Akun / Subscriber) */}
+      {(() => {
+        if (confirmDeleteCategoryId) {
+          const target = categories.find((c) => c.id === confirmDeleteCategoryId);
+          if (!target) return null;
+          return (
+            <DeleteConfirmModal
+              isOpen
+              title={`Hapus Kategori "${target.name}"?`}
+              description={
+                <>
+                  Kategori <span className="font-mono text-[#101828]">/{target.slug}</span> akan dihapus dari daftar topik blog. Tindakan ini tidak dapat dibatalkan.
+                </>
+              }
+              loading={deletingCategory}
+              onCancel={() => setConfirmDeleteCategoryId(null)}
+              onConfirm={() => handleDeleteCategory(target.id)}
+            />
+          );
+        }
+        if (confirmDeleteArticleId) {
+          const target = articles.find((a) => a.id === confirmDeleteArticleId);
+          if (!target) return null;
+          return (
+            <DeleteConfirmModal
+              isOpen
+              title="Hapus Artikel Ini?"
+              description={
+                <>
+                  Artikel <strong className="text-[#101828]">"{target.title}"</strong> akan dihapus permanen dan tidak bisa dikembalikan.
+                </>
+              }
+              onCancel={() => setConfirmDeleteArticleId(null)}
+              onConfirm={() => handleDeleteArticle(target.id)}
+            />
+          );
+        }
+        if (confirmDeleteUserId) {
+          const target = users.find((u) => u.id === confirmDeleteUserId);
+          if (!target) return null;
+          return (
+            <DeleteConfirmModal
+              isOpen
+              title={`Hapus Akun "${target.name}"?`}
+              description={
+                <>
+                  Akun <span className="font-mono text-[#101828]">{target.email}</span> akan dihapus permanen dari sistem.
+                </>
+              }
+              onCancel={() => setConfirmDeleteUserId(null)}
+              onConfirm={() => handleDeleteUser(target.id)}
+            />
+          );
+        }
+        if (confirmDeleteSubId) {
+          const target = subscribers.find((s) => s.id === confirmDeleteSubId);
+          if (!target) return null;
+          return (
+            <DeleteConfirmModal
+              isOpen
+              title="Hapus Subscriber?"
+              description={
+                <>
+                  Email <span className="font-mono text-[#101828]">{target.email}</span> akan dihapus dari daftar newsletter.
+                </>
+              }
+              onCancel={() => setConfirmDeleteSubId(null)}
+              onConfirm={() => handleDeleteSubscriber(target.id)}
+            />
+          );
+        }
+        return null;
       })()}
 
       <AdminSettingsModal

@@ -32,6 +32,7 @@ import type {
 } from '../types';
 import { AD_PLACEMENT_OPTIONS, parseFrequencyMinutes } from '../types';
 import { DesktopAdPositioner, type AspectRatioOption } from './DesktopAdPositioner';
+import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 
 interface AdManagerPanelProps {
@@ -1380,34 +1381,14 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                         </button>
                       )}
 
-                      {confirmDeleteId === ad.id ? (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(ad.id)}
-                            className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#B42318] text-white text-xs font-semibold cursor-pointer"
-                          >
-                            Hapus
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="min-h-[36px] p-1.5 rounded-lg border border-[#D0D5DD] text-[#475467] cursor-pointer"
-                            aria-label="Batal hapus"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(ad.id)}
-                          title="Hapus iklan"
-                          className="min-h-[36px] inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg border border-[#EAECF0] text-xs font-semibold text-[#475467] hover:text-[#B42318] hover:bg-[#FEF3F2] cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(ad.id)}
+                        title="Hapus iklan"
+                        className="min-h-[36px] inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg border border-[#EAECF0] text-xs font-semibold text-[#475467] hover:text-[#B42318] hover:bg-[#FEF3F2] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -1435,6 +1416,20 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
           })}
         </div>
       )}
+
+      {confirmDeleteId && (() => {
+        const targetAd = ads.find((a) => a.id === confirmDeleteId);
+        if (!targetAd) return null;
+        return (
+          <DeleteConfirmModal
+            isOpen
+            title={`Hapus Iklan "${targetAd.title}"?`}
+            description="Iklan ini akan dihapus permanen beserta statistik tayang dan kliknya."
+            onCancel={() => setConfirmDeleteId(null)}
+            onConfirm={() => handleDelete(targetAd.id)}
+          />
+        );
+      })()}
     </div>
   );
 };
