@@ -311,7 +311,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
                 data-form-type="other"
                 readOnly={!autofillUnlocked}
                 onFocus={() => setAutofillUnlocked(true)}
-                placeholder="nama@polindra.ac.id"
+                placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

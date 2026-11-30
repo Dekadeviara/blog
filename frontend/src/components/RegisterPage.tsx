@@ -149,7 +149,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                 type="email"
                 name="register_email_new"
                 autoComplete="off"
-                placeholder="nama@polindra.ac.id"
+                placeholder="nama@email.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
