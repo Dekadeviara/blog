@@ -56,7 +56,7 @@ export default function App() {
   const [directArticle, setDirectArticle] = useState<Article | null>(null);
   const [seriesParts, setSeriesParts] = useState<SeriesPartSummary[]>([]);
   const [articleLoading, setArticleLoading] = useState<boolean>(
-    () => typeof window !== 'undefined' && Boolean(extractArticleSlug(window.location.pathname))
+    () => typeof window !== 'undefined' && window.location.pathname.startsWith('/article/')
   );
   const [popularActive, setPopularActive] = useState(false);
   const [articleSortBy, setArticleSortBy] = useState<ArticleSortOption>('latest');
