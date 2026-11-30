@@ -17,6 +17,7 @@ import {
   Trash2,
   Save,
   AlertCircle,
+  RotateCcw,
 } from 'lucide-react';
 import type { SponsorAd, MembershipOrder, MembershipPlan, SponsorAdPackage, User } from '../types';
 import { ROLE_LABELS } from '../types';
@@ -75,6 +76,39 @@ interface PayerSummary {
 function formatIDR(amount: number): string {
   return `Rp ${Math.round(amount || 0).toLocaleString('id-ID')}`;
 }
+
+const DEFAULT_MEMBERSHIP_PLANS: MembershipPlan[] = [
+  {
+    id: 'weekly',
+    name: 'Pass 7 Hari',
+    price: 5000,
+    durationDays: 7,
+    description: 'Cocok untuk menamatkan series pilihan Anda tanpa iklan selama 7 hari.',
+    badge: '',
+    popular: false,
+    enabled: true,
+  },
+  {
+    id: 'monthly',
+    name: 'Member Bulanan',
+    price: 15000,
+    durationDays: 30,
+    description: 'Buka seluruh series berbayar dan baca semua artikel bebas iklan selama 30 hari.',
+    badge: 'Paling Populer',
+    popular: true,
+    enabled: true,
+  },
+  {
+    id: 'yearly',
+    name: 'Member Tahunan',
+    price: 99000,
+    durationDays: 365,
+    description: 'Akses penuh seluruh konten eksklusif & bebas iklan sepanjang tahun.',
+    badge: 'Hemat 45%',
+    popular: false,
+    enabled: true,
+  },
+];
 
 const DEFAULT_AD_PACKAGES: SponsorAdPackage[] = [
   {
@@ -615,6 +649,17 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
+                onClick={() => {
+                  setAdPkgDrafts(DEFAULT_AD_PACKAGES);
+                  onToast('Draft paket iklan dikembalikan ke default. Klik Simpan Perubahan untuk menerapkan.');
+                }}
+                className="min-h-[38px] px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Default</span>
+              </button>
+              <button
+                type="button"
                 onClick={handleAddAdPackage}
                 className="min-h-[38px] px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer"
               >
@@ -850,6 +895,17 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setPlanDrafts(DEFAULT_MEMBERSHIP_PLANS);
+                  onToast('Draft paket member dikembalikan ke default (weekly, monthly, yearly). Klik Simpan Perubahan untuk menerapkan.');
+                }}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Default</span>
+              </button>
               <button
                 type="button"
                 onClick={handleAddPlan}
