@@ -194,7 +194,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
             setAutoFilledImageUrl(preview.imageUrl);
             setLinkPreviewHint({
               type: 'success',
-              text: 'Foto iklan diisi otomatis dari link tujuan. Anda tetap bisa menggantinya dengan gambar lain.',
+              text: 'Screenshot landing page diisi otomatis dari link tujuan. Anda tetap bisa menggantinya dengan gambar lain.',
             });
           } else {
             setLinkPreviewHint({

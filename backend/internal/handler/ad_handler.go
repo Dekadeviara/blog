@@ -863,23 +863,35 @@ func (h *APIHandler) PreviewAdLink(w http.ResponseWriter, r *http.Request) {
 
 	var imageURL, title, description string
 	finalURL := parsedURL
+	wantScreenshot := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("mode")), "screenshot")
 
-	resp, err := client.Do(req)
-	if err == nil {
-		defer resp.Body.Close()
-		if resp.Request != nil && resp.Request.URL != nil {
-			finalURL = resp.Request.URL
+	if wantScreenshot {
+		if mlImg, mlTitle, mlDesc, mlErr := fetchMicrolinkPreview(ctx, parsedURL.String(), true); mlErr == nil && mlImg != "" {
+			imageURL = mlImg
+			title = mlTitle
+			description = mlDesc
 		}
-		if resp.StatusCode < 400 {
-			if body, readErr := io.ReadAll(io.LimitReader(resp.Body, 512*1024)); readErr == nil {
-				imageURL, title, description = extractLinkPreviewMeta(body, finalURL)
+	}
+
+	var resp *http.Response
+	if imageURL == "" {
+		resp, err = client.Do(req)
+		if err == nil {
+			defer resp.Body.Close()
+			if resp.Request != nil && resp.Request.URL != nil {
+				finalURL = resp.Request.URL
+			}
+			if resp.StatusCode < 400 {
+				if body, readErr := io.ReadAll(io.LimitReader(resp.Body, 512*1024)); readErr == nil {
+					imageURL, title, description = extractLinkPreviewMeta(body, finalURL)
+				}
 			}
 		}
 	}
 
 	// Fallback via Microlink jika situs tujuan memblokir IP server/Cloudflare atau tidak mengembalikan og:image langsung
 	if imageURL == "" {
-		if mlImg, mlTitle, mlDesc, mlErr := fetchMicrolinkPreview(ctx, parsedURL.String()); mlErr == nil {
+		if mlImg, mlTitle, mlDesc, mlErr := fetchMicrolinkPreview(ctx, parsedURL.String(), wantScreenshot); mlErr == nil {
 			if mlImg != "" {
 				imageURL = mlImg
 			}
@@ -906,18 +918,25 @@ func (h *APIHandler) PreviewAdLink(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func fetchMicrolinkPreview(ctx context.Context, targetURL string) (imageURL, title, description string, err error) {
-	mlCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+func fetchMicrolinkPreview(ctx context.Context, targetURL string, wantScreenshot bool) (imageURL, title, description string, err error) {
+	timeout := 5 * time.Second
+	if wantScreenshot {
+		timeout = 8 * time.Second
+	}
+	mlCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	endpoint := "https://api.microlink.io/?url=" + url.QueryEscape(targetURL)
+	if wantScreenshot {
+		endpoint += "&screenshot=true&viewport.width=1280&viewport.height=720"
+	}
 	req, err := http.NewRequestWithContext(mlCtx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return "", "", "", err
 	}
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 5 * time.Second}
+	client := &http.Client{Timeout: timeout}
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", "", "", err
@@ -933,7 +952,10 @@ func fetchMicrolinkPreview(ctx context.Context, targetURL string) (imageURL, tit
 		Data   struct {
 			Title       string `json:"title"`
 			Description string `json:"description"`
-			Image       struct {
+			Screenshot  struct {
+				URL string `json:"url"`
+			} `json:"screenshot"`
+			Image struct {
 				URL string `json:"url"`
 			} `json:"image"`
 			Logo struct {
@@ -944,7 +966,13 @@ func fetchMicrolinkPreview(ctx context.Context, targetURL string) (imageURL, tit
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&parsed); err != nil {
 		return "", "", "", err
 	}
-	img := strings.TrimSpace(parsed.Data.Image.URL)
+	var img string
+	if wantScreenshot {
+		img = strings.TrimSpace(parsed.Data.Screenshot.URL)
+	}
+	if img == "" {
+		img = strings.TrimSpace(parsed.Data.Image.URL)
+	}
 	if img == "" {
 		img = strings.TrimSpace(parsed.Data.Logo.URL)
 	}
