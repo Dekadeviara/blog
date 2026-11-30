@@ -520,7 +520,13 @@ func (h *APIHandler) extractUser(r *http.Request) (*model.User, int, string) {
 	if err != nil && strings.TrimSpace(claims.Email) != "" {
 		user, err = h.store.GetUserByEmail(claims.Email)
 	}
-	if err != nil || user == nil {
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "tidak ditemukan") {
+			return nil, http.StatusUnauthorized, "Akun tidak ditemukan"
+		}
+		return nil, http.StatusServiceUnavailable, "Database sedang sibuk, silakan coba lagi"
+	}
+	if user == nil {
 		return nil, http.StatusUnauthorized, "Akun tidak ditemukan"
 	}
 	if user.Status == "suspended" {

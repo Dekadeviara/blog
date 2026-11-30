@@ -27,9 +27,9 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 		return nil, fmt.Errorf("gagal membuka koneksi postgres: %w", err)
 	}
 
-	db.SetMaxOpenConns(10)
+	db.SetMaxOpenConns(5)
 	db.SetMaxIdleConns(2)
-	db.SetConnMaxLifetime(5 * time.Minute)
+	db.SetConnMaxLifetime(2 * time.Minute)
 
 	var pingErr error
 	for attempt := 1; attempt <= 3; attempt++ {

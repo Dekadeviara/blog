@@ -393,6 +393,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             : `Sesi admin tidak valid atau sudah berakhir${reason}. Silakan login ulang.`
         );
       }
+      if (!rbacRes.ok) {
+        throw new Error('Server sedang sibuk memuat data panel. Silakan klik Coba Lagi.');
+      }
 
       const [statsJson, articlesJson, categoriesJson, rbacJson, usersJson, subsJson, adsJson, heroJson, paywallJson, seriesJson, memberOrdersJson, memberPlansJson] =
         await Promise.all([
