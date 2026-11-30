@@ -211,7 +211,11 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 
 	article, err := h.store.GetArticleBySlug(slug)
 	if err != nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Artikel tidak ditemukan"})
+		if strings.Contains(strings.ToLower(err.Error()), "tidak ditemukan") {
+			h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Artikel tidak ditemukan"})
+			return
+		}
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 

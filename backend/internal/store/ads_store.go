@@ -475,8 +475,8 @@ func (ps *PostgresStore) CreateAd(ad model.AdBanner) (*model.AdBanner, error) {
 		)
 		RETURNING `+adSelectCols,
 		clean.ID, clean.SponsorName, clean.Title, clean.Description, clean.ImageURL, clean.MobileImageURL, clean.TargetURL, clean.OpenNewTab, clean.OpenOnClose, clean.CtaText,
-		placementsJSON, clean.SizePreset, clean.DesktopWidth, clean.DesktopHeight, clean.UseCustomPosition, clean.CanvasX, clean.CanvasY, clean.AspectRatio, clean.PopupBackdrop,
-		clean.Alignment, clean.ObjectFit, clean.Frequency, clean.MiddleAfterParagraph, clean.TargetCategory, targetArticleSlugsJSON, clean.Priority, clean.Weight, clean.MaxImpressions, clean.IsActive,
+		string(placementsJSON), clean.SizePreset, clean.DesktopWidth, clean.DesktopHeight, clean.UseCustomPosition, clean.CanvasX, clean.CanvasY, clean.AspectRatio, clean.PopupBackdrop,
+		clean.Alignment, clean.ObjectFit, clean.Frequency, clean.MiddleAfterParagraph, clean.TargetCategory, string(targetArticleSlugsJSON), clean.Priority, clean.Weight, clean.MaxImpressions, clean.IsActive,
 		clean.Impressions, clean.Clicks, clean.Closes, clean.StartDate, clean.EndDate, clean.CreatedAt, clean.UpdatedAt,
 	)
 	return scanAdBanner(row)
@@ -532,8 +532,8 @@ func (ps *PostgresStore) UpdateAd(id string, ad model.AdBanner) (*model.AdBanner
 		WHERE id = $1
 		RETURNING `+adSelectCols,
 		id, clean.SponsorName, clean.Title, clean.Description, clean.ImageURL, clean.MobileImageURL, clean.TargetURL, clean.OpenNewTab, clean.OpenOnClose, clean.CtaText,
-		placementsJSON, clean.SizePreset, clean.DesktopWidth, clean.DesktopHeight, clean.UseCustomPosition, clean.CanvasX, clean.CanvasY, clean.AspectRatio, clean.PopupBackdrop,
-		clean.Alignment, clean.ObjectFit, clean.Frequency, clean.MiddleAfterParagraph, clean.TargetCategory, targetArticleSlugsJSON, clean.Priority, clean.Weight, clean.MaxImpressions, clean.IsActive,
+		string(placementsJSON), clean.SizePreset, clean.DesktopWidth, clean.DesktopHeight, clean.UseCustomPosition, clean.CanvasX, clean.CanvasY, clean.AspectRatio, clean.PopupBackdrop,
+		clean.Alignment, clean.ObjectFit, clean.Frequency, clean.MiddleAfterParagraph, clean.TargetCategory, string(targetArticleSlugsJSON), clean.Priority, clean.Weight, clean.MaxImpressions, clean.IsActive,
 		clean.StartDate, clean.EndDate, clean.UpdatedAt,
 	)
 	updated, err := scanAdBanner(row)

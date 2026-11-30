@@ -379,7 +379,11 @@ func (h *APIHandler) ClickAd(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(id, "spad-") {
 		updated, err := h.store.IncrementSponsorAdClick(id)
 		if err != nil {
-			h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+			status := http.StatusInternalServerError
+			if strings.Contains(strings.ToLower(err.Error()), "tidak ditemukan") {
+				status = http.StatusNotFound
+			}
+			h.writeJSON(w, status, map[string]string{"error": err.Error()})
 			return
 		}
 		h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -397,7 +401,11 @@ func (h *APIHandler) ClickAd(w http.ResponseWriter, r *http.Request) {
 
 	updated, err := h.store.TrackAdEvent(id, "click", req.Placement, req.ArticleSlug, req.PagePath)
 	if err != nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		status := http.StatusInternalServerError
+		if strings.Contains(strings.ToLower(err.Error()), "tidak ditemukan") {
+			status = http.StatusNotFound
+		}
+		h.writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
 
@@ -454,7 +462,12 @@ func (h *APIHandler) TrackAdEvent(w http.ResponseWriter, r *http.Request) {
 
 	updated, err := h.store.TrackAdEvent(id, req.EventType, req.Placement, req.ArticleSlug, req.PagePath)
 	if err != nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		status := http.StatusInternalServerError
+		lowerErr := strings.ToLower(err.Error())
+		if strings.Contains(lowerErr, "tidak ditemukan") || strings.Contains(lowerErr, "tidak valid") {
+			status = http.StatusNotFound
+		}
+		h.writeJSON(w, status, map[string]string{"error": err.Error()})
 		return
 	}
 

@@ -14,7 +14,8 @@ import (
 	"blog-backend/internal/auth"
 	"blog-backend/internal/model"
 
-	_ "github.com/lib/pq"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 )
 
 type PostgresStore struct {
@@ -22,10 +23,14 @@ type PostgresStore struct {
 }
 
 func NewPostgresStore(connStr string) (*PostgresStore, error) {
-	db, err := sql.Open("postgres", connStr)
+	cfg, err := pgx.ParseConfig(connStr)
 	if err != nil {
-		return nil, fmt.Errorf("gagal membuka koneksi postgres: %w", err)
+		return nil, fmt.Errorf("gagal memparse koneksi postgres: %w", err)
 	}
+	// Gunakan SimpleProtocol agar aman 100% di belakang PgBouncer / Supavisor transaction pooler
+	// (mencegah error "unnamed prepared statement does not exist (26000)").
+	cfg.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	db := stdlib.OpenDB(*cfg)
 
 	db.SetMaxOpenConns(3)
 	db.SetMaxIdleConns(1)
@@ -710,7 +715,7 @@ func (ps *PostgresStore) seedDemoSeriesIfNeeded() error {
 		`,
 			art.ID, art.Title, art.Slug, art.Summary, art.Content, art.Category,
 			art.Author.Name, art.Author.Role, art.Author.Avatar, art.Author.Bio,
-			art.CoverImage, art.ReadTime, art.Views, keyPointsJSON, tagsJSON, art.Featured,
+			art.CoverImage, art.ReadTime, art.Views, string(keyPointsJSON), string(tagsJSON), art.Featured,
 			art.SeriesSlug, art.SeriesTitle, art.SeriesOrder, art.IsPaid, art.PublishedAt,
 		)
 		if err != nil {
@@ -791,7 +796,7 @@ func (ps *PostgresStore) seedRBACIfEmpty() error {
 			INSERT INTO role_permissions (role, permissions, updated_at)
 			VALUES ($1, $2, NOW())
 			ON CONFLICT (role) DO NOTHING
-		`, role, permsJSON); err != nil {
+		`, role, string(permsJSON)); err != nil {
 			return err
 		}
 	}
@@ -1075,7 +1080,7 @@ func (ps *PostgresStore) CreateArticle(article model.Article) (*model.Article, e
 		query,
 		article.ID, article.Title, article.Slug, article.Summary, article.Content, article.Category,
 		article.Author.Name, article.Author.Role, article.Author.Avatar, article.Author.Bio,
-		article.CoverImage, article.ReadTime, article.Views, keyPointsJSON, tagsJSON, article.Featured,
+		article.CoverImage, article.ReadTime, article.Views, string(keyPointsJSON), string(tagsJSON), article.Featured,
 		article.Status, article.SubmittedBy, article.ReviewNote, article.SeriesSlug, article.SeriesTitle, article.SeriesOrder, article.IsPaid, article.PublishedAt,
 	)
 	if err != nil {
@@ -1243,7 +1248,7 @@ func (ps *PostgresStore) UpdateArticle(id string, article model.Article) (*model
 		WHERE id = $1 OR slug = $1
 		RETURNING ` + articleSelectCols + `
 	`
-	row := ps.db.QueryRow(query, id, article.Title, article.Summary, article.Content, article.Category, article.CoverImage, article.ReadTime, tagsJSON, article.Featured, article.Status, seriesSlug, seriesTitle, seriesOrder, article.IsPaid)
+	row := ps.db.QueryRow(query, id, article.Title, article.Summary, article.Content, article.Category, article.CoverImage, article.ReadTime, string(tagsJSON), article.Featured, article.Status, seriesSlug, seriesTitle, seriesOrder, article.IsPaid)
 	a, err := scanArticle(row)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -1590,7 +1595,7 @@ func (ps *PostgresStore) UpdateRolePermissions(matrix model.RolePermissionsMap) 
 			ON CONFLICT (role) DO UPDATE SET
 				permissions = EXCLUDED.permissions,
 				updated_at = NOW()
-		`, role, permsJSON); err != nil {
+		`, role, string(permsJSON)); err != nil {
 			return nil, err
 		}
 	}
@@ -1693,7 +1698,7 @@ func (ps *PostgresStore) UpdateHeroSettings(settings model.HeroBannerSettings) (
 		ON CONFLICT (key) DO UPDATE SET
 			value = EXCLUDED.value,
 			updated_at = NOW()
-	`, raw)
+	`, string(raw))
 	if err != nil {
 		return nil, err
 	}
