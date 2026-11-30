@@ -659,16 +659,24 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                   />
 
                   <div
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsDraggingBanner(true);
+                    }}
                     onDragOver={(e) => {
                       e.preventDefault();
+                      e.stopPropagation();
                       setIsDraggingBanner(true);
                     }}
                     onDragLeave={(e) => {
                       e.preventDefault();
+                      e.stopPropagation();
                       setIsDraggingBanner(false);
                     }}
                     onDrop={(e) => {
                       e.preventDefault();
+                      e.stopPropagation();
                       setIsDraggingBanner(false);
                       const dropped = e.dataTransfer.files?.[0];
                       if (dropped) handleBannerFile(dropped);

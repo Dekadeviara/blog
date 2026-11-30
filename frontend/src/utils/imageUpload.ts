@@ -24,6 +24,61 @@ export interface UploadImageOptions {
   quality?: number;
 }
 
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Gagal membaca hasil konversi gambar.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Gagal mengonversi gambar ke Data URL.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function encodeImageToWebP(
+  img: HTMLImageElement,
+  maxWidth: number,
+  maxHeight: number,
+  quality: number
+): Promise<{ blob: Blob; width: number; height: number }> {
+  const scale = Math.min(
+    1,
+    maxWidth / img.naturalWidth,
+    maxHeight / img.naturalHeight
+  );
+  const width = Math.max(1, Math.round(img.naturalWidth * scale));
+  const height = Math.max(1, Math.round(img.naturalHeight * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Canvas tidak tersedia untuk konversi gambar.');
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (result) => {
+        if (!result) {
+          reject(new Error('Browser gagal mengonversi gambar ke WebP.'));
+          return;
+        }
+        resolve(result);
+      },
+      'image/webp',
+      quality
+    );
+  });
+
+  return { blob, width, height };
+}
+
 export async function uploadImageAsWebP(
   file: File,
   authOrOptions?: string | UploadImageOptions
@@ -53,53 +108,52 @@ export async function uploadImageAsWebP(
       el.src = objectUrl;
     });
 
-    const scale = Math.min(
-      1,
-      maxWidth / img.naturalWidth,
-      maxHeight / img.naturalHeight
+    let { blob, width, height } = await encodeImageToWebP(
+      img,
+      maxWidth,
+      maxHeight,
+      quality
     );
-    const width = Math.max(1, Math.round(img.naturalWidth * scale));
-    const height = Math.max(1, Math.round(img.naturalHeight * scale));
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Canvas tidak tersedia untuk konversi gambar.');
-    }
-    ctx.drawImage(img, 0, 0, width, height);
-
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (result) => {
-          if (!result) {
-            reject(new Error('Browser gagal mengonversi gambar ke WebP.'));
-            return;
-          }
-          resolve(result);
-        },
-        'image/webp',
-        quality
-      );
-    });
 
     const formData = new FormData();
     const baseName = file.name.replace(/\.[^.]+$/, '') || 'banner';
     formData.append('file', blob, `${baseName}.webp`);
 
-    const res = await fetch('/api/uploads/image', {
-      method: 'POST',
-      headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
-      body: formData,
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      throw new Error(json.error || 'Gagal mengunggah gambar banner');
+    try {
+      const res = await fetch('/api/uploads/image', {
+        method: 'POST',
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+        body: formData,
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && (json?.url || json?.data?.url)) {
+        return {
+          url: json.url || json.data?.url || '',
+          width,
+          height,
+          originalSize: file.size,
+          webpSize: blob.size,
+        };
+      }
+    } catch {
+      // Fallback to inline WebP Data URL when server filesystem is read-only (e.g. Vercel)
     }
 
+    if (blob.size > 450 * 1024) {
+      const compact = await encodeImageToWebP(
+        img,
+        Math.min(maxWidth, 1080),
+        Math.min(maxHeight, 720),
+        0.72
+      );
+      blob = compact.blob;
+      width = compact.width;
+      height = compact.height;
+    }
+
+    const dataUrl = await blobToDataUrl(blob);
     return {
-      url: json.url || json.data?.url || '',
+      url: dataUrl,
       width,
       height,
       originalSize: file.size,

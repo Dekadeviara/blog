@@ -857,32 +857,43 @@ func (h *APIHandler) PreviewAdLink(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Gagal memproses URL"})
 		return
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; SardekaLinkPreview/1.0; +https://www.sardeka.my.id)")
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8")
+	req.Header.Set("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7")
+
+	var imageURL, title, description string
+	finalURL := parsedURL
 
 	resp, err := client.Do(req)
-	if err != nil {
-		h.writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Gagal mengambil halaman dari link tujuan"})
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 400 {
-		h.writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Halaman tujuan merespons dengan error"})
-		return
-	}
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
-	if err != nil {
-		h.writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Gagal membaca konten halaman tujuan"})
-		return
+	if err == nil {
+		defer resp.Body.Close()
+		if resp.Request != nil && resp.Request.URL != nil {
+			finalURL = resp.Request.URL
+		}
+		if resp.StatusCode < 400 {
+			if body, readErr := io.ReadAll(io.LimitReader(resp.Body, 512*1024)); readErr == nil {
+				imageURL, title, description = extractLinkPreviewMeta(body, finalURL)
+			}
+		}
 	}
 
-	finalURL := parsedURL
-	if resp.Request != nil && resp.Request.URL != nil {
-		finalURL = resp.Request.URL
+	// Fallback via Microlink jika situs tujuan memblokir IP server/Cloudflare atau tidak mengembalikan og:image langsung
+	if imageURL == "" {
+		if mlImg, mlTitle, mlDesc, mlErr := fetchMicrolinkPreview(ctx, parsedURL.String()); mlErr == nil {
+			if mlImg != "" {
+				imageURL = mlImg
+			}
+			if title == "" {
+				title = mlTitle
+			}
+			if description == "" {
+				description = mlDesc
+			}
+		} else if err != nil || (resp != nil && resp.StatusCode >= 400) {
+			h.writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Halaman tujuan tidak dapat diakses atau memblokir pratinjau otomatis"})
+			return
+		}
 	}
-	imageURL, title, description := extractLinkPreviewMeta(body, finalURL)
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -893,4 +904,49 @@ func (h *APIHandler) PreviewAdLink(w http.ResponseWriter, r *http.Request) {
 			"url":         finalURL.String(),
 		},
 	})
+}
+
+func fetchMicrolinkPreview(ctx context.Context, targetURL string) (imageURL, title, description string, err error) {
+	mlCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	endpoint := "https://api.microlink.io/?url=" + url.QueryEscape(targetURL)
+	req, err := http.NewRequestWithContext(mlCtx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return "", "", "", err
+	}
+	req.Header.Set("Accept", "application/json")
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", "", "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		return "", "", "", errors.New("microlink status error")
+	}
+
+	var parsed struct {
+		Status string `json:"status"`
+		Data   struct {
+			Title       string `json:"title"`
+			Description string `json:"description"`
+			Image       struct {
+				URL string `json:"url"`
+			} `json:"image"`
+			Logo struct {
+				URL string `json:"url"`
+			} `json:"logo"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&parsed); err != nil {
+		return "", "", "", err
+	}
+	img := strings.TrimSpace(parsed.Data.Image.URL)
+	if img == "" {
+		img = strings.TrimSpace(parsed.Data.Logo.URL)
+	}
+	return img, strings.TrimSpace(parsed.Data.Title), strings.TrimSpace(parsed.Data.Description), nil
 }
