@@ -58,6 +58,8 @@ export default function App() {
   const [articleLoading, setArticleLoading] = useState<boolean>(
     () => typeof window !== 'undefined' && window.location.pathname.startsWith('/article/')
   );
+  const [articleFetchError, setArticleFetchError] = useState<string | null>(null);
+  const [articleRetryNonce, setArticleRetryNonce] = useState(0);
   const [popularActive, setPopularActive] = useState(false);
   const [articleSortBy, setArticleSortBy] = useState<ArticleSortOption>('latest');
   const [currentPage, setCurrentPage] = useState(1);
@@ -186,6 +188,7 @@ export default function App() {
     }
 
     setSelectedArticleSlug(slug);
+    setArticleFetchError(null);
     if (!settingsLoaded && !authToken) {
       setArticleLoading(true);
       return;
@@ -209,33 +212,58 @@ export default function App() {
     }
 
     setArticleLoading(true);
-    fetch(url, { headers, signal: controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error('Artikel tidak ditemukan');
-        return res.json();
-      })
-      .then((data) => {
-        if (data.data) {
+    const loadArticle = async (attempt = 0): Promise<void> => {
+      try {
+        const res = await fetch(url, { headers, signal: controller.signal });
+        if (res.status === 404) {
+          setDirectArticle(null);
+          setSeriesParts([]);
+          setArticleFetchError(null);
+          return;
+        }
+        if (!res.ok) {
+          if (res.status >= 500 && attempt < 1) {
+            await new Promise((r) => setTimeout(r, 600));
+            if (!controller.signal.aborted) {
+              return loadArticle(attempt + 1);
+            }
+          }
+          throw new Error(`Server merespons (${res.status})`);
+        }
+        const data = await res.json();
+        if (data?.data) {
           setDirectArticle(data.data);
           setSeriesParts(Array.isArray(data.seriesParts) ? data.seriesParts : []);
+          setArticleFetchError(null);
           if (!data.data.isLocked && !authToken) {
             recordArticleRead(slug);
           }
         } else {
           setDirectArticle(null);
           setSeriesParts([]);
+          setArticleFetchError(null);
         }
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (attempt < 1) {
+          await new Promise((r) => setTimeout(r, 600));
+          if (!controller.signal.aborted) {
+            return loadArticle(attempt + 1);
+          }
+        }
         setDirectArticle(null);
         setSeriesParts([]);
-      })
-      .finally(() => {
+        setArticleFetchError(
+          err instanceof Error ? err.message : 'Gagal memuat artikel dari server'
+        );
+      } finally {
         if (!controller.signal.aborted) {
           setArticleLoading(false);
         }
-      });
+      }
+    };
+
+    void loadArticle(0);
 
     return () => controller.abort();
   }, [
@@ -245,6 +273,7 @@ export default function App() {
     settingsLoaded,
     paywallSettings.enabled,
     paywallSettings.freeLimit,
+    articleRetryNonce,
   ]);
 
   // Fetch articles from Go Backend API
@@ -965,6 +994,28 @@ export default function App() {
                 <div className="h-4 w-5/6 rounded-md skeleton" />
                 <div className="h-4 w-full rounded-md skeleton" />
                 <div className="h-4 w-2/3 rounded-md skeleton" />
+              </div>
+            </div>
+          ) : articleFetchError ? (
+            <div className="py-20 sm:py-24 text-center max-w-lg mx-auto px-4">
+              <p className="text-4xl mb-3">⚠️</p>
+              <h3 className="text-xl sm:text-2xl font-bold text-[#101828]">Gagal Memuat Artikel</h3>
+              <p className="text-sm text-[#475467] mt-2 leading-relaxed">
+                {articleFetchError}. Silakan coba muat ulang.
+              </p>
+              <div className="mt-6 flex items-center justify-center gap-3">
+                <button
+                  onClick={() => setArticleRetryNonce((n) => n + 1)}
+                  className="min-h-[44px] px-6 py-2.5 bg-[#0C111D] text-white text-sm font-semibold rounded-full hover:bg-[#1D2939] transition-all cursor-pointer shadow-xs active:scale-95"
+                >
+                  Coba Lagi
+                </button>
+                <button
+                  onClick={handleGoHome}
+                  className="min-h-[44px] px-6 py-2.5 bg-white border border-[#D0D5DD] text-[#344054] text-sm font-semibold rounded-full hover:bg-[#F9FAFB] transition-all cursor-pointer"
+                >
+                  Kembali ke Beranda
+                </button>
               </div>
             </div>
           ) : (
