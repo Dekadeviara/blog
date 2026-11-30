@@ -1778,7 +1778,9 @@ func (ps *PostgresStore) GetMidtransSettings() (*model.MidtransSettings, error) 
 			'midtrans_client_key',
 			'midtrans_server_key',
 			'midtrans_is_production',
-			'ad_rotation_mode'
+			'ad_rotation_mode',
+			'google_client_id',
+			'google_login_enabled'
 		)
 	`)
 	if err != nil {
@@ -1810,6 +1812,13 @@ func (ps *PostgresStore) GetMidtransSettings() (*model.MidtransSettings, error) 
 			out.IsProduction = low == "true" || low == "1" || low == "yes"
 		case "ad_rotation_mode":
 			out.AdRotationMode = NormalizeAdRotationMode(v)
+		case "google_client_id":
+			if v != "" {
+				out.GoogleClientID = v
+			}
+		case "google_login_enabled":
+			low := strings.ToLower(v)
+			out.GoogleLoginEnabled = low == "true" || low == "1" || low == "yes"
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -1824,6 +1833,10 @@ func (ps *PostgresStore) UpdateMidtransSettings(cfg model.MidtransSettings) (*mo
 	if clean.IsProduction {
 		prodVal = "true"
 	}
+	googleEnabledVal := "false"
+	if clean.GoogleLoginEnabled {
+		googleEnabledVal = "true"
+	}
 	_, err := ps.db.Exec(`
 		INSERT INTO settings (key, value, updated_at)
 		VALUES
@@ -1831,11 +1844,13 @@ func (ps *PostgresStore) UpdateMidtransSettings(cfg model.MidtransSettings) (*mo
 			('midtrans_client_key', $2, NOW()),
 			('midtrans_server_key', $3, NOW()),
 			('midtrans_is_production', $4, NOW()),
-			('ad_rotation_mode', $5, NOW())
+			('ad_rotation_mode', $5, NOW()),
+			('google_client_id', $6, NOW()),
+			('google_login_enabled', $7, NOW())
 		ON CONFLICT (key) DO UPDATE SET
 			value = EXCLUDED.value,
 			updated_at = NOW()
-	`, clean.MerchantID, clean.ClientKey, clean.ServerKey, prodVal, clean.AdRotationMode)
+	`, clean.MerchantID, clean.ClientKey, clean.ServerKey, prodVal, clean.AdRotationMode, clean.GoogleClientID, googleEnabledVal)
 	if err != nil {
 		return nil, err
 	}

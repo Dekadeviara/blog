@@ -1,13 +1,18 @@
 package handler
 
 import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -682,6 +687,162 @@ func (h *APIHandler) Register(w http.ResponseWriter, r *http.Request) {
 		"data": map[string]interface{}{
 			"token": token,
 			"user":  h.withUserPermissions(created),
+		},
+	})
+}
+
+func (h *APIHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Credential string `json:"credential"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format permintaan Google Login tidak valid"})
+		return
+	}
+	idToken := strings.TrimSpace(req.Credential)
+	if idToken == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Token kredensial Google wajib disertakan"})
+		return
+	}
+
+	cfg, _ := h.store.GetMidtransSettings()
+	expectedClientID := ""
+	googleEnabled := false
+	if cfg != nil {
+		expectedClientID = strings.TrimSpace(cfg.GoogleClientID)
+		googleEnabled = cfg.GoogleLoginEnabled
+	}
+	if expectedClientID == "" {
+		expectedClientID = strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID"))
+		if expectedClientID != "" {
+			googleEnabled = true
+		}
+	}
+	if !googleEnabled || expectedClientID == "" {
+		h.writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Login dengan Google belum diaktifkan. Hubungi Admin untuk mengatur Google Client ID."})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+	defer cancel()
+
+	verifyURL := "https://oauth2.googleapis.com/tokeninfo?id_token=" + url.QueryEscape(idToken)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, verifyURL, nil)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal menyiapkan verifikasi Google"})
+		return
+	}
+	client := &http.Client{Timeout: 6 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Gagal menghubungi layanan verifikasi Google"})
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Token Google tidak valid atau sudah kedaluwarsa"})
+		return
+	}
+
+	var tokenInfo struct {
+		Aud           string      `json:"aud"`
+		Iss           string      `json:"iss"`
+		Email         string      `json:"email"`
+		EmailVerified interface{} `json:"email_verified"`
+		Name          string      `json:"name"`
+		Picture       string      `json:"picture"`
+		Exp           string      `json:"exp"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&tokenInfo); err != nil {
+		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Respons verifikasi Google tidak valid"})
+		return
+	}
+
+	if strings.TrimSpace(tokenInfo.Aud) != expectedClientID {
+		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Client ID Google tidak cocok dengan aplikasi ini"})
+		return
+	}
+	iss := strings.TrimSpace(tokenInfo.Iss)
+	if iss != "https://accounts.google.com" && iss != "accounts.google.com" {
+		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Penerbit token Google tidak valid"})
+		return
+	}
+	if expUnix, err := strconv.ParseInt(strings.TrimSpace(tokenInfo.Exp), 10, 64); err == nil && expUnix > 0 {
+		if time.Now().Unix() > expUnix {
+			h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Sesi token Google sudah kedaluwarsa"})
+			return
+		}
+	}
+
+	verified := false
+	switch v := tokenInfo.EmailVerified.(type) {
+	case bool:
+		verified = v
+	case string:
+		verified = strings.EqualFold(strings.TrimSpace(v), "true")
+	}
+	email := strings.ToLower(strings.TrimSpace(tokenInfo.Email))
+	if email == "" || !verified {
+		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Email akun Google belum terverifikasi"})
+		return
+	}
+
+	name := strings.TrimSpace(tokenInfo.Name)
+	if name == "" {
+		name = strings.Split(email, "@")[0]
+	}
+	picture := strings.TrimSpace(tokenInfo.Picture)
+
+	isNewUser := false
+	user, err := h.store.GetUserByEmail(email)
+	if err != nil {
+		randBytes := make([]byte, 24)
+		_, _ = rand.Read(randBytes)
+		pwHash, hashErr := auth.HashPassword(hex.EncodeToString(randBytes))
+		if hashErr != nil {
+			h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memproses akun Google baru"})
+			return
+		}
+		created, createErr := h.store.CreateUser(model.User{
+			Name:         name,
+			Email:        email,
+			PasswordHash: pwHash,
+			Role:         "pembaca",
+			Status:       "active",
+			Avatar:       picture,
+		})
+		if createErr != nil {
+			h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal mendaftarkan akun Google: " + createErr.Error()})
+			return
+		}
+		user = created
+		isNewUser = true
+	} else {
+		if user.Status == "suspended" {
+			h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akun Anda sedang dinonaktifkan oleh Admin"})
+			return
+		}
+		if strings.TrimSpace(user.Avatar) == "" && picture != "" {
+			if updated, upErr := h.store.UpdateUser(user.ID, model.UserUpdate{Avatar: &picture}); upErr == nil && updated != nil {
+				user = updated
+			}
+		}
+		_ = h.store.TouchUserLogin(user.ID)
+	}
+
+	token, err := auth.SignToken(user.ID, user.Email, user.Name, user.Role)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal membuat sesi login Google"})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"token":     token,
+			"user":      h.withUserPermissions(user),
+			"isNewUser": isNewUser,
 		},
 	})
 }

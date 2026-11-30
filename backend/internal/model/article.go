@@ -229,11 +229,13 @@ type SponsorAdStatusUpdate struct {
 }
 
 type MidtransSettings struct {
-	MerchantID     string `json:"midtransMerchantId"`
-	ClientKey      string `json:"midtransClientKey"`
-	ServerKey      string `json:"midtransServerKey"`
-	IsProduction   bool   `json:"midtransIsProduction"`
-	AdRotationMode string `json:"adRotationMode"`
+	MerchantID         string `json:"midtransMerchantId"`
+	ClientKey          string `json:"midtransClientKey"`
+	ServerKey          string `json:"midtransServerKey"`
+	IsProduction       bool   `json:"midtransIsProduction"`
+	AdRotationMode     string `json:"adRotationMode"`
+	GoogleClientID     string `json:"googleClientId"`
+	GoogleLoginEnabled bool   `json:"googleLoginEnabled"`
 }
 
 type MembershipPlan struct {

@@ -87,10 +87,48 @@ func (h *APIHandler) GetPublicSettings(w http.ResponseWriter, r *http.Request) {
 		snapJsURL = "https://app.midtrans.com/snap/snap.js"
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
-		"success":      true,
-		"clientKey":    cfg.ClientKey,
-		"isProduction": cfg.IsProduction,
-		"snapJsUrl":    snapJsURL,
+		"success":            true,
+		"clientKey":          cfg.ClientKey,
+		"isProduction":       cfg.IsProduction,
+		"snapJsUrl":          snapJsURL,
+		"googleClientId":     cfg.GoogleClientID,
+		"googleLoginEnabled": cfg.GoogleLoginEnabled && strings.TrimSpace(cfg.GoogleClientID) != "",
+	})
+}
+
+func (h *APIHandler) AdminUpdateGoogleAuthSettings(w http.ResponseWriter, r *http.Request) {
+	user, ok := h.requireAdmin(w, r)
+	if !ok || user == nil {
+		return
+	}
+	var payload struct {
+		GoogleClientID     string `json:"googleClientId"`
+		GoogleLoginEnabled bool   `json:"googleLoginEnabled"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format pengaturan Google Login tidak valid"})
+		return
+	}
+	current, err := h.store.GetMidtransSettings()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	current.GoogleClientID = strings.TrimSpace(payload.GoogleClientID)
+	current.GoogleLoginEnabled = payload.GoogleLoginEnabled && current.GoogleClientID != ""
+	updated, err := h.store.UpdateMidtransSettings(*current)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":            true,
+		"googleClientId":     updated.GoogleClientID,
+		"googleLoginEnabled": updated.GoogleLoginEnabled,
+		"data": map[string]interface{}{
+			"googleClientId":     updated.GoogleClientID,
+			"googleLoginEnabled": updated.GoogleLoginEnabled,
+		},
 	})
 }
 

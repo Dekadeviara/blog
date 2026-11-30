@@ -12,12 +12,15 @@ import (
 )
 
 func defaultMidtransSettings() model.MidtransSettings {
+	envGoogleClientID := strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID"))
 	return model.MidtransSettings{
-		MerchantID:     "G098935550",
-		ClientKey:      "SB-Mid-client-m5l0_wQCmxM0mOBG",
-		ServerKey:      "SB-Mid-server-lFU0nRa_FT2XS9EPEUd8APgt",
-		IsProduction:   false,
-		AdRotationMode: "weighted",
+		MerchantID:         "G098935550",
+		ClientKey:          "SB-Mid-client-m5l0_wQCmxM0mOBG",
+		ServerKey:          "SB-Mid-server-lFU0nRa_FT2XS9EPEUd8APgt",
+		IsProduction:       false,
+		AdRotationMode:     "weighted",
+		GoogleClientID:     envGoogleClientID,
+		GoogleLoginEnabled: envGoogleClientID != "",
 	}
 }
 
@@ -37,6 +40,10 @@ func normalizeMidtransSettings(cfg model.MidtransSettings) model.MidtransSetting
 		out.ServerKey = def.ServerKey
 	}
 	out.AdRotationMode = NormalizeAdRotationMode(out.AdRotationMode)
+	out.GoogleClientID = strings.TrimSpace(out.GoogleClientID)
+	if out.GoogleClientID == "" {
+		out.GoogleClientID = def.GoogleClientID
+	}
 	return out
 }
 

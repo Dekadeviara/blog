@@ -21,6 +21,8 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
   const [freeLimit, setFreeLimit] = useState<string>(
     String(initialSettings?.freeLimit ?? 10)
   );
+  const [googleLoginEnabled, setGoogleLoginEnabled] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -34,23 +36,32 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
       setError('');
       setSuccessMsg('');
       setLoading(true);
-      fetch('/api/settings/paywall')
-        .then((res) => (res.ok ? res.json() : Promise.reject()))
-        .then((json) => {
-          if (cancelled) return;
-          const nextEnabled = Boolean(json.enabled ?? json.data?.enabled ?? true);
-          const nextLimit = Number(json.freeLimit ?? json.data?.freeLimit ?? 10);
-          setEnabled(nextEnabled);
-          setFreeLimit(String(Number.isFinite(nextLimit) ? Math.max(0, nextLimit) : 10));
-        })
-        .catch(() => {
-          if (cancelled || !initialSettings) return;
-          setEnabled(initialSettings.enabled);
-          setFreeLimit(String(initialSettings.freeLimit));
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
+      Promise.all([
+        fetch('/api/settings/paywall')
+          .then((res) => (res.ok ? res.json() : Promise.reject()))
+          .then((json) => {
+            if (cancelled) return;
+            const nextEnabled = Boolean(json.enabled ?? json.data?.enabled ?? true);
+            const nextLimit = Number(json.freeLimit ?? json.data?.freeLimit ?? 10);
+            setEnabled(nextEnabled);
+            setFreeLimit(String(Number.isFinite(nextLimit) ? Math.max(0, nextLimit) : 10));
+          })
+          .catch(() => {
+            if (cancelled || !initialSettings) return;
+            setEnabled(initialSettings.enabled);
+            setFreeLimit(String(initialSettings.freeLimit));
+          }),
+        fetch('/api/settings/public')
+          .then((res) => (res.ok ? res.json() : null))
+          .then((json) => {
+            if (cancelled || !json) return;
+            setGoogleClientId(typeof json.googleClientId === 'string' ? json.googleClientId : '');
+            setGoogleLoginEnabled(Boolean(json.googleLoginEnabled));
+          })
+          .catch(() => {}),
+      ]).finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     });
     return () => {
       cancelled = true;
@@ -67,20 +78,37 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
     const parsedLimit = Math.max(0, Math.min(1000, Math.floor(Number(freeLimit) || 0)));
 
     try {
-      const res = await fetch('/api/admin/settings/paywall', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          enabled,
-          freeLimit: parsedLimit,
+      const [paywallRes, googleRes] = await Promise.all([
+        fetch('/api/admin/settings/paywall', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            enabled,
+            freeLimit: parsedLimit,
+          }),
         }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
+        fetch('/api/admin/settings/google', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            googleClientId: googleClientId.trim(),
+            googleLoginEnabled: googleLoginEnabled && googleClientId.trim() !== '',
+          }),
+        }),
+      ]);
+      const json = await paywallRes.json();
+      if (!paywallRes.ok) {
         throw new Error(json.error || 'Gagal menyimpan pengaturan batas baca gratis');
+      }
+      const googleJson = await googleRes.json().catch(() => ({}));
+      if (!googleRes.ok) {
+        throw new Error(googleJson.error || 'Gagal menyimpan pengaturan Login Google');
       }
       const saved: PaywallSettings = {
         enabled: json.enabled ?? json.data?.enabled ?? enabled,
@@ -88,6 +116,8 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
       };
       setEnabled(saved.enabled);
       setFreeLimit(String(saved.freeLimit));
+      setGoogleClientId(typeof googleJson.googleClientId === 'string' ? googleJson.googleClientId : googleClientId.trim());
+      setGoogleLoginEnabled(Boolean(googleJson.googleLoginEnabled));
       onSaved?.(saved);
       onClose();
     } catch (err: unknown) {
@@ -105,10 +135,10 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
       className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-[#101828]/60 backdrop-blur-xs animate-in fade-in duration-150"
       onClick={onClose}
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-white rounded-3xl border border-[#EAECF0] shadow-2xl overflow-hidden"
-      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white rounded-3xl border border-[#EAECF0] shadow-2xl"
+        >
         <div className="px-5 py-4 border-b border-[#EAECF0] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#101828] text-white flex items-center justify-center shrink-0">
@@ -221,6 +251,67 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
             <p className="text-[11px] text-[#667085] leading-relaxed">
               Isi <strong>0</strong> bila seluruh artikel penuh hanya boleh dibaca setelah login (hanya tampil 2 paragraf pratinjau). Pengguna yang sudah login selalu mendapat akses penuh tanpa batas.
             </p>
+          </div>
+
+          {/* Realtime Google Login Settings */}
+          <div className="pt-4 border-t border-[#EAECF0] space-y-3">
+            <div className="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-[#F9FAFB] border border-[#EAECF0]">
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-[#101828]">
+                  Login dengan Google (OAuth)
+                </div>
+                <p className="text-[11px] text-[#667085] mt-0.5">
+                  {googleLoginEnabled && googleClientId.trim()
+                    ? 'Aktif realtime di halaman Login & Register.'
+                    : 'Masukkan Google Client ID lalu aktifkan.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={googleLoginEnabled}
+                onClick={() => setGoogleLoginEnabled((prev) => !prev)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
+                  googleLoginEnabled ? 'bg-[#101828]' : 'bg-[#D0D5DD]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition duration-200 ${
+                    googleLoginEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="google-client-id-input"
+                className="block text-xs font-semibold text-[#344054]"
+              >
+                Google OAuth Client ID
+              </label>
+              <input
+                id="google-client-id-input"
+                type="text"
+                disabled={loading}
+                value={googleClientId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setGoogleClientId(val);
+                  if (val.trim() && !googleLoginEnabled) {
+                    setGoogleLoginEnabled(true);
+                  }
+                }}
+                placeholder="1234567890-xxxx.apps.googleusercontent.com"
+                className="w-full min-h-[42px] px-3.5 py-2 text-xs font-mono text-[#101828] border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+              />
+              <p className="text-[11px] text-[#667085] leading-relaxed">
+                Authorized JavaScript origins di Google Console:{' '}
+                <code className="bg-[#F2F4F7] px-1.5 py-0.5 rounded text-[10px]">https://www.sardeka.my.id</code>,{' '}
+                <code className="bg-[#F2F4F7] px-1.5 py-0.5 rounded text-[10px]">https://sardeka.my.id</code>,{' '}
+                <code className="bg-[#F2F4F7] px-1.5 py-0.5 rounded text-[10px]">http://localhost:3000</code>.
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#EAECF0]">

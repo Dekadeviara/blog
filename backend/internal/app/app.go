@@ -178,6 +178,7 @@ func NewHandler(serveSPA bool) http.Handler {
 	// Auth Endpoints
 	mux.HandleFunc("POST /api/auth/login", api.Login)
 	mux.HandleFunc("POST /api/auth/register", api.Register)
+	mux.HandleFunc("POST /api/auth/google", api.GoogleLogin)
 	mux.HandleFunc("GET /api/auth/me", api.Me)
 	mux.HandleFunc("PUT /api/auth/profile", api.UpdateMyProfile)
 	mux.HandleFunc("POST /api/auth/become-author", api.BecomeAuthor)
@@ -209,6 +210,8 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("GET /api/admin/settings", api.AdminGetMidtransSettings)
 	mux.HandleFunc("POST /api/admin/settings", api.AdminUpdateMidtransSettings)
 	mux.HandleFunc("PUT /api/admin/settings", api.AdminUpdateMidtransSettings)
+	mux.HandleFunc("POST /api/admin/settings/google", api.AdminUpdateGoogleAuthSettings)
+	mux.HandleFunc("PUT /api/admin/settings/google", api.AdminUpdateGoogleAuthSettings)
 	mux.HandleFunc("GET /api/admin/ads/settings", api.AdminGetAdSettings)
 	mux.HandleFunc("POST /api/admin/ads/settings", api.AdminUpdateAdSettings)
 	mux.HandleFunc("PUT /api/admin/ads/settings", api.AdminUpdateAdSettings)
