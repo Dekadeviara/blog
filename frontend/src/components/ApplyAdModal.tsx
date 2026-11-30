@@ -53,9 +53,7 @@ const SPONSOR_PLACEMENT_LABEL_MAP: Record<string, string> = {
 };
 
 const LANDING_PLACEMENTS = AD_PLACEMENT_OPTIONS.filter((o) => o.area === 'Landing');
-const ARTICLE_SIMPLE_PLACEMENTS = AD_PLACEMENT_OPTIONS.filter(
-  (o) => o.key === 'article_middle' || o.key === 'article_sidebar_middle'
-);
+const ARTICLE_PLACEMENTS = AD_PLACEMENT_OPTIONS.filter((o) => o.area === 'Artikel');
 const GLOBAL_PLACEMENTS = AD_PLACEMENT_OPTIONS.filter((o) => o.area === 'Global Desktop');
 
 const PACKAGES: PackageOption[] = [
@@ -694,12 +692,10 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                         className={`${INPUT_CLASS} cursor-pointer`}
                       >
                         <option value="all">Otomatis di Artikel (Tengah Bacaan + Sidebar)</option>
-                        <optgroup label="Halaman Artikel (Simpel)">
-                          {ARTICLE_SIMPLE_PLACEMENTS.map((opt) => (
+                        <optgroup label="Halaman Artikel">
+                          {ARTICLE_PLACEMENTS.map((opt) => (
                             <option key={opt.key} value={opt.key}>
-                              {opt.key === 'article_middle'
-                                ? 'Artikel: Tengah Isi Bacaan (In-Article)'
-                                : 'Artikel: Sidebar Kanan Artikel'}
+                              {opt.label}
                             </option>
                           ))}
                         </optgroup>
