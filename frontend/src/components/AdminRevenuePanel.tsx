@@ -181,6 +181,44 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
   const [selectedPayerKey, setSelectedPayerKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [updatingKey, setUpdatingKey] = useState<string | null>(null);
+  const [syncingMidtrans, setSyncingMidtrans] = useState(false);
+
+  const handleSyncMidtrans = async (silent = false) => {
+    if (!token || syncingMidtrans) return;
+    setSyncingMidtrans(true);
+    try {
+      const res = await fetch('/api/admin/payments/sync', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'Gagal menyinkronkan status Midtrans');
+      if ((json?.updatedCount || 0) > 0) {
+        onRefresh();
+        if (!silent) {
+          onToast(`${json.updatedCount} transaksi diperbarui otomatis dari Midtrans.`);
+        }
+      } else if (!silent) {
+        onToast('Semua transaksi sudah sinkron dengan Midtrans.');
+      }
+    } catch (err: unknown) {
+      if (!silent) {
+        onToast(err instanceof Error ? err.message : 'Gagal sinkronisasi Midtrans');
+      }
+    } finally {
+      setSyncingMidtrans(false);
+    }
+  };
+
+  useEffect(() => {
+    const hasUnpaid =
+      sponsorAds.some((a) => a.paymentStatus === 'unpaid' && a.status !== 'rejected') ||
+      membershipOrders.some((m) => m.paymentStatus === 'unpaid');
+    if (token && hasUnpaid) {
+      void handleSyncMidtrans(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   // Membership plans editor state (editable dynamically from DB, zero hardcoding)
   const [planDrafts, setPlanDrafts] = useState<MembershipPlan[]>(membershipPlans);
@@ -239,7 +277,12 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
         itemTitle: sp.title,
         itemDetail: `Kuota ${sp.maxImpressions.toLocaleString('id-ID')} tayangan`,
         amount: sp.price || 0,
-        paymentStatus: sp.paymentStatus === 'paid' ? 'paid' : 'unpaid',
+        paymentStatus:
+          sp.paymentStatus === 'paid'
+            ? 'paid'
+            : sp.paymentStatus === 'failed'
+              ? 'failed'
+              : 'unpaid',
         adStatus: sp.status,
         secretToken: sp.secretToken,
       };
@@ -573,7 +616,13 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
         escapeCsv(tx.packageName),
         escapeCsv(tx.itemTitle),
         tx.amount,
-        escapeCsv(tx.paymentStatus === 'paid' ? 'Lunas' : 'Belum Lunas'),
+        escapeCsv(
+          tx.paymentStatus === 'paid'
+            ? 'Lunas'
+            : tx.paymentStatus === 'failed' || tx.adStatus === 'rejected'
+              ? 'Ditolak / Gagal'
+              : 'Belum Lunas'
+        ),
       ].join(',');
     });
 
@@ -1352,6 +1401,15 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
                       {chip.label}
                     </button>
                   ))}
+
+                  <button
+                    type="button"
+                    disabled={syncingMidtrans}
+                    onClick={() => void handleSyncMidtrans(false)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#D0D5DD] bg-white text-[#344054] hover:bg-[#F9FAFB] cursor-pointer disabled:opacity-60 transition-colors"
+                  >
+                    {syncingMidtrans ? 'Menyinkronkan...' : 'Sinkronkan Midtrans'}
+                  </button>
                 </div>
 
                 <div className="relative w-full lg:w-72">

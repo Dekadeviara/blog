@@ -1208,10 +1208,16 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                             className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
                               sp.paymentStatus === 'paid'
                                 ? 'bg-[#ECFDF3] text-[#027A48] border-[#ABEFC6]'
-                                : 'bg-[#F9FAFB] text-[#475467] border-[#EAECF0]'
+                                : sp.paymentStatus === 'failed' || sp.status === 'rejected'
+                                  ? 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]'
+                                  : 'bg-[#F9FAFB] text-[#475467] border-[#EAECF0]'
                             }`}
                           >
-                            {sp.paymentStatus === 'paid' ? 'Lunas (Midtrans)' : 'Belum Lunas'}
+                            {sp.paymentStatus === 'paid'
+                              ? 'Lunas (Midtrans)'
+                              : sp.paymentStatus === 'failed' || sp.status === 'rejected'
+                                ? 'Pembayaran Ditolak'
+                                : 'Belum Lunas'}
                           </span>
                           <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[#F2F4F7] text-[#475467]">
                             {sp.orderId}

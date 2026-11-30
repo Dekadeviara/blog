@@ -132,6 +132,67 @@ func (mc *MidtransClient) CreateSnapTransactionWithItem(orderID string, amount i
 	return parsed.Token, parsed.RedirectURL, nil
 }
 
+// CheckTransactionStatus mengambil status transaksi terbaru langsung dari Midtrans Core API (/v2/{order_id}/status).
+func (mc *MidtransClient) CheckTransactionStatus(orderID string) (txStatus string, fraudStatus string, statusCode string, err error) {
+	cfg, err := mc.store.GetMidtransSettings()
+	if err != nil {
+		return "", "", "", fmt.Errorf("gagal membaca konfigurasi Midtrans: %w", err)
+	}
+	serverKey := strings.TrimSpace(cfg.ServerKey)
+	if serverKey == "" {
+		return "", "", "", errors.New("server key Midtrans belum dikonfigurasi")
+	}
+
+	baseURL := "https://api.sandbox.midtrans.com"
+	if cfg.IsProduction {
+		baseURL = "https://api.midtrans.com"
+	}
+	endpoint := fmt.Sprintf("%s/v2/%s/status", baseURL, strings.TrimSpace(orderID))
+
+	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	if err != nil {
+		return "", "", "", err
+	}
+	authHeader := "Basic " + base64.StdEncoding.EncodeToString([]byte(serverKey+":"))
+	req.Header.Set("Authorization", authHeader)
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := mc.httpClient.Do(req)
+	if err != nil {
+		return "", "", "", fmt.Errorf("gagal menghubungi Midtrans: %w", err)
+	}
+	defer resp.Body.Close()
+
+	respBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", "", "", err
+	}
+
+	var parsed struct {
+		StatusCode        string `json:"status_code"`
+		TransactionStatus string `json:"transaction_status"`
+		FraudStatus       string `json:"fraud_status"`
+		StatusMessage     string `json:"status_message"`
+	}
+	_ = json.Unmarshal(respBytes, &parsed)
+
+	if resp.StatusCode == http.StatusNotFound || parsed.StatusCode == "404" {
+		return "", "", "404", errors.New("transaksi belum tercatat di Midtrans")
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		msg := strings.TrimSpace(parsed.StatusMessage)
+		if msg == "" {
+			msg = string(respBytes)
+		}
+		return "", "", parsed.StatusCode, fmt.Errorf("Midtrans status error (%d): %s", resp.StatusCode, msg)
+	}
+
+	return strings.ToLower(strings.TrimSpace(parsed.TransactionStatus)),
+		strings.ToLower(strings.TrimSpace(parsed.FraudStatus)),
+		strings.TrimSpace(parsed.StatusCode),
+		nil
+}
+
 // VerifySignature memvalidasi signature SHA-512 webhook Midtrans menggunakan server key dari database.
 func (mc *MidtransClient) VerifySignature(orderID, statusCode, grossAmount, signatureKey string) bool {
 	if strings.TrimSpace(signatureKey) == "" {

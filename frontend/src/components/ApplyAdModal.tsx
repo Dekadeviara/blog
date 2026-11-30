@@ -449,9 +449,20 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
         );
       },
       onError: () => {
-        setError('Terjadi kendala pada popup pembayaran Midtrans.');
+        setError('Pembayaran ditolak atau gagal di Midtrans.');
+        void fetch('/api/payment/sync-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: createdAd.orderId, clientStatus: 'failed' }),
+        }).catch(() => {});
       },
-      onClose: () => {},
+      onClose: () => {
+        void fetch('/api/payment/sync-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: createdAd.orderId }),
+        }).catch(() => {});
+      },
     });
   };
 

@@ -168,6 +168,8 @@ func NewHandler(serveSPA bool) http.Handler {
 		}
 	})
 	mux.HandleFunc("POST /api/payment/midtrans-webhook", api.MidtransWebhook)
+	mux.HandleFunc("POST /api/payment/sync-status", api.SyncPaymentStatus)
+	mux.HandleFunc("POST /api/admin/payments/sync", api.AdminSyncPayments)
 	mux.HandleFunc("GET /api/membership/plans", api.GetPublicMembershipPlans)
 	mux.HandleFunc("POST /api/membership/checkout", api.CreateMembershipCheckout)
 	mux.HandleFunc("POST /api/membership/simulate-pay/{id}", api.SimulatePayMembershipOrder)

@@ -278,6 +278,47 @@ func (h *APIHandler) SimulatePaySponsorAd(w http.ResponseWriter, r *http.Request
 	})
 }
 
+// applyMidtransOutcome memetakan transaction_status & fraud_status Midtrans ke status lokal MembershipOrder atau SponsorAd.
+func (h *APIHandler) applyMidtransOutcome(orderID, txStatus, fraud string) (interface{}, error) {
+	oid := strings.TrimSpace(orderID)
+	tx := strings.ToLower(strings.TrimSpace(txStatus))
+	fr := strings.ToLower(strings.TrimSpace(fraud))
+
+	if strings.HasPrefix(strings.ToUpper(oid), "MEM-") {
+		payStatus := "unpaid"
+		switch tx {
+		case "settlement":
+			payStatus = "paid"
+		case "capture":
+			if fr != "challenge" {
+				payStatus = "paid"
+			}
+		case "deny", "cancel", "expire", "failure", "failed":
+			payStatus = "failed"
+		default:
+			return h.store.GetMembershipOrderByID(oid)
+		}
+		updatedOrder, _, err := h.store.UpdateMembershipOrderPayment(oid, payStatus)
+		return updatedOrder, err
+	}
+
+	switch tx {
+	case "settlement":
+		return h.store.UpdateSponsorAdPayment(oid, "paid", "active")
+	case "capture":
+		if fr != "challenge" {
+			return h.store.UpdateSponsorAdPayment(oid, "paid", "active")
+		}
+		return h.store.UpdateSponsorAdPayment(oid, "unpaid", "pending")
+	case "pending":
+		return h.store.UpdateSponsorAdPayment(oid, "unpaid", "pending")
+	case "deny", "cancel", "expire", "failure", "failed":
+		return h.store.UpdateSponsorAdPayment(oid, "failed", "rejected")
+	default:
+		return h.store.GetSponsorAdByOrderID(oid)
+	}
+}
+
 // MidtransWebhook memproses notifikasi server-to-server Midtrans dan mengaktifkan iklan otomatis saat lunas.
 func (h *APIHandler) MidtransWebhook(w http.ResponseWriter, r *http.Request) {
 	var payload struct {
@@ -304,54 +345,7 @@ func (h *APIHandler) MidtransWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	txStatus := strings.ToLower(strings.TrimSpace(payload.TransactionStatus))
-	fraud := strings.ToLower(strings.TrimSpace(payload.FraudStatus))
-
-	// Tangani order langganan Member Premium (prefix MEM-...)
-	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(payload.OrderID)), "MEM-") {
-		payStatus := "unpaid"
-		switch txStatus {
-		case "settlement":
-			payStatus = "paid"
-		case "capture":
-			if fraud != "challenge" {
-				payStatus = "paid"
-			}
-		case "deny", "cancel", "expire":
-			payStatus = "failed"
-		}
-		updatedOrder, _, err := h.store.UpdateMembershipOrderPayment(payload.OrderID, payStatus)
-		if err != nil {
-			h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
-			return
-		}
-		h.writeJSON(w, http.StatusOK, map[string]interface{}{
-			"success": true,
-			"data":    updatedOrder,
-		})
-		return
-	}
-
-	var updated *model.SponsorAd
-	var err error
-
-	switch txStatus {
-	case "settlement":
-		updated, err = h.store.UpdateSponsorAdPayment(payload.OrderID, "paid", "active")
-	case "capture":
-		if fraud != "challenge" {
-			updated, err = h.store.UpdateSponsorAdPayment(payload.OrderID, "paid", "active")
-		} else {
-			updated, err = h.store.UpdateSponsorAdPayment(payload.OrderID, "unpaid", "pending")
-		}
-	case "pending":
-		updated, err = h.store.UpdateSponsorAdPayment(payload.OrderID, "unpaid", "pending")
-	case "deny", "cancel", "expire":
-		updated, err = h.store.UpdateSponsorAdPayment(payload.OrderID, "unpaid", "rejected")
-	default:
-		updated, err = h.store.GetSponsorAdByOrderID(payload.OrderID)
-	}
-
+	updated, err := h.applyMidtransOutcome(payload.OrderID, payload.TransactionStatus, payload.FraudStatus)
 	if err != nil {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
@@ -359,6 +353,109 @@ func (h *APIHandler) MidtransWebhook(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    updated,
+	})
+}
+
+// SyncPaymentStatus menyinkronkan status transaksi dengan Midtrans Core API atau menandai gagal saat popup Snap menolak pembayaran.
+func (h *APIHandler) SyncPaymentStatus(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		OrderID      string `json:"orderId"`
+		ClientStatus string `json:"clientStatus"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format sinkronisasi pembayaran tidak valid"})
+		return
+	}
+	orderID := strings.TrimSpace(req.OrderID)
+	if orderID == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "orderId wajib diisi"})
+		return
+	}
+
+	mc := service.NewMidtransClient(h.store)
+	txStatus, fraud, _, statusErr := mc.CheckTransactionStatus(orderID)
+	if statusErr != nil {
+		if strings.EqualFold(strings.TrimSpace(req.ClientStatus), "failed") {
+			txStatus = "failure"
+		} else {
+			h.writeJSON(w, http.StatusOK, map[string]interface{}{
+				"success": false,
+				"message": statusErr.Error(),
+			})
+			return
+		}
+	} else if txStatus == "pending" && strings.EqualFold(strings.TrimSpace(req.ClientStatus), "failed") {
+		txStatus = "failure"
+	}
+
+	updated, err := h.applyMidtransOutcome(orderID, txStatus, fraud)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":           true,
+		"transactionStatus": txStatus,
+		"data":              updated,
+	})
+}
+
+// AdminSyncPayments memeriksa seluruh tagihan yang masih unpaid ke Midtrans Core API dan memperbarui status lunas/gagal/ditolak secara otomatis.
+func (h *APIHandler) AdminSyncPayments(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+		return
+	}
+
+	mc := service.NewMidtransClient(h.store)
+	updatedCount := 0
+	checkedCount := 0
+
+	if ads, err := h.store.ListSponsorAds(false); err == nil {
+		for _, ad := range ads {
+			if ad.PaymentStatus == "paid" || ad.PaymentStatus == "failed" || ad.Status == "rejected" || strings.TrimSpace(ad.OrderID) == "" {
+				continue
+			}
+			if checkedCount >= 20 {
+				break
+			}
+			checkedCount++
+			txStatus, fraud, _, sErr := mc.CheckTransactionStatus(ad.OrderID)
+			if sErr != nil {
+				continue
+			}
+			if txStatus == "settlement" || txStatus == "capture" || txStatus == "deny" || txStatus == "cancel" || txStatus == "expire" || txStatus == "failure" {
+				if _, upErr := h.applyMidtransOutcome(ad.OrderID, txStatus, fraud); upErr == nil {
+					updatedCount++
+				}
+			}
+		}
+	}
+
+	if orders, err := h.store.ListMembershipOrders(); err == nil {
+		for _, mo := range orders {
+			if mo.PaymentStatus != "unpaid" || strings.TrimSpace(mo.OrderID) == "" {
+				continue
+			}
+			if checkedCount >= 30 {
+				break
+			}
+			checkedCount++
+			txStatus, fraud, _, sErr := mc.CheckTransactionStatus(mo.OrderID)
+			if sErr != nil {
+				continue
+			}
+			if txStatus == "settlement" || txStatus == "capture" || txStatus == "deny" || txStatus == "cancel" || txStatus == "expire" || txStatus == "failure" {
+				if _, upErr := h.applyMidtransOutcome(mo.OrderID, txStatus, fraud); upErr == nil {
+					updatedCount++
+				}
+			}
+		}
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":      true,
+		"checkedCount": checkedCount,
+		"updatedCount": updatedCount,
 	})
 }
 

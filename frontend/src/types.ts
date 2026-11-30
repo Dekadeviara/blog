@@ -75,7 +75,7 @@ export interface SponsorAd {
   impressions: number;
   clicks: number;
   status: 'pending' | 'active' | 'completed' | 'rejected';
-  paymentStatus: 'unpaid' | 'paid';
+  paymentStatus: 'unpaid' | 'paid' | 'failed';
   orderId: string;
   snapToken: string;
   secretToken: string;
