@@ -74,6 +74,7 @@ type User struct {
 	Name                  string     `json:"name"`
 	Email                 string     `json:"email"`
 	PasswordHash          string     `json:"-"`
+	HasPassword           bool       `json:"hasPassword"`
 	Role                  string     `json:"role"`             // "super_admin" | "admin" | "penulis" | "pembaca"
 	Status                string     `json:"status"`           // "active" | "suspended"
 	SubscriptionTier      string     `json:"subscriptionTier"` // "free" | "premium"

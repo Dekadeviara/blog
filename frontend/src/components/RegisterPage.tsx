@@ -6,7 +6,7 @@ import { GoogleSignInButton } from './GoogleSignInButton';
 
 interface RegisterPageProps {
   onNavigate: (path: string) => void;
-  onRegisterSuccess?: (token: string, user: User) => void;
+  onRegisterSuccess?: (token: string, user: User, remember?: boolean, isNewUser?: boolean) => void;
 }
 
 export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegisterSuccess }) => {
@@ -53,7 +53,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
 
   return (
     <div className="min-h-screen bg-[#F9FAFB] flex flex-col items-center justify-center p-4 sm:p-5 lg:p-6 relative">
-      
+
       {/* Top Left Exit Button (Flows cleanly above card on mobile, floats top-left on desktop) */}
       <button
         type="button"
@@ -69,29 +69,29 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
 
       {/* Outer Card Container */}
       <div className="w-full max-w-[880px] bg-white rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden border border-[#EAECF0] flex flex-col md:flex-row my-auto transition-all">
-        
+
         {/* LEFT COLUMN: Visual Image Showcase Card */}
         <div className="w-auto md:w-[48%] relative min-h-[160px] sm:min-h-[200px] md:min-h-[480px] overflow-hidden rounded-xl sm:rounded-2xl md:rounded-[22px] m-2 sm:m-2.5 bg-slate-900 shadow-inner flex flex-col justify-between">
-          
+
           {/* Background Photo */}
-          <img 
-            src="/login-showcase.jpg" 
-            alt="Polindra Showcase" 
+          <img
+            src="/login-showcase.jpg"
+            alt="Polindra Showcase"
             className="absolute inset-0 w-full h-full object-cover object-center filter contrast-105"
           />
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 via-black/20 to-transparent pointer-events-none" />
 
           {/* Top Left Brand Logo on Image (Clean, No Border) */}
           <div className="relative z-10 p-5 sm:p-6 flex items-center">
-            <div 
+            <div
               onClick={() => onNavigate('/')}
               className="flex items-center gap-2 cursor-pointer group select-none"
               title="Kembali ke Beranda Blog"
             >
-              <img 
-                src="/polindra.png" 
-                alt="Polindra" 
-                className="w-6 h-6 object-contain group-hover:scale-105 transition-transform drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" 
+              <img
+                src="/polindra.png"
+                alt="Polindra"
+                className="w-6 h-6 object-contain group-hover:scale-105 transition-transform drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]"
               />
               <span className="font-bold text-[17px] text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
                 Polindra
@@ -103,7 +103,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
 
         {/* RIGHT COLUMN: The Registration Form */}
         <div className="w-full md:w-[52%] px-6 py-5 sm:px-8 sm:py-6 lg:px-9 lg:py-7 flex flex-col justify-between relative bg-white">
-          
+
           {/* Form Header (Centered) */}
           <div className="mb-4 sm:mb-5 text-center">
             <h2 className="text-2xl sm:text-[25px] font-bold text-[#101828] tracking-tight">
@@ -262,11 +262,11 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
               <GoogleSignInButton
                 mode="register"
                 disabled={loading}
-                onSuccess={(token, user) => {
+                onSuccess={(token, user, isNewUser) => {
                   setErrorMessage('');
                   setInfoMessage('');
                   setSuccess(true);
-                  onRegisterSuccess?.(token, user);
+                  onRegisterSuccess?.(token, user, true, isNewUser);
                   setTimeout(() => {
                     setSuccess(false);
                     onNavigate(getRoleHomePath(user.role));

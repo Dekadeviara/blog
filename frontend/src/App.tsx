@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Article, Category, User, AdBanner, HeroBannerSettings, SeriesPartSummary } from './types';
 import { hasPermission } from './types';
+import { upsertSavedAccount, removeSavedAccount } from './utils/savedAccounts';
 import { Navbar } from './components/Navbar';
 import { CategoryFilter, type ArticleSortOption } from './components/CategoryFilter';
 import { ArticleCard } from './components/ArticleCard';
@@ -28,6 +29,7 @@ import { AdminSettingsModal } from './components/AdminSettingsModal';
 import { ApplyAdModal } from './components/ApplyAdModal';
 import { AdReportModal } from './components/AdReportModal';
 import { AdminAdManagerModal } from './components/AdminAdManagerModal';
+import { SetPasswordModal } from './components/SetPasswordModal';
 import { UpgradePremiumModal } from './components/UpgradePremiumModal';
 import { useReadingQuota } from './hooks/useReadingQuota';
 import { getOrCreateVisitorId } from './utils/visitorId';
@@ -405,11 +407,21 @@ export default function App() {
     navigate(`/article/${newArt.slug}`);
   };
 
-  const handleAuthSuccess = (token: string, user: User) => {
+  const [setPasswordModalOpen, setSetPasswordModalOpen] = useState(false);
+
+  const handleAuthSuccess = (token: string, user: User, remember = true, isNewGoogleUser = false) => {
     setAuthToken(token);
     setCurrentUser(user);
     localStorage.setItem(TOKEN_STORAGE_KEY, token);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    if (remember) {
+      upsertSavedAccount(user);
+    } else {
+      removeSavedAccount(user.email);
+    }
+    if (isNewGoogleUser && user.hasPassword === false) {
+      setSetPasswordModalOpen(true);
+    }
   };
 
   const handleLogout = () => {
@@ -481,7 +493,7 @@ export default function App() {
     } else if (currentRoute.startsWith('/admin')) {
       document.title = 'Admin Panel — Polindra Blog';
     } else if (currentRoute.startsWith('/dashboard') || currentRoute.startsWith('/reader')) {
-      document.title = 'Dashboard Pembaca — Polindra Blog';
+      document.title = 'Dashboard — ADT Blog';
     } else if (currentRoute.startsWith('/write')) {
       document.title = 'Tulis Artikel — Polindra Blog';
     } else if (currentRoute.startsWith('/halaman/')) {
@@ -1371,6 +1383,20 @@ export default function App() {
           setAdReportOpen(true);
         }}
       />
+
+      {currentUser && (
+        <SetPasswordModal
+          isOpen={setPasswordModalOpen}
+          authToken={authToken}
+          user={currentUser}
+          onComplete={(updatedUser) => {
+            setCurrentUser(updatedUser);
+            localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
+            setSetPasswordModalOpen(false);
+          }}
+          onSkip={() => setSetPasswordModalOpen(false)}
+        />
+      )}
 
       {/* Footer */}
       <Footer

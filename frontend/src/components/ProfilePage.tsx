@@ -334,7 +334,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold cursor-pointer"
               >
                 <LayoutDashboard className="w-4 h-4" />
-                <span>Dashboard Pembaca</span>
+                <span>Dashboard</span>
               </button>
             )}
             {!isAdminRole(currentUser.role) &&
@@ -600,22 +600,28 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             <div className="pt-3 border-t border-[#EAECF0] space-y-3">
               <div className="flex items-center gap-2 text-xs font-bold text-[#101828]">
                 <KeyRound className="w-4 h-4 text-[#475467]" />
-                <span>Ganti Password (Opsional)</span>
+                <span>
+                  {currentUser?.hasPassword === false
+                    ? 'Buat Password Login (Opsional)'
+                    : 'Ganti Password (Opsional)'}
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Password Saat Ini
-                  </label>
-                  <input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Isi jika ingin ubah password"
-                    className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
-                  />
-                </div>
+              <div className={`grid grid-cols-1 ${currentUser?.hasPassword === false ? '' : 'sm:grid-cols-2'} gap-3`}>
+                {currentUser?.hasPassword !== false && (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#344054] mb-1">
+                      Password Saat Ini
+                    </label>
+                    <input
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Isi jika ingin ubah password"
+                      className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-semibold text-[#344054] mb-1">
                     Password Baru (min. 6 karakter)
@@ -624,7 +630,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Kosongkan jika tidak diganti"
+                    placeholder={
+                      currentUser?.hasPassword === false
+                        ? 'Isi jika ingin bisa login dengan email & password'
+                        : 'Kosongkan jika tidak diganti'
+                    }
                     className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
                   />
                 </div>

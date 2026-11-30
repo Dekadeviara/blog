@@ -854,7 +854,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 <LayoutDashboard className="w-4 h-4 text-[#667085] group-hover:text-[#101828] transition-colors mt-0.5 shrink-0" />
                                 <div className="min-w-0">
                                   <div className="text-sm font-semibold text-[#101828] leading-snug">
-                                    Dashboard Pembaca
+                                    Dashboard
                                   </div>
                                   <div className="text-xs text-[#667085] mt-0.5 truncate">
                                     Buat artikel &amp; lihat jumlah pembaca

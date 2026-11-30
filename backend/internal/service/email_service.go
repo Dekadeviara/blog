@@ -49,9 +49,9 @@ func getEmailFrom() string {
 		return f
 	}
 	if smtpUser := strings.TrimSpace(os.Getenv("SMTP_USER")); smtpUser != "" && strings.TrimSpace(os.Getenv("RESEND_API_KEY")) == "" {
-		return fmt.Sprintf("Polindra Blog <%s>", smtpUser)
+		return fmt.Sprintf("ADT Blog <%s>", smtpUser)
 	}
-	return "Polindra Blog <noreply@sardeka.my.id>"
+	return "ADT Blog <noreply@sardeka.my.id>"
 }
 
 func IsEmailConfigured() bool {
@@ -235,10 +235,10 @@ func BuildWelcomeSubscriberHTML(siteURL, unsubscribeURL string) string {
 <html lang="id">
 <body style="margin:0;padding:24px;background:#F9FAFB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#101828;">
   <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #EAECF0;border-radius:16px;padding:28px;">
-    <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.06em;color:#667085;text-transform:uppercase;">Polindra Blog</p>
+    <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.06em;color:#667085;text-transform:uppercase;">ADT Blog</p>
     <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;">Kamu sudah terdaftar di Notifikasi Artikel!</h1>
     <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#475467;">
-      Terima kasih sudah mengikuti update dari Polindra Blog. Setiap kali ada artikel baru yang terbit, kami akan langsung mengirimkan ringkasannya ke email kamu.
+      Terima kasih sudah mengikuti update dari ADT Blog. Setiap kali ada artikel baru yang terbit, kami akan langsung mengirimkan ringkasannya ke email kamu.
     </p>
     <a href="%s" style="display:inline-block;background:#0C111D;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:999px;">Baca Artikel Terbaru</a>
     <hr style="border:none;border-top:1px solid #EAECF0;margin:24px 0 16px;" />
@@ -267,7 +267,7 @@ func BuildNewArticleHTML(art model.Article, articleURL, unsubscribeURL string) s
     <a href="%s" style="display:inline-block;background:#0C111D;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:999px;">Baca Selengkapnya →</a>
     <hr style="border:none;border-top:1px solid #EAECF0;margin:24px 0 16px;" />
     <p style="margin:0;font-size:12px;color:#98A2B3;">
-      Kamu menerima email ini karena mengikuti update Polindra Blog. <a href="%s" style="color:#475467;">Berhenti ikuti</a>.
+      Kamu menerima email ini karena mengikuti update ADT Blog. <a href="%s" style="color:#475467;">Berhenti ikuti</a>.
     </p>
   </div>
 </body>
@@ -290,10 +290,10 @@ func BuildPasswordResetOTPHTML(userName, code string) string {
 <html lang="id">
 <body style="margin:0;padding:24px;background:#F9FAFB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#101828;">
   <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border:1px solid #EAECF0;border-radius:16px;padding:28px;">
-    <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.06em;color:#667085;text-transform:uppercase;">Keamanan Akun • Polindra Blog</p>
+    <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.06em;color:#667085;text-transform:uppercase;">Keamanan Akun • ADT Blog</p>
     <h1 style="margin:0 0 10px;font-size:21px;line-height:1.35;">Kode Reset Password</h1>
     <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#475467;">
-      Halo %s, masukkan kode verifikasi 6 digit di bawah ini untuk mengatur ulang password akun Polindra Blog kamu. Kode berlaku selama <strong>15 menit</strong>.
+      Halo %s, masukkan kode verifikasi 6 digit di bawah ini untuk mengatur ulang password akun ADT Blog kamu. Kode berlaku selama <strong>15 menit</strong>.
     </p>
     <div style="background:#F2F4F7;border-radius:12px;padding:16px;text-align:center;font-size:30px;font-weight:800;letter-spacing:0.25em;color:#101828;font-family:monospace;margin:0 0 18px;">
       %s

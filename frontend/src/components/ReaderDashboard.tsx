@@ -81,7 +81,7 @@ const readTabFromUrl = (): ReaderTab => {
 
 const TAB_META: Record<ReaderTab, { title: string; subtitle: string }> = {
   overview: {
-    title: 'Dashboard Pembaca',
+    title: 'Dashboard',
     subtitle: 'Pantau performa artikel, jumlah pembaca, dan status konfirmasi tulisan Anda.',
   },
   articles: {
@@ -361,7 +361,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
           <div className="w-12 h-12 rounded-2xl bg-[#101828] text-white flex items-center justify-center mx-auto">
             <LayoutDashboard className="w-6 h-6" />
           </div>
-          <h1 className="text-xl font-bold text-[#101828]">Masuk ke Dashboard Pembaca</h1>
+          <h1 className="text-xl font-bold text-[#101828]">Masuk ke Dashboard</h1>
           <p className="text-sm text-[#475467] leading-relaxed">
             Login terlebih dahulu untuk menulis artikel, menyimpan draf, dan melihat berapa kali tulisan Anda dibaca.
           </p>

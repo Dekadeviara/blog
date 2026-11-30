@@ -181,6 +181,7 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("POST /api/auth/register", api.Register)
 	mux.HandleFunc("POST /api/auth/google", api.GoogleLogin)
 	mux.HandleFunc("POST /api/auth/forgot-password", api.ForgotPassword)
+	mux.HandleFunc("POST /api/auth/verify-reset-otp", api.VerifyResetOTP)
 	mux.HandleFunc("POST /api/auth/reset-password", api.ResetPassword)
 	mux.HandleFunc("GET /api/auth/me", api.Me)
 	mux.HandleFunc("PUT /api/auth/profile", api.UpdateMyProfile)

@@ -3,7 +3,6 @@ package handler
 import (
 	"context"
 	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -572,6 +571,7 @@ func (h *APIHandler) hasPermission(role, perm string) bool {
 
 func (h *APIHandler) withUserPermissions(u *model.User) model.User {
 	out := *u
+	out.HasPassword = strings.TrimSpace(u.PasswordHash) != ""
 	matrix, err := h.store.GetRBACMatrix()
 	if err != nil {
 		matrix = store.DefaultRBACMatrix()
@@ -808,23 +808,10 @@ func (h *APIHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	isNewUser := false
 	user, err := h.store.GetUserByEmail(email)
 	if err != nil {
-		if mode == "login" {
-			h.writeJSON(w, http.StatusNotFound, map[string]string{
-				"error": "Akun Google ini belum terdaftar. Silakan daftar terlebih dahulu di halaman Register.",
-			})
-			return
-		}
-		randBytes := make([]byte, 24)
-		_, _ = rand.Read(randBytes)
-		pwHash, hashErr := auth.HashPassword(hex.EncodeToString(randBytes))
-		if hashErr != nil {
-			h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memproses akun Google baru"})
-			return
-		}
 		created, createErr := h.store.CreateUser(model.User{
 			Name:         name,
 			Email:        email,
-			PasswordHash: pwHash,
+			PasswordHash: "",
 			Role:         "pembaca",
 			Status:       "active",
 			Avatar:       picture,
@@ -836,12 +823,6 @@ func (h *APIHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		user = created
 		isNewUser = true
 	} else {
-		if mode == "register" {
-			h.writeJSON(w, http.StatusConflict, map[string]string{
-				"error": "Email Google ini sudah terdaftar. Silakan masuk melalui halaman Login.",
-			})
-			return
-		}
 		if user.Status == "suspended" {
 			h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akun Anda sedang dinonaktifkan oleh Admin"})
 			return
@@ -912,7 +893,7 @@ func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password baru minimal 6 karakter"})
 			return
 		}
-		if !auth.VerifyPassword(req.CurrentPassword, user.PasswordHash) {
+		if strings.TrimSpace(user.PasswordHash) != "" && !auth.VerifyPassword(req.CurrentPassword, user.PasswordHash) {
 			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password saat ini tidak sesuai"})
 			return
 		}
@@ -1338,7 +1319,7 @@ func (h *APIHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 		emailCtx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		_ = service.SendEmail(emailCtx, service.EmailMessage{
 			To:      sub.Email,
-			Subject: "Selamat datang di Notifikasi Artikel Polindra Blog",
+			Subject: "Selamat datang di Notifikasi Artikel ADT Blog",
 			HTML:    service.BuildWelcomeSubscriberHTML(siteURL, unsubURL),
 		})
 		cancel()
@@ -1402,7 +1383,7 @@ func (h *APIHandler) Unsubscribe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="id"><body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#101828;"><h2>Berhasil Berhenti Berlangganan</h2><p style="color:#475467;">Email <strong>%s</strong> tidak akan lagi menerima notifikasi artikel terbaru dari Polindra Blog.</p><a href="%s" style="display:inline-block;margin-top:16px;padding:10px 20px;background:#0C111D;color:#fff;border-radius:999px;text-decoration:none;">Kembali ke Polindra Blog</a></body></html>`, email, siteURL)
+	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="id"><body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#101828;"><h2>Berhasil Berhenti Berlangganan</h2><p style="color:#475467;">Email <strong>%s</strong> tidak akan lagi menerima notifikasi artikel terbaru dari ADT Blog.</p><a href="%s" style="display:inline-block;margin-top:16px;padding:10px 20px;background:#0C111D;color:#fff;border-radius:999px;text-decoration:none;">Kembali ke ADT Blog</a></body></html>`, email, siteURL)
 }
 
 func generateSixDigitOTP() string {
@@ -1449,7 +1430,7 @@ func (h *APIHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	if err := service.SendEmail(sendCtx, service.EmailMessage{
 		To:      user.Email,
-		Subject: "Kode Reset Password Polindra Blog: " + otp,
+		Subject: "Kode Reset Password ADT Blog: " + otp,
 		HTML:    service.BuildPasswordResetOTPHTML(user.Name, otp),
 	}); err != nil {
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Gagal mengirim email OTP: " + err.Error()})
@@ -1462,6 +1443,39 @@ func (h *APIHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 			"challenge":        challenge,
 			"expiresInMinutes": 15,
 		},
+	})
+}
+
+func (h *APIHandler) VerifyResetOTP(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email     string `json:"email"`
+		Code      string `json:"code"`
+		Challenge string `json:"challenge"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format verifikasi OTP tidak valid"})
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	code := strings.TrimSpace(req.Code)
+	if email == "" || len(code) != 6 || strings.TrimSpace(req.Challenge) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Masukkan 6 digit kode OTP yang valid"})
+		return
+	}
+
+	user, err := h.store.GetUserByEmail(email)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Akun tidak ditemukan"})
+		return
+	}
+	if err := service.VerifyResetChallenge(req.Challenge, user.Email, user.PasswordHash, code); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Kode OTP terverifikasi",
 	})
 }
 

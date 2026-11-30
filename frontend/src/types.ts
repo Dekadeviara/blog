@@ -160,6 +160,7 @@ export interface User {
   subscriptionTier?: 'free' | 'premium';
   subscriptionExpiresAt?: string;
   avatar: string;
+  hasPassword?: boolean;
   createdAt: string;
   lastLoginAt?: string;
   permissions?: string[];
