@@ -363,8 +363,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           ? fetch('/api/admin/articles', { headers: authHeader })
           : fetch('/api/articles'),
         fetch('/api/categories'),
-        fetch('/api/admin/rbac', { headers: authHeader }),
-        canManageUsers ? fetch('/api/admin/users', { headers: authHeader }) : Promise.resolve(null),
+        fetch('/api/admin/rbac', { headers: authHeader, cache: 'no-store' }),
+        canManageUsers ? fetch('/api/admin/users', { headers: authHeader, cache: 'no-store' }) : Promise.resolve(null),
         canManageSubscribers
           ? fetch('/api/admin/subscribers', { headers: authHeader })
           : Promise.resolve(null),
@@ -384,16 +384,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           : Promise.resolve(null),
       ]);
 
-      if (rbacRes.status === 401) {
-        onLogout();
-        onNavigate('/login');
-        return;
-      }
-      if (rbacRes.status === 403) {
+      if (rbacRes.status === 401 || rbacRes.status === 403) {
         const errBody = await rbacRes.json().catch(() => ({}));
         const reason = typeof errBody?.error === 'string' && errBody.error ? ` (${errBody.error})` : '';
         throw new Error(
-          `Akses ditolak${reason}. Pastikan login menggunakan akun Admin atau Super Admin.`
+          rbacRes.status === 403
+            ? `Akses ditolak${reason}. Pastikan login menggunakan akun Admin atau Super Admin.`
+            : `Sesi admin tidak valid atau sudah berakhir${reason}. Silakan login ulang.`
         );
       }
 
@@ -801,6 +798,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Gagal memperbarui akun');
+        if (json.data) {
+          setUsers((prev) => prev.map((u) => (u.id === editingUser.id ? json.data : u)));
+        }
         showToast(`Akun ${userForm.name} berhasil diperbarui.`);
       } else {
         const res = await fetch('/api/admin/users', {
@@ -810,6 +810,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Gagal membuat akun baru');
+        if (json.data) {
+          setUsers((prev) => [json.data, ...prev.filter((u) => u.id !== json.data.id)]);
+        }
         showToast(`Akun ${userForm.name} berhasil ditambahkan.`);
       }
       setUserModalOpen(false);
