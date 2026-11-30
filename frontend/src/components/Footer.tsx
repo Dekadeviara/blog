@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { PenSquare } from 'lucide-react';
 import { INFO_PAGES } from './InfoPage';
 
@@ -32,28 +32,6 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenAdReport,
   isLoggedIn,
 }) => {
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-    try {
-      await fetch('/api/subscribers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, source: 'footer' }),
-      });
-    } catch {
-      // keep UX smooth
-    }
-    setSubscribed(true);
-    setTimeout(() => {
-      setEmail('');
-      setSubscribed(false);
-    }, 4000);
-  };
-
   // Anchor tetap punya href asli (bisa dibuka di tab baru / dibaca crawler), klik biasa pakai router SPA.
   const routeLink = (href: string, action: () => void) => ({
     href,
@@ -78,56 +56,10 @@ export const Footer: React.FC<FooterProps> = ({
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-[#F9FAFB] border-t border-[#EAECF0] pt-12 sm:pt-20 pb-10 sm:pb-12 mt-12 sm:mt-20">
+    <footer className="bg-[#F9FAFB] border-t border-[#EAECF0] pt-12 sm:pt-16 pb-10 sm:pb-12 mt-12 sm:mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Newsletter strip */}
-        <div
-          id="footer-cta"
-          className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 sm:gap-8 pb-10 sm:pb-16 border-b border-[#EAECF0] scroll-mt-24"
-        >
-          <div className="max-w-xl">
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#101828]">
-              Artikel terbaru, langsung ke email kamu
-            </h2>
-            <p className="text-sm sm:text-lg text-[#475467] mt-2 font-normal">
-              Dapatkan notifikasi gratis setiap ada artikel terbaru dari Polindra. Bisa berhenti kapan saja.
-            </p>
-          </div>
-
-          <div className="w-full lg:w-auto">
-            <form
-              onSubmit={handleSubscribe}
-              className="flex items-center w-full max-w-md bg-white border border-[#D0D5DD] rounded-full p-1.5 pl-4 shadow-xs focus-within:ring-2 focus-within:ring-[#101828]/10 focus-within:border-[#101828] transition-all"
-            >
-              <label htmlFor="footer-newsletter-email" className="sr-only">
-                Alamat email
-              </label>
-              <input
-                id="footer-newsletter-email"
-                type="email"
-                placeholder="Alamat email kamu"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full min-w-0 text-base sm:text-sm text-[#101828] placeholder-[#667085] bg-transparent outline-none pr-2 sm:pr-3"
-                required
-              />
-              <button
-                type="submit"
-                className="min-h-[40px] sm:min-h-[44px] bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold px-4 sm:px-5 py-2 sm:py-2.5 rounded-full transition-all flex-shrink-0 cursor-pointer active:scale-95 shadow-xs"
-              >
-                Ikuti Update
-              </button>
-            </form>
-            {subscribed && (
-              <p className="text-xs text-emerald-600 font-medium mt-2 pl-4" role="status">
-                ✓ Terima kasih! Kamu akan menerima notifikasi artikel terbaru.
-              </p>
-            )}
-          </div>
-        </div>
-
         {/* Links: Brand + Kanal + Jelajahi + Perusahaan + Kebijakan */}
-        <div className="pt-10 sm:pt-16 pb-10 sm:pb-12 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-x-6 gap-y-8 sm:gap-10">
+        <div className="pb-10 sm:pb-12 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-x-6 gap-y-8 sm:gap-10">
           {/* Brand Info */}
           <div className="col-span-2 sm:col-span-4 lg:col-span-2 space-y-4 lg:pr-8">
             <div className="flex items-center gap-2.5">
