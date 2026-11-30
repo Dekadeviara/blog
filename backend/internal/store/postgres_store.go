@@ -27,18 +27,18 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 		return nil, fmt.Errorf("gagal membuka koneksi postgres: %w", err)
 	}
 
-	db.SetMaxOpenConns(5)
-	db.SetMaxIdleConns(2)
+	db.SetMaxOpenConns(3)
+	db.SetMaxIdleConns(1)
 	db.SetConnMaxLifetime(2 * time.Minute)
 	db.SetConnMaxIdleTime(30 * time.Second)
 
 	var pingErr error
-	for attempt := 1; attempt <= 3; attempt++ {
+	for attempt := 1; attempt <= 4; attempt++ {
 		if pingErr = db.Ping(); pingErr == nil {
 			break
 		}
-		if attempt < 3 {
-			time.Sleep(time.Duration(attempt) * 600 * time.Millisecond)
+		if attempt < 4 {
+			time.Sleep(time.Duration(attempt) * 500 * time.Millisecond)
 		}
 	}
 	if pingErr != nil {

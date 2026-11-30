@@ -361,11 +361,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       const authHeader = { Authorization: `Bearer ${token}` };
       const fetchRetry = async (url: string, init?: RequestInit): Promise<Response> => {
         const res = await fetch(url, init);
-        if (res.status === 503 || res.status === 502) {
-          await new Promise((r) => setTimeout(r, 450));
+        if (res.status === 500 || res.status === 502 || res.status === 503) {
+          await new Promise((r) => setTimeout(r, 600));
           return fetch(url, init);
         }
         return res;
+      };
+      const safeJson = async (res: Response | null) => {
+        if (!res) return { data: [] };
+        const text = await res.text();
+        try {
+          return text ? JSON.parse(text) : {};
+        } catch {
+          return { error: 'Server sedang sibuk memuat data. Silakan klik Coba Lagi.' };
+        }
       };
       const [statsRes, articlesRes, categoriesRes, rbacRes, usersRes, subsRes, adsRes, heroRes, paywallRes, seriesRes, memberOrdersRes, memberPlansRes] = await Promise.all([
         fetchRetry('/api/stats'),
@@ -409,18 +418,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       const [statsJson, articlesJson, categoriesJson, rbacJson, usersJson, subsJson, adsJson, heroJson, paywallJson, seriesJson, memberOrdersJson, memberPlansJson] =
         await Promise.all([
-          statsRes.json(),
-          articlesRes.json(),
-          categoriesRes.json(),
-          rbacRes.json(),
-          usersRes ? usersRes.json() : Promise.resolve({ data: [] }),
-          subsRes ? subsRes.json() : Promise.resolve({ data: [] }),
-          adsRes ? adsRes.json() : Promise.resolve({ data: [] }),
-          heroRes.ok ? heroRes.json() : Promise.resolve({ data: null }),
-          paywallRes.ok ? paywallRes.json() : Promise.resolve(null),
-          seriesRes && seriesRes.ok ? seriesRes.json() : Promise.resolve({ data: [] }),
-          memberOrdersRes && memberOrdersRes.ok ? memberOrdersRes.json() : Promise.resolve({ data: [] }),
-          memberPlansRes && memberPlansRes.ok ? memberPlansRes.json() : Promise.resolve({ data: [] }),
+          safeJson(statsRes),
+          safeJson(articlesRes),
+          safeJson(categoriesRes),
+          safeJson(rbacRes),
+          safeJson(usersRes),
+          safeJson(subsRes),
+          safeJson(adsRes),
+          heroRes.ok ? safeJson(heroRes) : Promise.resolve({ data: null }),
+          paywallRes.ok ? safeJson(paywallRes) : Promise.resolve(null),
+          seriesRes && seriesRes.ok ? safeJson(seriesRes) : Promise.resolve({ data: [] }),
+          memberOrdersRes && memberOrdersRes.ok ? safeJson(memberOrdersRes) : Promise.resolve({ data: [] }),
+          memberPlansRes && memberPlansRes.ok ? safeJson(memberPlansRes) : Promise.resolve({ data: [] }),
         ]);
 
       setStats(statsJson.data || null);
