@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"net/url"
 	"os"
@@ -18,6 +19,7 @@ import (
 
 	"blog-backend/internal/auth"
 	"blog-backend/internal/model"
+	"blog-backend/internal/service"
 	"blog-backend/internal/store"
 )
 
@@ -356,6 +358,10 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
+	}
+
+	if created != nil && created.Status == "published" {
+		h.notifySubscribersNewArticle(r.Context(), created)
 	}
 
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
@@ -1169,6 +1175,9 @@ func (h *APIHandler) AdminReviewArticle(w http.ResponseWriter, r *http.Request) 
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
+	if req.Status == "published" && updated != nil {
+		h.notifySubscribersNewArticle(r.Context(), updated)
+	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    updated,
@@ -1322,9 +1331,181 @@ func (h *APIHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	if service.IsEmailConfigured() && sub != nil {
+		siteURL := service.GetSiteBaseURL()
+		unsubURL := fmt.Sprintf("%s/api/subscribers/unsubscribe?email=%s&token=%s",
+			siteURL, url.QueryEscape(sub.Email), url.QueryEscape(service.SignUnsubscribeToken(sub.Email)))
+		emailCtx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		_ = service.SendEmail(emailCtx, service.EmailMessage{
+			To:      sub.Email,
+			Subject: "Selamat datang di Notifikasi Artikel Polindra Blog",
+			HTML:    service.BuildWelcomeSubscriberHTML(siteURL, unsubURL),
+		})
+		cancel()
+	}
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"data":    sub,
+	})
+}
+
+func (h *APIHandler) notifySubscribersNewArticle(ctx context.Context, art *model.Article) {
+	if art == nil || !service.IsEmailConfigured() {
+		return
+	}
+	subs, err := h.store.ListSubscribers()
+	if err != nil || len(subs) == 0 {
+		return
+	}
+	siteURL := service.GetSiteBaseURL()
+	articleURL := fmt.Sprintf("%s/article/%s", siteURL, url.PathEscape(art.Slug))
+	msgs := make([]service.EmailMessage, 0, len(subs))
+	for _, s := range subs {
+		email := strings.TrimSpace(s.Email)
+		if email == "" {
+			continue
+		}
+		unsubURL := fmt.Sprintf("%s/api/subscribers/unsubscribe?email=%s&token=%s",
+			siteURL, url.QueryEscape(email), url.QueryEscape(service.SignUnsubscribeToken(email)))
+		msgs = append(msgs, service.EmailMessage{
+			To:      email,
+			Subject: "Artikel Baru: " + art.Title,
+			HTML:    service.BuildNewArticleHTML(*art, articleURL, unsubURL),
+		})
+	}
+	if len(msgs) == 0 {
+		return
+	}
+	sendCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_ = service.SendBatchEmails(sendCtx, msgs)
+}
+
+func (h *APIHandler) Unsubscribe(w http.ResponseWriter, r *http.Request) {
+	email := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("email")))
+	token := strings.TrimSpace(r.URL.Query().Get("token"))
+	siteURL := service.GetSiteBaseURL()
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if email == "" || !service.VerifyUnsubscribeToken(email, token) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = fmt.Fprintf(w, `<!doctype html><html lang="id"><body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#101828;"><h2>Tautan tidak valid</h2><p style="color:#475467;">Tautan berhenti berlangganan tidak valid atau sudah rusak.</p><a href="%s" style="display:inline-block;margin-top:16px;padding:10px 20px;background:#0C111D;color:#fff;border-radius:999px;text-decoration:none;">Kembali ke Blog</a></body></html>`, siteURL)
+		return
+	}
+
+	if subs, err := h.store.ListSubscribers(); err == nil {
+		for _, s := range subs {
+			if strings.EqualFold(strings.TrimSpace(s.Email), email) {
+				_ = h.store.DeleteSubscriber(s.ID)
+			}
+		}
+	}
+
+	w.WriteHeader(http.StatusOK)
+	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="id"><body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#101828;"><h2>Berhasil Berhenti Berlangganan</h2><p style="color:#475467;">Email <strong>%s</strong> tidak akan lagi menerima notifikasi artikel terbaru dari Polindra Blog.</p><a href="%s" style="display:inline-block;margin-top:16px;padding:10px 20px;background:#0C111D;color:#fff;border-radius:999px;text-decoration:none;">Kembali ke Polindra Blog</a></body></html>`, email, siteURL)
+}
+
+func generateSixDigitOTP() string {
+	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	if err != nil {
+		return fmt.Sprintf("%06d", time.Now().UnixNano()%1000000)
+	}
+	return fmt.Sprintf("%06d", n.Int64())
+}
+
+func (h *APIHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email string `json:"email"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format permintaan tidak valid"})
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if email == "" || !strings.Contains(email, "@") {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Masukkan alamat email yang valid"})
+		return
+	}
+	if !service.IsEmailConfigured() {
+		h.writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Layanan pengiriman email belum dikonfigurasi oleh Admin (RESEND_API_KEY)"})
+		return
+	}
+
+	user, err := h.store.GetUserByEmail(email)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Email tersebut belum terdaftar"})
+		return
+	}
+	if user.Status == "suspended" {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akun Anda sedang dinonaktifkan oleh Admin"})
+		return
+	}
+
+	otp := generateSixDigitOTP()
+	expUnix := time.Now().Add(15 * time.Minute).Unix()
+	challenge := service.CreateResetChallenge(user.Email, user.PasswordHash, otp, expUnix)
+
+	sendCtx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+	defer cancel()
+	if err := service.SendEmail(sendCtx, service.EmailMessage{
+		To:      user.Email,
+		Subject: "Kode Reset Password Polindra Blog: " + otp,
+		HTML:    service.BuildPasswordResetOTPHTML(user.Name, otp),
+	}); err != nil {
+		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Gagal mengirim email OTP: " + err.Error()})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"challenge":        challenge,
+			"expiresInMinutes": 15,
+		},
+	})
+}
+
+func (h *APIHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email       string `json:"email"`
+		Code        string `json:"code"`
+		NewPassword string `json:"newPassword"`
+		Challenge   string `json:"challenge"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format permintaan reset password tidak valid"})
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	code := strings.TrimSpace(req.Code)
+	if email == "" || len(code) != 6 || len(req.NewPassword) < 6 || strings.TrimSpace(req.Challenge) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email, kode OTP 6 digit, dan password baru minimal 6 karakter wajib diisi"})
+		return
+	}
+
+	user, err := h.store.GetUserByEmail(email)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Akun tidak ditemukan"})
+		return
+	}
+	if err := service.VerifyResetChallenge(req.Challenge, user.Email, user.PasswordHash, code); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
+	newHash, err := auth.HashPassword(req.NewPassword)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memproses password baru"})
+		return
+	}
+	if _, err := h.store.UpdateUser(user.ID, model.UserUpdate{PasswordHash: &newHash}); err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal menyimpan password baru"})
+		return
+	}
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Password berhasil diperbarui. Silakan masuk menggunakan password baru Anda.",
 	})
 }
 
