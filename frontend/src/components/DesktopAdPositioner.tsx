@@ -737,20 +737,58 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
 
       {dest === 'article' ? (
         (() => {
+          const hasTop = value.placements.includes('article_top');
           const hasMid = value.placements.includes('article_middle');
+          const hasBottom = value.placements.includes('article_bottom');
+          const hasSideTop = value.placements.includes('article_sidebar_top');
           const hasSide = value.placements.includes('article_sidebar_middle');
+          const hasSideBottom = value.placements.includes('article_sidebar_bottom');
           const hasSticky = value.placements.includes('bottom_sticky');
-          const mode: 'both' | 'middle' | 'sidebar' =
-            hasMid && hasSide ? 'both' : hasSide ? 'sidebar' : 'middle';
+          const hasCorner = value.placements.includes('desktop_floating_corner');
+          const anySidebar = hasSideTop || hasSide || hasSideBottom;
 
-          const setArticlePreset = (nextMode: 'both' | 'middle' | 'sidebar', includeSticky = hasSticky) => {
+          const isBothPreset = hasMid && hasSide && !hasTop && !hasBottom && !hasSideTop && !hasSideBottom;
+          const isMidPreset = hasMid && !anySidebar && !hasTop && !hasBottom;
+          const isSidePreset = hasSide && !hasMid && !hasTop && !hasBottom && !hasSideTop && !hasSideBottom;
+
+          const ARTICLE_SLOT_OPTIONS: Array<{
+            key: AdPlacement;
+            label: string;
+            group: 'Konten' | 'Sidebar' | 'Sticky & Floating';
+          }> = [
+            { key: 'article_top', label: 'Atas Artikel (Sebelum Isi)', group: 'Konten' },
+            { key: 'article_middle', label: 'Tengah Artikel (Sela Paragraf)', group: 'Konten' },
+            { key: 'article_bottom', label: 'Bawah Artikel (Setelah Isi)', group: 'Konten' },
+            { key: 'article_sidebar_top', label: 'Sidebar Kanan: Atas', group: 'Sidebar' },
+            { key: 'article_sidebar_middle', label: 'Sidebar Kanan: Tengah', group: 'Sidebar' },
+            { key: 'article_sidebar_bottom', label: 'Sidebar Kanan: Bawah', group: 'Sidebar' },
+            { key: 'bottom_sticky', label: 'Banner Sticky Bawah Layar', group: 'Sticky & Floating' },
+            { key: 'desktop_floating_corner', label: 'Pojok Mengambang (Desktop)', group: 'Sticky & Floating' },
+          ];
+
+          const toggleArticleSlot = (slot: AdPlacement) => {
+            const exists = value.placements.includes(slot);
+            const next = exists
+              ? value.placements.filter((p) => p !== slot)
+              : [...value.placements, slot];
+            onChange({
+              useCustomPosition: false,
+              popupBackdrop: false,
+              desktopWidth: '100%',
+              desktopHeight: 'auto',
+              aspectRatio: 'free',
+              placements: next.length > 0 ? next : ['article_middle'],
+            });
+          };
+
+          const setArticlePreset = (nextMode: 'both' | 'middle' | 'sidebar') => {
             const base: AdPlacement[] =
               nextMode === 'both'
                 ? ['article_middle', 'article_sidebar_middle']
                 : nextMode === 'sidebar'
                   ? ['article_sidebar_middle']
                   : ['article_middle'];
-            if (includeSticky) base.push('bottom_sticky');
+            if (hasSticky) base.push('bottom_sticky');
             onChange({
               useCustomPosition: false,
               popupBackdrop: false,
@@ -763,73 +801,110 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
 
           return (
             <div className="space-y-4">
-              {/* 3 Kartu Pilihan Posisi Simpel */}
+              {/* 3 Kartu Preset Cepat */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {[
                   {
                     id: 'both' as const,
+                    active: isBothPreset,
                     title: 'Otomatis: Tengah + Sidebar',
                     desc: 'Direkomendasikan. Sistem menempatkan iklan secara bergantian di tengah artikel atau sidebar kanan tanpa duplikasi.',
                   },
                   {
                     id: 'middle' as const,
+                    active: isMidPreset,
                     title: 'Tengah Isi Artikel',
                     desc: 'Muncul sebagai kartu rekomendasi mitra di sela paragraf bacaan (otomatis responsif di HP & Laptop).',
                   },
                   {
                     id: 'sidebar' as const,
+                    active: isSidePreset,
                     title: 'Sidebar Kanan Artikel',
                     desc: 'Muncul rapi di panel kanan pembaca di atas bagian Artikel Terkait.',
                   },
-                ].map((opt) => {
-                  const active = mode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setArticlePreset(opt.id)}
-                      className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
-                        active
-                          ? 'border-[#101828] bg-[#101828] text-white shadow-xs'
-                          : 'border-[#EAECF0] bg-[#F9FAFB] text-[#101828] hover:border-[#D0D5DD]'
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setArticlePreset(opt.id)}
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      opt.active
+                        ? 'border-[#101828] bg-[#101828] text-white shadow-xs'
+                        : 'border-[#EAECF0] bg-[#F9FAFB] text-[#101828] hover:border-[#D0D5DD]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold flex items-center justify-between gap-2">
+                      <span>{opt.title}</span>
+                      {opt.active && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/15 text-white">
+                          Aktif
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className={`text-[11px] mt-1 leading-relaxed ${
+                        opt.active ? 'text-slate-300' : 'text-[#667085]'
                       }`}
                     >
-                      <div className="text-xs font-bold flex items-center justify-between gap-2">
-                        <span>{opt.title}</span>
-                        {active && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/15 text-white">
-                            Aktif
-                          </span>
-                        )}
-                      </div>
-                      <p
-                        className={`text-[11px] mt-1 leading-relaxed ${
-                          active ? 'text-slate-300' : 'text-[#667085]'
-                        }`}
-                      >
-                        {opt.desc}
-                      </p>
-                    </button>
-                  );
-                })}
+                      {opt.desc}
+                    </p>
+                  </button>
+                ))}
               </div>
 
-              {/* Opsi Tambahan Ringkas + Filter Kategori/Artikel */}
-              <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3.5 space-y-3 text-xs">
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="inline-flex items-center gap-2 font-semibold text-[#344054] cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={hasSticky}
-                      onChange={(e) => setArticlePreset(mode, e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#101828]"
-                    />
-                    <span>Tambahkan Banner Tipis Sticky di Bawah Layar (Opsional)</span>
-                  </label>
+              {/* Pilihan Slot Lengkap (Multi-Pilih Semua Area Artikel) */}
+              <div className="rounded-xl border border-[#EAECF0] bg-white p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#101828]">
+                    Pilih Slot Spesifik di Halaman Artikel (Bisa Pilih Lebih dari 1)
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#667085]">
+                    {value.placements.length} slot dipilih
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {ARTICLE_SLOT_OPTIONS.map((slot) => {
+                    const checked = value.placements.includes(slot.key);
+                    return (
+                      <button
+                        key={slot.key}
+                        type="button"
+                        onClick={() => toggleArticleSlot(slot.key)}
+                        className={`px-3 py-2 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2 ${
+                          checked
+                            ? 'border-[#101828] bg-[#F2F4F7] text-[#101828]'
+                            : 'border-[#EAECF0] bg-[#F9FAFB] text-[#475467] hover:border-[#D0D5DD]'
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] font-bold shrink-0 ${
+                            checked
+                              ? 'bg-[#101828] border-[#101828] text-white'
+                              : 'bg-white border-[#D0D5DD]'
+                          }`}
+                        >
+                          {checked ? '✓' : ''}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-[10px] uppercase tracking-wider font-semibold text-[#667085]">
+                            {slot.group}
+                          </span>
+                          <span className="block text-[11px] font-semibold leading-snug">
+                            {slot.label}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-                  {hasMid && (
+              {/* Opsi Paragraf + Filter Kategori/Artikel */}
+              <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3.5 space-y-3 text-xs">
+                {hasMid && (
+                  <div className="flex flex-wrap items-center gap-4">
                     <label className="inline-flex items-center gap-2 font-semibold text-[#344054]">
-                      <span>Muncul setelah paragraf ke-</span>
+                      <span>Iklan tengah muncul setelah paragraf ke-</span>
                       <input
                         type="number"
                         min={1}
@@ -841,8 +916,8 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                         className="w-16 min-h-[34px] px-2 py-1 text-xs bg-white border border-[#D0D5DD] rounded-lg outline-none focus:border-[#101828]"
                       />
                     </label>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 {renderCategoryAndArticleTargeting()}
               </div>
@@ -859,22 +934,17 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                     </span>
                   </div>
                   <span className="font-mono text-slate-400 hidden sm:inline">
-                    POV Laptop •{' '}
-                    {mode === 'both'
-                      ? 'Tengah + Sidebar'
-                      : mode === 'sidebar'
-                        ? 'Sidebar Kanan'
-                        : 'Tengah Artikel'}
+                    POV Laptop • {value.placements.length} slot aktif
                   </span>
                 </div>
 
                 {/* 16:9 Laptop Screen */}
-                <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-white border border-slate-700/50 p-[4%] flex flex-col gap-[3%] select-none">
+                <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-white border border-slate-700/50 p-[3.5%] flex flex-col gap-[2.5%] select-none">
                   {/* Top Navbar Skeleton */}
-                  <div className="h-[8%] w-[68%] mx-auto rounded-full border border-[#EAECF0] bg-white shadow-2xs flex items-center justify-between px-3 shrink-0">
+                  <div className="h-[7%] w-[68%] mx-auto rounded-full border border-[#EAECF0] bg-white shadow-2xs flex items-center justify-between px-3 shrink-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#101828]" />
-                      <span className="h-2 w-12 rounded bg-[#101828]/80" />
+                      <span className="w-2 h-2 rounded-full bg-[#101828]" />
+                      <span className="h-1.5 w-12 rounded bg-[#101828]/80" />
                     </div>
                     <div className="flex gap-2">
                       <span className="h-1.5 w-8 rounded bg-slate-200" />
@@ -884,20 +954,34 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                   </div>
 
                   {/* Article 2-Column Layout */}
-                  <div className="flex-1 min-h-0 grid grid-cols-12 gap-[4%]">
+                  <div className="flex-1 min-h-0 grid grid-cols-12 gap-[3.5%]">
                     {/* Left: Article Content Column */}
-                    <div className="col-span-8 flex flex-col gap-1.5 min-h-0">
-                      <div className="h-3 w-3/4 rounded bg-slate-800/80 shrink-0" />
-                      <div className="h-2 w-1/3 rounded bg-slate-300 shrink-0" />
-                      <div className="h-[22%] w-full rounded-lg bg-slate-200/80 shrink-0" />
+                    <div className="col-span-8 flex flex-col gap-1 min-h-0 justify-between">
+                      <div className="space-y-1 shrink-0">
+                        <div className="h-2.5 w-3/4 rounded bg-slate-800/80" />
+                        <div className="h-1.5 w-1/3 rounded bg-slate-300" />
+                      </div>
+
+                      {hasTop && (
+                        <div className="rounded-md border border-[#0C111D] bg-[#F9FAFB] px-2 py-1 flex items-center justify-between gap-2 shrink-0">
+                          <span className="text-[8px] font-bold text-[#101828] truncate">
+                            [Atas Artikel] {value.title || 'Banner Atas Artikel'}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                            {value.ctaText || 'Buka'}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="h-[18%] w-full rounded-lg bg-slate-200/80 shrink-0" />
                       <div className="space-y-1 shrink-0">
                         <div className="h-1.5 w-full rounded bg-slate-200" />
                         <div className="h-1.5 w-11/12 rounded bg-slate-200" />
                       </div>
 
                       {hasMid ? (
-                        <div className="rounded-lg border-2 border-[#0C111D] bg-[#F9FAFB] overflow-hidden flex items-stretch shadow-sm my-0.5 shrink-0">
-                          <div className="w-[28%] bg-[#0C111D] shrink-0 overflow-hidden flex items-center justify-center">
+                        <div className="rounded-lg border-2 border-[#0C111D] bg-[#F9FAFB] overflow-hidden flex items-stretch shadow-sm shrink-0">
+                          <div className="w-[26%] bg-[#0C111D] shrink-0 overflow-hidden flex items-center justify-center">
                             {value.imageUrl ? (
                               <img
                                 src={value.imageUrl}
@@ -911,13 +995,13 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                           <div className="p-1.5 flex-1 min-w-0 flex flex-col justify-between bg-white">
                             <div>
                               <div className="text-[7px] font-bold uppercase tracking-wider text-[#667085]">
-                                Rekomendasi Mitra • Sponsored
+                                Tengah Artikel • Sponsored
                               </div>
                               <div className="text-[10px] font-bold text-[#101828] truncate">
                                 {value.title || 'Judul promo iklan Anda'}
                               </div>
                             </div>
-                            <div className="flex items-center justify-between gap-1 mt-1">
+                            <div className="flex items-center justify-between gap-1 mt-0.5">
                               <span className="text-[8px] font-mono text-[#98A2B3] truncate">
                                 {(value.targetUrl || 'https://mitra.id').replace(/^https?:\/\//, '')}
                               </span>
@@ -934,18 +1018,35 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                         </div>
                       )}
 
-                      <div className="space-y-1 flex-1">
+                      <div className="space-y-1 shrink-0">
                         <div className="h-1.5 w-full rounded bg-slate-200" />
                         <div className="h-1.5 w-4/5 rounded bg-slate-200" />
                       </div>
+
+                      {hasBottom && (
+                        <div className="rounded-md border border-[#0C111D] bg-[#F9FAFB] px-2 py-1 flex items-center justify-between gap-2 shrink-0">
+                          <span className="text-[8px] font-bold text-[#101828] truncate">
+                            [Bawah Artikel] {value.title || 'Banner Bawah Artikel'}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                            {value.ctaText || 'Buka'}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Right: Sidebar Column */}
-                    <div className="col-span-4 flex flex-col gap-2 min-h-0">
+                    <div className="col-span-4 flex flex-col gap-1.5 min-h-0">
+                      {hasSideTop && (
+                        <div className="rounded-md border border-[#0C111D] bg-white px-2 py-1 text-[8px] font-bold text-[#101828] truncate shrink-0">
+                          [Sidebar Atas] {value.title || 'Iklan Sidebar Atas'}
+                        </div>
+                      )}
+
                       {hasSide ? (
                         <div className="rounded-lg border-2 border-[#0C111D] bg-white overflow-hidden shadow-sm shrink-0">
-                          <div className="px-2 py-1 bg-[#F9FAFB] border-b border-[#EAECF0] text-[7px] font-bold uppercase tracking-wider text-[#667085]">
-                            Sponsored • Iklan Mitra
+                          <div className="px-2 py-0.5 bg-[#F9FAFB] border-b border-[#EAECF0] text-[7px] font-bold uppercase tracking-wider text-[#667085]">
+                            Sidebar Tengah • Sponsored
                           </div>
                           <div className="aspect-[16/9] w-full bg-[#0C111D] overflow-hidden flex items-center justify-center">
                             {value.imageUrl ? (
@@ -958,7 +1059,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                               <span className="text-[8px] text-slate-400">Gambar</span>
                             )}
                           </div>
-                          <div className="p-1.5 space-y-1">
+                          <div className="p-1.5 space-y-0.5">
                             <div className="text-[9px] font-bold text-[#101828] truncate">
                               {value.title || 'Judul promo iklan Anda'}
                             </div>
@@ -968,28 +1069,46 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                           </div>
                         </div>
                       ) : (
-                        <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-2 text-[8px] text-slate-400 text-center">
-                          Sidebar Artikel
-                        </div>
+                        !hasSideTop && !hasSideBottom && (
+                          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-2 text-[8px] text-slate-400 text-center">
+                            Sidebar Artikel
+                          </div>
+                        )
                       )}
 
-                      <div className="flex-1 rounded-lg bg-slate-100/80 border border-slate-200/70 p-2 space-y-1.5">
-                        <div className="h-2 w-1/2 rounded bg-slate-300" />
+                      <div className="flex-1 rounded-lg bg-slate-100/80 border border-slate-200/70 p-2 space-y-1 min-h-0">
+                        <div className="h-1.5 w-1/2 rounded bg-slate-300" />
                         <div className="h-1.5 w-full rounded bg-slate-200" />
                         <div className="h-1.5 w-4/5 rounded bg-slate-200" />
                       </div>
+
+                      {hasSideBottom && (
+                        <div className="rounded-md border border-[#0C111D] bg-white px-2 py-1 text-[8px] font-bold text-[#101828] truncate shrink-0">
+                          [Sidebar Bawah] {value.title || 'Iklan Sidebar Bawah'}
+                        </div>
+                      )}
                     </div>
                   </div>
 
                   {/* Optional Bottom Sticky Bar Preview */}
                   {hasSticky && (
-                    <div className="h-[10%] w-full rounded-lg border-2 border-[#0C111D] bg-[#0C111D] text-white px-2.5 flex items-center justify-between gap-2 shrink-0">
+                    <div className="h-[9%] w-full rounded-lg border-2 border-[#0C111D] bg-[#0C111D] text-white px-2.5 flex items-center justify-between gap-2 shrink-0">
                       <span className="text-[9px] font-semibold truncate">
                         {value.title || 'Banner Sticky Bawah Layar'}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-white text-[#101828] text-[8px] font-bold shrink-0">
                         {value.ctaText || 'Kunjungi Mitra'}
                       </span>
+                    </div>
+                  )}
+
+                  {/* Optional Floating Corner Preview */}
+                  {hasCorner && (
+                    <div className="absolute bottom-3 right-3 w-[24%] rounded-lg border-2 border-[#0C111D] bg-white shadow-md p-1.5 space-y-0.5">
+                      <div className="text-[7px] font-bold uppercase text-[#667085]">Floating Pojok</div>
+                      <div className="text-[8px] font-bold text-[#101828] truncate">
+                        {value.title || 'Iklan Mengambang'}
+                      </div>
                     </div>
                   )}
                 </div>
