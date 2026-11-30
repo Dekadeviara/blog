@@ -13,6 +13,9 @@ import (
 
 func defaultMidtransSettings() model.MidtransSettings {
 	envGoogleClientID := strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID"))
+	if envGoogleClientID == "" {
+		envGoogleClientID = "505813221713-3b4a0g27cupv8h23sm1rsotb3qfq5u1h.apps.googleusercontent.com"
+	}
 	return model.MidtransSettings{
 		MerchantID:         "G098935550",
 		ClientKey:          "SB-Mid-client-m5l0_wQCmxM0mOBG",
