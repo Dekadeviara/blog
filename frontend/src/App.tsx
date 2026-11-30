@@ -56,7 +56,11 @@ export default function App() {
   const [directArticle, setDirectArticle] = useState<Article | null>(null);
   const [seriesParts, setSeriesParts] = useState<SeriesPartSummary[]>([]);
   const [articleLoading, setArticleLoading] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.location.pathname.startsWith('/article/')
+    () =>
+      typeof window !== 'undefined' &&
+      (window.location.pathname.startsWith('/article/') ||
+        window.location.pathname.startsWith('/blog/') ||
+        window.location.pathname.startsWith('/articles/'))
   );
   const [articleFetchError, setArticleFetchError] = useState<string | null>(null);
   const [articleRetryNonce, setArticleRetryNonce] = useState(0);
@@ -163,13 +167,24 @@ export default function App() {
   // Sync with browser back/forward buttons
   useEffect(() => {
     const handlePopState = () => {
-      setCurrentRoute(window.location.pathname);
+      const nextPath = window.location.pathname;
+      if (extractArticleSlug(nextPath)) {
+        setArticleLoading(true);
+        setDirectArticle(null);
+        setArticleFetchError(null);
+      }
+      setCurrentRoute(nextPath);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   const navigate = (path: string) => {
+    if (extractArticleSlug(path)) {
+      setArticleLoading(true);
+      setDirectArticle(null);
+      setArticleFetchError(null);
+    }
     if (window.location.pathname !== path) {
       window.history.pushState({}, '', path);
     }
@@ -352,6 +367,9 @@ export default function App() {
   const handleSelectArticle = (slug: string) => {
     setPopularActive(false);
     setSelectedArticleSlug(slug);
+    setDirectArticle(null);
+    setArticleFetchError(null);
+    setArticleLoading(true);
     navigate(`/article/${slug}`);
   };
 
