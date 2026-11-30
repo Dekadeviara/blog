@@ -763,6 +763,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
               articles={articles}
               value={{
                 imageUrl: form.imageUrl,
+                mobileImageUrl: form.mobileImageUrl,
                 title: form.title,
                 targetUrl: form.targetUrl,
                 ctaText: form.ctaText,

@@ -17,6 +17,7 @@ export type AspectRatioOption = 'free' | '1:1' | '16:9' | '4:3' | '9:16';
 
 export interface DesktopPositionerValue {
   imageUrl: string;
+  mobileImageUrl?: string;
   title: string;
   targetUrl: string;
   ctaText: string;
@@ -747,6 +748,11 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
           const hasSideBottom = value.placements.includes('article_sidebar_bottom');
           const hasSticky = value.placements.includes('bottom_sticky');
           const hasCorner = value.placements.includes('desktop_floating_corner');
+          const previewImg =
+            povMode === 'mobile' && value.mobileImageUrl?.trim()
+              ? value.mobileImageUrl
+              : value.imageUrl;
+          const fitClass = value.objectFit === 'contain' ? 'object-contain' : 'object-cover';
 
           const ARTICLE_SLOT_OPTIONS: Array<{
             key: AdPlacement;
@@ -904,13 +910,22 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                         </div>
 
                         {hasTop && (
-                          <div className="rounded-md border border-[#0C111D] bg-[#F9FAFB] px-2 py-1 flex items-center justify-between gap-1 shrink-0">
-                            <span className="text-[8px] font-bold text-[#101828] truncate">
-                              [Atas] {value.title || 'Banner Atas'}
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
-                              {value.ctaText || 'Buka'}
-                            </span>
+                          <div className="rounded-lg border-2 border-[#0C111D] bg-white overflow-hidden shrink-0">
+                            <div className="h-10 bg-[#0C111D] overflow-hidden flex items-center justify-center">
+                              {previewImg ? (
+                                <img src={previewImg} alt={value.title || 'Banner Atas'} className={`w-full h-full ${fitClass}`} />
+                              ) : (
+                                <span className="text-[7px] text-slate-400">Gambar Atas</span>
+                              )}
+                            </div>
+                            <div className="px-2 py-1 flex items-center justify-between gap-1">
+                              <span className="text-[8px] font-bold text-[#101828] truncate">
+                                {value.title || 'Banner Atas Artikel'}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                                {value.ctaText || 'Buka'}
+                              </span>
+                            </div>
                           </div>
                         )}
 
@@ -923,11 +938,11 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                         {hasMid && (
                           <div className="rounded-lg border-2 border-[#0C111D] bg-white overflow-hidden shadow-xs shrink-0">
                             <div className="h-16 bg-[#0C111D] overflow-hidden flex items-center justify-center">
-                              {value.imageUrl ? (
+                              {previewImg ? (
                                 <img
-                                  src={value.imageUrl}
+                                  src={previewImg}
                                   alt={value.title || 'Preview HP'}
-                                  className="w-full h-full object-cover"
+                                  className={`w-full h-full ${fitClass}`}
                                 />
                               ) : (
                                 <span className="text-[8px] text-slate-400">Gambar</span>
@@ -953,13 +968,22 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                         </div>
 
                         {hasBottom && (
-                          <div className="rounded-md border border-[#0C111D] bg-[#F9FAFB] px-2 py-1 flex items-center justify-between gap-1 shrink-0">
-                            <span className="text-[8px] font-bold text-[#101828] truncate">
-                              [Bawah] {value.title || 'Banner Bawah'}
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
-                              {value.ctaText || 'Buka'}
-                            </span>
+                          <div className="rounded-lg border-2 border-[#0C111D] bg-white overflow-hidden shrink-0">
+                            <div className="h-10 bg-[#0C111D] overflow-hidden flex items-center justify-center">
+                              {previewImg ? (
+                                <img src={previewImg} alt={value.title || 'Banner Bawah'} className={`w-full h-full ${fitClass}`} />
+                              ) : (
+                                <span className="text-[7px] text-slate-400">Gambar Bawah</span>
+                              )}
+                            </div>
+                            <div className="px-2 py-1 flex items-center justify-between gap-1">
+                              <span className="text-[8px] font-bold text-[#101828] truncate">
+                                {value.title || 'Banner Bawah Artikel'}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                                {value.ctaText || 'Buka'}
+                              </span>
+                            </div>
                           </div>
                         )}
 
@@ -970,23 +994,38 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                               Area Sidebar (Di HP turun ke bawah)
                             </div>
                             {hasSideTop && (
-                              <div className="rounded border border-[#0C111D] px-2 py-1 text-[8px] font-bold text-[#101828] truncate">
-                                [Sidebar Atas] {value.title || 'Iklan Sidebar Atas'}
+                              <div className="rounded-lg border border-[#0C111D] overflow-hidden bg-white">
+                                {previewImg && (
+                                  <img src={previewImg} alt={value.title || 'Sidebar Atas'} className={`w-full h-10 bg-[#0C111D] ${fitClass}`} />
+                                )}
+                                <div className="px-2 py-1 text-[8px] font-bold text-[#101828] truncate">
+                                  [Sidebar Atas] {value.title || 'Iklan Sidebar Atas'}
+                                </div>
                               </div>
                             )}
                             {hasSide && (
-                              <div className="rounded-lg border border-[#0C111D] p-1.5 flex items-center justify-between gap-2">
-                                <span className="text-[8px] font-bold text-[#101828] truncate">
-                                  [Sidebar Tengah] {value.title || 'Iklan Sidebar'}
-                                </span>
-                                <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
-                                  {value.ctaText || 'Buka'}
-                                </span>
+                              <div className="rounded-lg border border-[#0C111D] overflow-hidden bg-white">
+                                {previewImg && (
+                                  <img src={previewImg} alt={value.title || 'Sidebar Tengah'} className={`w-full h-12 bg-[#0C111D] ${fitClass}`} />
+                                )}
+                                <div className="p-1.5 flex items-center justify-between gap-2">
+                                  <span className="text-[8px] font-bold text-[#101828] truncate">
+                                    {value.title || 'Iklan Sidebar'}
+                                  </span>
+                                  <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                                    {value.ctaText || 'Buka'}
+                                  </span>
+                                </div>
                               </div>
                             )}
                             {hasSideBottom && (
-                              <div className="rounded border border-[#0C111D] px-2 py-1 text-[8px] font-bold text-[#101828] truncate">
-                                [Sidebar Bawah] {value.title || 'Iklan Sidebar Bawah'}
+                              <div className="rounded-lg border border-[#0C111D] overflow-hidden bg-white">
+                                {previewImg && (
+                                  <img src={previewImg} alt={value.title || 'Sidebar Bawah'} className={`w-full h-10 bg-[#0C111D] ${fitClass}`} />
+                                )}
+                                <div className="px-2 py-1 text-[8px] font-bold text-[#101828] truncate">
+                                  [Sidebar Bawah] {value.title || 'Iklan Sidebar Bawah'}
+                                </div>
                               </div>
                             )}
                           </div>
@@ -1039,11 +1078,14 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                       </div>
 
                       {hasTop && (
-                        <div className="rounded-md border border-[#0C111D] bg-[#F9FAFB] px-2 py-1 flex items-center justify-between gap-2 shrink-0">
-                          <span className="text-[8px] font-bold text-[#101828] truncate">
+                        <div className="rounded-md border border-[#0C111D] bg-white overflow-hidden flex items-center gap-2 shrink-0">
+                          {previewImg && (
+                            <img src={previewImg} alt={value.title || 'Atas Artikel'} className={`w-14 h-7 bg-[#0C111D] shrink-0 ${fitClass}`} />
+                          )}
+                          <span className="text-[8px] font-bold text-[#101828] truncate flex-1 px-1">
                             [Atas Artikel] {value.title || 'Banner Atas Artikel'}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                          <span className="mr-1.5 px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
                             {value.ctaText || 'Buka'}
                           </span>
                         </div>
@@ -1058,11 +1100,11 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                       {hasMid ? (
                         <div className="rounded-lg border-2 border-[#0C111D] bg-[#F9FAFB] overflow-hidden flex items-stretch shadow-sm shrink-0">
                           <div className="w-[26%] bg-[#0C111D] shrink-0 overflow-hidden flex items-center justify-center">
-                            {value.imageUrl ? (
+                            {previewImg ? (
                               <img
-                                src={value.imageUrl}
+                                src={previewImg}
                                 alt={value.title || 'Preview Iklan'}
-                                className="w-full h-full object-cover"
+                                className={`w-full h-full ${fitClass}`}
                               />
                             ) : (
                               <span className="text-[8px] text-slate-400 px-1 text-center">Gambar</span>
@@ -1100,11 +1142,14 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                       </div>
 
                       {hasBottom && (
-                        <div className="rounded-md border border-[#0C111D] bg-[#F9FAFB] px-2 py-1 flex items-center justify-between gap-2 shrink-0">
-                          <span className="text-[8px] font-bold text-[#101828] truncate">
+                        <div className="rounded-md border border-[#0C111D] bg-white overflow-hidden flex items-center gap-2 shrink-0">
+                          {previewImg && (
+                            <img src={previewImg} alt={value.title || 'Bawah Artikel'} className={`w-14 h-7 bg-[#0C111D] shrink-0 ${fitClass}`} />
+                          )}
+                          <span className="text-[8px] font-bold text-[#101828] truncate flex-1 px-1">
                             [Bawah Artikel] {value.title || 'Banner Bawah Artikel'}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                          <span className="mr-1.5 px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
                             {value.ctaText || 'Buka'}
                           </span>
                         </div>
@@ -1114,8 +1159,13 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                     {/* Right: Sidebar Column */}
                     <div className="col-span-4 flex flex-col gap-1.5 min-h-0">
                       {hasSideTop && (
-                        <div className="rounded-md border border-[#0C111D] bg-white px-2 py-1 text-[8px] font-bold text-[#101828] truncate shrink-0">
-                          [Sidebar Atas] {value.title || 'Iklan Sidebar Atas'}
+                        <div className="rounded-md border border-[#0C111D] bg-white overflow-hidden shrink-0">
+                          {previewImg && (
+                            <img src={previewImg} alt={value.title || 'Sidebar Atas'} className={`w-full h-7 bg-[#0C111D] ${fitClass}`} />
+                          )}
+                          <div className="px-2 py-0.5 text-[8px] font-bold text-[#101828] truncate">
+                            [Sidebar Atas] {value.title || 'Iklan Sidebar Atas'}
+                          </div>
                         </div>
                       )}
 
@@ -1125,11 +1175,11 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                             Sidebar Tengah • Sponsored
                           </div>
                           <div className="aspect-[16/9] w-full bg-[#0C111D] overflow-hidden flex items-center justify-center">
-                            {value.imageUrl ? (
+                            {previewImg ? (
                               <img
-                                src={value.imageUrl}
+                                src={previewImg}
                                 alt={value.title || 'Preview Sidebar'}
-                                className="w-full h-full object-cover"
+                                className={`w-full h-full ${fitClass}`}
                               />
                             ) : (
                               <span className="text-[8px] text-slate-400">Gambar</span>
@@ -1159,8 +1209,13 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                       </div>
 
                       {hasSideBottom && (
-                        <div className="rounded-md border border-[#0C111D] bg-white px-2 py-1 text-[8px] font-bold text-[#101828] truncate shrink-0">
-                          [Sidebar Bawah] {value.title || 'Iklan Sidebar Bawah'}
+                        <div className="rounded-md border border-[#0C111D] bg-white overflow-hidden shrink-0">
+                          {previewImg && (
+                            <img src={previewImg} alt={value.title || 'Sidebar Bawah'} className={`w-full h-7 bg-[#0C111D] ${fitClass}`} />
+                          )}
+                          <div className="px-2 py-0.5 text-[8px] font-bold text-[#101828] truncate">
+                            [Sidebar Bawah] {value.title || 'Iklan Sidebar Bawah'}
+                          </div>
                         </div>
                       )}
                     </div>
