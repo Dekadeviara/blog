@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   Laptop,
+  Smartphone,
   Maximize2,
   MousePointerClick,
   Crosshair,
@@ -244,6 +245,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
   const zoneRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const [dest, setDest] = useState<TargetDestination>(() => inferDestination(value.placements));
+  const [povMode, setPovMode] = useState<'laptop' | 'mobile'>('laptop');
   const [isDragging, setIsDragging] = useState(false);
   const [isResizing, setIsResizing] = useState(false);
   const [hoveredDropZone, setHoveredDropZone] = useState<AdPlacement | null>(null);
@@ -848,9 +850,9 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                 {renderCategoryAndArticleTargeting()}
               </div>
 
-              {/* Pratinjau POV Laptop di Halaman Artikel */}
+              {/* Pratinjau POV Laptop / HP di Halaman Artikel */}
               <div className="rounded-2xl bg-[#1D2939] p-2 sm:p-3 shadow-lg border border-[#344054]">
-                <div className="flex items-center justify-between px-2 pb-2 text-[10px] text-slate-300">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 text-[10px] text-slate-300">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-rose-400/80" />
                     <span className="w-2 h-2 rounded-full bg-amber-400/80" />
@@ -859,12 +861,160 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                       polindrablog.id/article/contoh-artikel
                     </span>
                   </div>
-                  <span className="font-mono text-slate-400 hidden sm:inline">
-                    POV Laptop • {value.placements.length} slot aktif
-                  </span>
+                  <div className="inline-flex items-center gap-1 bg-slate-800/90 p-0.5 rounded-lg border border-slate-700">
+                    <button
+                      type="button"
+                      onClick={() => setPovMode('laptop')}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold cursor-pointer transition-colors ${
+                        povMode === 'laptop' ? 'bg-white text-[#101828]' : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <Laptop className="w-3 h-3" />
+                      <span>POV Laptop</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPovMode('mobile')}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold cursor-pointer transition-colors ${
+                        povMode === 'mobile' ? 'bg-white text-[#101828]' : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <Smartphone className="w-3 h-3" />
+                      <span>POV HP</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* 16:9 Laptop Screen */}
+                {povMode === 'mobile' ? (
+                  <div className="py-2 flex justify-center">
+                    <div className="w-[240px] sm:w-[270px] rounded-[24px] bg-[#0C111D] p-2 border-2 border-slate-700 shadow-xl">
+                      <div className="w-14 h-1.5 rounded-full bg-slate-700 mx-auto mb-2" />
+                      <div className="relative rounded-[16px] bg-white overflow-hidden p-2.5 flex flex-col gap-2 min-h-[420px] select-none">
+                        {/* Mobile Navbar */}
+                        <div className="h-6 rounded-full border border-[#EAECF0] px-2.5 flex items-center justify-between shrink-0">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#101828]" />
+                          <span className="h-1.5 w-14 rounded bg-slate-200" />
+                          <span className="w-3 h-2 rounded bg-slate-300" />
+                        </div>
+
+                        {/* Mobile Article Header */}
+                        <div className="space-y-1 shrink-0">
+                          <div className="h-2.5 w-5/6 rounded bg-slate-800/80" />
+                          <div className="h-1.5 w-1/2 rounded bg-slate-300" />
+                        </div>
+
+                        {hasTop && (
+                          <div className="rounded-md border border-[#0C111D] bg-[#F9FAFB] px-2 py-1 flex items-center justify-between gap-1 shrink-0">
+                            <span className="text-[8px] font-bold text-[#101828] truncate">
+                              [Atas] {value.title || 'Banner Atas'}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                              {value.ctaText || 'Buka'}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="h-14 rounded-lg bg-slate-200/80 shrink-0" />
+                        <div className="space-y-1 shrink-0">
+                          <div className="h-1.5 w-full rounded bg-slate-200" />
+                          <div className="h-1.5 w-11/12 rounded bg-slate-200" />
+                        </div>
+
+                        {hasMid && (
+                          <div className="rounded-lg border-2 border-[#0C111D] bg-white overflow-hidden shadow-xs shrink-0">
+                            <div className="h-16 bg-[#0C111D] overflow-hidden flex items-center justify-center">
+                              {value.imageUrl ? (
+                                <img
+                                  src={value.imageUrl}
+                                  alt={value.title || 'Preview HP'}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-[8px] text-slate-400">Gambar</span>
+                              )}
+                            </div>
+                            <div className="p-1.5 space-y-1">
+                              <div className="text-[7px] font-bold uppercase text-[#667085]">
+                                Tengah Artikel • Sponsored
+                              </div>
+                              <div className="text-[9px] font-bold text-[#101828] truncate">
+                                {value.title || 'Judul promo iklan Anda'}
+                              </div>
+                              <div className="w-full py-0.5 rounded-full bg-[#0C111D] text-white text-[8px] font-semibold text-center">
+                                {value.ctaText || 'Kunjungi Mitra'}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="space-y-1 shrink-0">
+                          <div className="h-1.5 w-full rounded bg-slate-200" />
+                          <div className="h-1.5 w-4/5 rounded bg-slate-200" />
+                        </div>
+
+                        {hasBottom && (
+                          <div className="rounded-md border border-[#0C111D] bg-[#F9FAFB] px-2 py-1 flex items-center justify-between gap-1 shrink-0">
+                            <span className="text-[8px] font-bold text-[#101828] truncate">
+                              [Bawah] {value.title || 'Banner Bawah'}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                              {value.ctaText || 'Buka'}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Sidebar slots stack below content on mobile */}
+                        {(hasSideTop || hasSide || hasSideBottom) && (
+                          <div className="pt-1 border-t border-dashed border-slate-200 space-y-1.5 shrink-0">
+                            <div className="text-[7px] font-semibold text-slate-400 uppercase">
+                              Area Sidebar (Di HP turun ke bawah)
+                            </div>
+                            {hasSideTop && (
+                              <div className="rounded border border-[#0C111D] px-2 py-1 text-[8px] font-bold text-[#101828] truncate">
+                                [Sidebar Atas] {value.title || 'Iklan Sidebar Atas'}
+                              </div>
+                            )}
+                            {hasSide && (
+                              <div className="rounded-lg border border-[#0C111D] p-1.5 flex items-center justify-between gap-2">
+                                <span className="text-[8px] font-bold text-[#101828] truncate">
+                                  [Sidebar Tengah] {value.title || 'Iklan Sidebar'}
+                                </span>
+                                <span className="px-1.5 py-0.5 rounded bg-[#0C111D] text-white text-[7px] font-semibold shrink-0">
+                                  {value.ctaText || 'Buka'}
+                                </span>
+                              </div>
+                            )}
+                            {hasSideBottom && (
+                              <div className="rounded border border-[#0C111D] px-2 py-1 text-[8px] font-bold text-[#101828] truncate">
+                                [Sidebar Bawah] {value.title || 'Iklan Sidebar Bawah'}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {hasCorner && (
+                          <div className="rounded bg-amber-50 border border-amber-200 px-2 py-1 text-[8px] text-amber-800">
+                            Info: Pojok Mengambang hanya tampil di Laptop/Desktop.
+                          </div>
+                        )}
+
+                        <div className="flex-1" />
+
+                        {hasSticky && (
+                          <div className="rounded-md bg-[#0C111D] text-white px-2 py-1 flex items-center justify-between gap-1 shrink-0">
+                            <span className="text-[8px] font-semibold truncate">
+                              {value.title || 'Banner Sticky Bawah'}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded-full bg-white text-[#101828] text-[7px] font-bold shrink-0">
+                              {value.ctaText || 'Buka'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                /* 16:9 Laptop Screen */
                 <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-white border border-slate-700/50 p-[3.5%] flex flex-col gap-[2.5%] select-none">
                   {/* Top Navbar Skeleton */}
                   <div className="h-[7%] w-[68%] mx-auto rounded-full border border-[#EAECF0] bg-white shadow-2xs flex items-center justify-between px-3 shrink-0">
@@ -1038,6 +1188,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                     </div>
                   )}
                 </div>
+                )}
               </div>
             </div>
           );
