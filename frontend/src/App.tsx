@@ -638,20 +638,30 @@ export default function App() {
     currentRoute.startsWith('/reader')
   ) {
     return (
-      <ReaderDashboard
-        token={authToken}
-        currentUser={currentUser}
-        categories={categories}
-        onNavigate={navigate}
-        onLogout={handleLogout}
-        onOpenUpgrade={() => setUpgradeModalOpen(true)}
-        onAdsChanged={fetchActiveAds}
-        onArticlesChanged={() => {
-          fetchArticles(searchQuery, selectedCategory);
-          fetchBannerArticles();
-          fetchCategories();
-        }}
-      />
+      <>
+        <ReaderDashboard
+          token={authToken}
+          currentUser={currentUser}
+          categories={categories}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+          onOpenUpgrade={() => setUpgradeModalOpen(true)}
+          onAdsChanged={fetchActiveAds}
+          onArticlesChanged={() => {
+            fetchArticles(searchQuery, selectedCategory);
+            fetchBannerArticles();
+            fetchCategories();
+          }}
+        />
+        <UpgradePremiumModal
+          isOpen={upgradeModalOpen}
+          authToken={authToken}
+          currentUser={currentUser}
+          onClose={() => setUpgradeModalOpen(false)}
+          onLoginClick={() => navigate('/login')}
+          onUpgraded={handleUserUpgraded}
+        />
+      </>
     );
   }
 
