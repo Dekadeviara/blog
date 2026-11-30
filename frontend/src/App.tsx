@@ -417,6 +417,11 @@ export default function App() {
     setCurrentUser(null);
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(USER_STORAGE_KEY);
+    try {
+      window.google?.accounts?.id?.disableAutoSelect?.();
+    } catch {
+      // ignore
+    }
     if (
       currentRoute.startsWith('/admin') ||
       currentRoute.startsWith('/super-admin') ||

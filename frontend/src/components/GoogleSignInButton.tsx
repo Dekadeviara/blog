@@ -25,6 +25,7 @@ declare global {
               locale?: string;
             }
           ) => void;
+          disableAutoSelect?: () => void;
         };
       };
     };
@@ -147,7 +148,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
               const res = await fetch('/api/auth/google', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ credential }),
+                body: JSON.stringify({ credential, mode }),
               });
               const json = await res.json().catch(() => ({}));
               if (!res.ok || !json?.data?.token || !json?.data?.user) {

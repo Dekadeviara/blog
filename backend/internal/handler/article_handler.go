@@ -694,6 +694,7 @@ func (h *APIHandler) Register(w http.ResponseWriter, r *http.Request) {
 func (h *APIHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Credential string `json:"credential"`
+		Mode       string `json:"mode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format permintaan Google Login tidak valid"})
@@ -703,6 +704,10 @@ func (h *APIHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	if idToken == "" {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Token kredensial Google wajib disertakan"})
 		return
+	}
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	if mode == "" {
+		mode = "login"
 	}
 
 	cfg, _ := h.store.GetMidtransSettings()
@@ -797,6 +802,12 @@ func (h *APIHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	isNewUser := false
 	user, err := h.store.GetUserByEmail(email)
 	if err != nil {
+		if mode == "login" {
+			h.writeJSON(w, http.StatusNotFound, map[string]string{
+				"error": "Akun Google ini belum terdaftar. Silakan daftar terlebih dahulu di halaman Register.",
+			})
+			return
+		}
 		randBytes := make([]byte, 24)
 		_, _ = rand.Read(randBytes)
 		pwHash, hashErr := auth.HashPassword(hex.EncodeToString(randBytes))
@@ -819,6 +830,12 @@ func (h *APIHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		user = created
 		isNewUser = true
 	} else {
+		if mode == "register" {
+			h.writeJSON(w, http.StatusConflict, map[string]string{
+				"error": "Email Google ini sudah terdaftar. Silakan masuk melalui halaman Login.",
+			})
+			return
+		}
 		if user.Status == "suspended" {
 			h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akun Anda sedang dinonaktifkan oleh Admin"})
 			return
