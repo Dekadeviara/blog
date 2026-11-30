@@ -357,30 +357,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setError('');
     try {
       const authHeader = { Authorization: `Bearer ${token}` };
+      const fetchRetry = async (url: string, init?: RequestInit): Promise<Response> => {
+        const res = await fetch(url, init);
+        if (res.status === 503 || res.status === 502) {
+          await new Promise((r) => setTimeout(r, 450));
+          return fetch(url, init);
+        }
+        return res;
+      };
       const [statsRes, articlesRes, categoriesRes, rbacRes, usersRes, subsRes, adsRes, heroRes, paywallRes, seriesRes, memberOrdersRes, memberPlansRes] = await Promise.all([
-        fetch('/api/stats'),
+        fetchRetry('/api/stats'),
         canManageArticles
-          ? fetch('/api/admin/articles', { headers: authHeader })
-          : fetch('/api/articles'),
-        fetch('/api/categories'),
-        fetch('/api/admin/rbac', { headers: authHeader, cache: 'no-store' }),
-        canManageUsers ? fetch('/api/admin/users', { headers: authHeader, cache: 'no-store' }) : Promise.resolve(null),
+          ? fetchRetry('/api/admin/articles', { headers: authHeader })
+          : fetchRetry('/api/articles'),
+        fetchRetry('/api/categories'),
+        fetchRetry('/api/admin/rbac', { headers: authHeader, cache: 'no-store' }),
+        canManageUsers ? fetchRetry('/api/admin/users', { headers: authHeader, cache: 'no-store' }) : Promise.resolve(null),
         canManageSubscribers
-          ? fetch('/api/admin/subscribers', { headers: authHeader })
+          ? fetchRetry('/api/admin/subscribers', { headers: authHeader })
           : Promise.resolve(null),
         canManageAds
-          ? fetch('/api/admin/ads', { headers: authHeader })
+          ? fetchRetry('/api/admin/ads', { headers: authHeader })
           : Promise.resolve(null),
-        fetch('/api/hero-settings'),
-        fetch('/api/settings/paywall'),
+        fetchRetry('/api/hero-settings'),
+        fetchRetry('/api/settings/paywall'),
         canManageArticles
-          ? fetch('/api/admin/series', { headers: authHeader })
+          ? fetchRetry('/api/admin/series', { headers: authHeader })
           : Promise.resolve(null),
         canManageAds
-          ? fetch('/api/admin/membership/orders', { headers: authHeader })
+          ? fetchRetry('/api/admin/membership/orders', { headers: authHeader })
           : Promise.resolve(null),
         canManageAds || canManageUsers
-          ? fetch('/api/admin/membership/plans', { headers: authHeader })
+          ? fetchRetry('/api/admin/membership/plans', { headers: authHeader })
           : Promise.resolve(null),
       ]);
 

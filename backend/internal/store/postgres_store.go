@@ -30,6 +30,7 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	db.SetMaxOpenConns(5)
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxLifetime(2 * time.Minute)
+	db.SetConnMaxIdleTime(30 * time.Second)
 
 	var pingErr error
 	for attempt := 1; attempt <= 3; attempt++ {
@@ -1330,37 +1331,48 @@ func (ps *PostgresStore) ListUsers() ([]model.User, error) {
 }
 
 func (ps *PostgresStore) GetUserByEmail(email string) (*model.User, error) {
-	row := ps.db.QueryRow(`
+	q := `
 		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, created_at, last_login_at
 		FROM users
 		WHERE LOWER(email) = LOWER($1)
 		LIMIT 1
-	`, strings.TrimSpace(email))
-	u, err := scanUser(row)
-	if err != nil {
+	`
+	trimmed := strings.TrimSpace(email)
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		u, err := scanUser(ps.db.QueryRow(q, trimmed))
+		if err == nil {
+			return u, nil
+		}
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errors.New("akun tidak ditemukan")
 		}
-		return nil, err
+		lastErr = err
+		time.Sleep(50 * time.Millisecond)
 	}
-	return u, nil
+	return nil, lastErr
 }
 
 func (ps *PostgresStore) GetUserByID(id string) (*model.User, error) {
-	row := ps.db.QueryRow(`
+	q := `
 		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, created_at, last_login_at
 		FROM users
 		WHERE id = $1
 		LIMIT 1
-	`, id)
-	u, err := scanUser(row)
-	if err != nil {
+	`
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		u, err := scanUser(ps.db.QueryRow(q, id))
+		if err == nil {
+			return u, nil
+		}
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errors.New("akun tidak ditemukan")
 		}
-		return nil, err
+		lastErr = err
+		time.Sleep(50 * time.Millisecond)
 	}
-	return u, nil
+	return nil, lastErr
 }
 
 func (ps *PostgresStore) CreateUser(user model.User) (*model.User, error) {
