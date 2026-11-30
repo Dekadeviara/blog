@@ -3,7 +3,6 @@ import { Eye, EyeOff, Check, ArrowLeft, AlertCircle, X } from 'lucide-react';
 import type { User } from '../types';
 import { getRoleHomePath } from '../types';
 import { GoogleSignInButton } from './GoogleSignInButton';
-import { getSavedAccounts, removeSavedAccount, type SavedAccount } from '../utils/savedAccounts';
 
 interface LoginPageProps {
   onNavigate: (path: string) => void;
@@ -19,7 +18,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
   const [loginSuccess, setLoginSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
-  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>(() => getSavedAccounts());
   const [autofillUnlocked, setAutofillUnlocked] = useState(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
@@ -296,83 +294,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
               <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMessage}</span>
-              </div>
-            )}
-
-            {/* Saved Accounts Quick Switcher */}
-            {savedAccounts.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-[#475467]">
-                    Akun Tersimpan (klik untuk pilih)
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {savedAccounts.map((acc) => {
-                    const isSelected = email.trim().toLowerCase() === acc.email.toLowerCase();
-                    const initial = (acc.name || acc.email).trim().charAt(0).toUpperCase();
-                    return (
-                      <div
-                        key={acc.email}
-                        className={`group inline-flex items-center gap-1.5 pl-1.5 pr-1 py-1 rounded-full border text-xs transition-all ${
-                          isSelected
-                            ? 'bg-[#101828] text-white border-[#101828]'
-                            : 'bg-[#F9FAFB] hover:bg-[#F2F4F7] text-[#344054] border-[#EAECF0]'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAutofillUnlocked(true);
-                            setEmail(acc.email);
-                            setPassword('');
-                            setErrorMessage('');
-                            setTimeout(() => passwordInputRef.current?.focus(), 0);
-                          }}
-                          className="inline-flex items-center gap-1.5 cursor-pointer min-w-0"
-                          title={`Pilih ${acc.email}`}
-                        >
-                          {acc.avatar ? (
-                            <img
-                              src={acc.avatar}
-                              alt={acc.name}
-                              className="w-5 h-5 rounded-full object-cover shrink-0"
-                            />
-                          ) : (
-                            <span
-                              className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                                isSelected ? 'bg-white/20 text-white' : 'bg-[#EAECF0] text-[#344054]'
-                              }`}
-                            >
-                              {initial}
-                            </span>
-                          )}
-                          <span className="font-medium truncate max-w-[140px]">{acc.name}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const updated = removeSavedAccount(acc.email);
-                            setSavedAccounts(updated);
-                            if (isSelected) {
-                              setEmail('');
-                              setPassword('');
-                            }
-                          }}
-                          className={`p-0.5 rounded-full transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'text-white/70 hover:text-white hover:bg-white/15'
-                              : 'text-[#98A2B3] hover:text-[#344054] hover:bg-[#E4E7EC]'
-                          }`}
-                          title={`Hapus ${acc.email} dari daftar`}
-                          aria-label={`Hapus ${acc.email}`}
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
               </div>
             )}
 

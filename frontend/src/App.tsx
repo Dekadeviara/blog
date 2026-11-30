@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Article, Category, User, AdBanner, HeroBannerSettings, SeriesPartSummary } from './types';
 import { hasPermission } from './types';
-import { upsertSavedAccount, removeSavedAccount } from './utils/savedAccounts';
 import { Navbar } from './components/Navbar';
 import { CategoryFilter, type ArticleSortOption } from './components/CategoryFilter';
 import { ArticleCard } from './components/ArticleCard';
@@ -409,16 +408,11 @@ export default function App() {
 
   const [setPasswordModalOpen, setSetPasswordModalOpen] = useState(false);
 
-  const handleAuthSuccess = (token: string, user: User, remember = true, isNewGoogleUser = false) => {
+  const handleAuthSuccess = (token: string, user: User, _remember = true, isNewGoogleUser = false) => {
     setAuthToken(token);
     setCurrentUser(user);
     localStorage.setItem(TOKEN_STORAGE_KEY, token);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-    if (remember) {
-      upsertSavedAccount(user);
-    } else {
-      removeSavedAccount(user.email);
-    }
     if (isNewGoogleUser && user.hasPassword === false) {
       setSetPasswordModalOpen(true);
     }
