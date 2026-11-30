@@ -745,11 +745,6 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
           const hasSideBottom = value.placements.includes('article_sidebar_bottom');
           const hasSticky = value.placements.includes('bottom_sticky');
           const hasCorner = value.placements.includes('desktop_floating_corner');
-          const anySidebar = hasSideTop || hasSide || hasSideBottom;
-
-          const isBothPreset = hasMid && hasSide && !hasTop && !hasBottom && !hasSideTop && !hasSideBottom;
-          const isMidPreset = hasMid && !anySidebar && !hasTop && !hasBottom;
-          const isSidePreset = hasSide && !hasMid && !hasTop && !hasBottom && !hasSideTop && !hasSideBottom;
 
           const ARTICLE_SLOT_OPTIONS: Array<{
             key: AdPlacement;
@@ -781,77 +776,8 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
             });
           };
 
-          const setArticlePreset = (nextMode: 'both' | 'middle' | 'sidebar') => {
-            const base: AdPlacement[] =
-              nextMode === 'both'
-                ? ['article_middle', 'article_sidebar_middle']
-                : nextMode === 'sidebar'
-                  ? ['article_sidebar_middle']
-                  : ['article_middle'];
-            if (hasSticky) base.push('bottom_sticky');
-            onChange({
-              useCustomPosition: false,
-              popupBackdrop: false,
-              desktopWidth: '100%',
-              desktopHeight: 'auto',
-              aspectRatio: 'free',
-              placements: base,
-            });
-          };
-
           return (
             <div className="space-y-4">
-              {/* 3 Kartu Preset Cepat */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {[
-                  {
-                    id: 'both' as const,
-                    active: isBothPreset,
-                    title: 'Otomatis: Tengah + Sidebar',
-                    desc: 'Direkomendasikan. Sistem menempatkan iklan secara bergantian di tengah artikel atau sidebar kanan tanpa duplikasi.',
-                  },
-                  {
-                    id: 'middle' as const,
-                    active: isMidPreset,
-                    title: 'Tengah Isi Artikel',
-                    desc: 'Muncul sebagai kartu rekomendasi mitra di sela paragraf bacaan (otomatis responsif di HP & Laptop).',
-                  },
-                  {
-                    id: 'sidebar' as const,
-                    active: isSidePreset,
-                    title: 'Sidebar Kanan Artikel',
-                    desc: 'Muncul rapi di panel kanan pembaca di atas bagian Artikel Terkait.',
-                  },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setArticlePreset(opt.id)}
-                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      opt.active
-                        ? 'border-[#101828] bg-[#101828] text-white shadow-xs'
-                        : 'border-[#EAECF0] bg-[#F9FAFB] text-[#101828] hover:border-[#D0D5DD]'
-                    }`}
-                  >
-                    <div className="text-xs font-bold flex items-center justify-between gap-2">
-                      <span>{opt.title}</span>
-                      {opt.active && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/15 text-white">
-                          Aktif
-                        </span>
-                      )}
-                    </div>
-                    <p
-                      className={`text-[11px] mt-1 leading-relaxed ${
-                        opt.active ? 'text-slate-300' : 'text-[#667085]'
-                      }`}
-                    >
-                      {opt.desc}
-                    </p>
-                  </button>
-                ))}
-              </div>
-
               {/* Pilihan Slot Lengkap (Multi-Pilih Semua Area Artikel) */}
               <div className="rounded-xl border border-[#EAECF0] bg-white p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
