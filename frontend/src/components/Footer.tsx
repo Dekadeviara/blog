@@ -90,7 +90,7 @@ export const Footer: React.FC<FooterProps> = ({
               Artikel terbaru, langsung ke email kamu
             </h2>
             <p className="text-sm sm:text-lg text-[#475467] mt-2 font-normal">
-              Ringkasan tulisan pilihan dari redaksi Polindra. Bisa berhenti berlangganan kapan saja.
+              Dapatkan notifikasi gratis setiap ada artikel terbaru dari Polindra. Bisa berhenti kapan saja.
             </p>
           </div>
 
@@ -115,12 +115,12 @@ export const Footer: React.FC<FooterProps> = ({
                 type="submit"
                 className="min-h-[40px] sm:min-h-[44px] bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold px-4 sm:px-5 py-2 sm:py-2.5 rounded-full transition-all flex-shrink-0 cursor-pointer active:scale-95 shadow-xs"
               >
-                Langganan
+                Ikuti Update
               </button>
             </form>
             {subscribed && (
               <p className="text-xs text-emerald-600 font-medium mt-2 pl-4" role="status">
-                ✓ Terima kasih, kamu sudah berlangganan.
+                ✓ Terima kasih! Kamu akan menerima notifikasi artikel terbaru.
               </p>
             )}
           </div>
