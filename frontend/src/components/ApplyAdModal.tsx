@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   X,
   Check,
@@ -16,12 +16,14 @@ import {
   Zap,
   Upload,
   Image as ImageIcon,
+  RefreshCw,
 } from 'lucide-react';
 import type { SponsorAd, AdPlacement, SponsorAdPackage } from '../types';
 import { AD_PLACEMENT_OPTIONS } from '../types';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 import { saveSponsorHistoryItem } from '../utils/sponsorHistory';
 import { ensureSnapScript } from '../utils/midtransSnap';
+import { fetchLinkPreview, isValidHttpUrl } from '../utils/linkPreview';
 
 interface ApplyAdModalProps {
   isOpen: boolean;
@@ -177,6 +179,13 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
   const [bannerMeta, setBannerMeta] = useState('');
   const [bannerLoadError, setBannerLoadError] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
+  const [fetchingLinkPreview, setFetchingLinkPreview] = useState(false);
+  const [linkPreviewHint, setLinkPreviewHint] = useState<{
+    type: 'info' | 'success' | 'warn';
+    text: string;
+  } | null>(null);
+  const [autoFilledImageUrl, setAutoFilledImageUrl] = useState('');
+  const lastPreviewedUrlRef = useRef('');
 
   // Checkout / Midtrans state
   const [submitting, setSubmitting] = useState(false);
@@ -216,6 +225,80 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
       .catch(() => {});
   }, [isOpen]);
 
+  const handleFetchLinkPreview = useCallback(
+    async (rawTarget: string, force = false) => {
+      const trimmed = rawTarget.trim();
+      if (!isValidHttpUrl(trimmed)) return;
+      if (!force && lastPreviewedUrlRef.current === trimmed) return;
+
+      lastPreviewedUrlRef.current = trimmed;
+      setFetchingLinkPreview(true);
+      setLinkPreviewHint({
+        type: 'info',
+        text: 'Mengambil foto pratinjau dari link tujuan...',
+      });
+      try {
+        const preview = await fetchLinkPreview(trimmed);
+        if (preview.imageUrl) {
+          let applied = false;
+          setImageUrl((prev) => {
+            const currentImg = prev.trim();
+            const isCustomImg =
+              Boolean(currentImg) && currentImg !== autoFilledImageUrl;
+            if (!force && isCustomImg) {
+              return prev;
+            }
+            applied = true;
+            return preview.imageUrl;
+          });
+          if (applied) {
+            setBannerLoadError(false);
+            setBannerUploadError('');
+            setBannerMeta('Foto pratinjau diambil otomatis dari link tujuan');
+            setAutoFilledImageUrl(preview.imageUrl);
+            setLinkPreviewHint({
+              type: 'success',
+              text: 'Foto iklan diisi otomatis dari link tujuan. Anda tetap bisa menggantinya dengan gambar lain.',
+            });
+          } else {
+            setLinkPreviewHint({
+              type: 'info',
+              text: 'Gambar kustom Anda tetap dipertahankan. Klik "Ambil Foto" jika ingin memakai foto dari link.',
+            });
+          }
+        } else {
+          setLinkPreviewHint({
+            type: 'warn',
+            text: 'Link tidak memiliki foto pratinjau (og:image). Silakan unggah gambar secara manual.',
+          });
+        }
+      } catch (err: unknown) {
+        setLinkPreviewHint({
+          type: 'warn',
+          text:
+            err instanceof Error
+              ? err.message
+              : 'Gagal mengambil foto dari link tujuan.',
+        });
+      } finally {
+        setFetchingLinkPreview(false);
+      }
+    },
+    [autoFilledImageUrl]
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = targetUrl.trim();
+    if (!isValidHttpUrl(trimmed) || lastPreviewedUrlRef.current === trimmed) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      handleFetchLinkPreview(trimmed, false);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, targetUrl, handleFetchLinkPreview]);
+
   if (!isOpen) return null;
 
   const resetForm = () => {
@@ -224,6 +307,9 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
     setPlacement('all');
     setImageUrl('');
     setShowUrlInput(false);
+    setAutoFilledImageUrl('');
+    setLinkPreviewHint(null);
+    lastPreviewedUrlRef.current = '';
     setError('');
     setMidtransWarning('');
     setCreatedAd(null);
@@ -257,6 +343,8 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
         throw new Error('URL hasil unggahan tidak ditemukan.');
       }
       setBannerLoadError(false);
+      setAutoFilledImageUrl('');
+      setLinkPreviewHint(null);
       setImageUrl(uploaded.url);
       setBannerMeta(
         `WebP ${uploaded.width}×${uploaded.height} • ${formatFileBytes(uploaded.webpSize)}`
@@ -668,17 +756,46 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-xs font-semibold text-[#344054] mb-1">
-                        Link Tujuan (Target URL) *
-                      </label>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="block text-xs font-semibold text-[#344054]">
+                          Link Tujuan (Target URL) *
+                        </label>
+                        {isValidHttpUrl(targetUrl) && (
+                          <button
+                            type="button"
+                            disabled={fetchingLinkPreview}
+                            onClick={() => handleFetchLinkPreview(targetUrl, true)}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-[11px] font-semibold text-[#344054] cursor-pointer disabled:opacity-50"
+                          >
+                            <RefreshCw
+                              className={`w-3 h-3 ${fetchingLinkPreview ? 'animate-spin' : ''}`}
+                            />
+                            <span>{fetchingLinkPreview ? 'Mengambil...' : 'Ambil Foto dari Link'}</span>
+                          </button>
+                        )}
+                      </div>
                       <input
                         type="url"
                         required
                         value={targetUrl}
                         onChange={(e) => setTargetUrl(e.target.value)}
+                        onBlur={() => handleFetchLinkPreview(targetUrl, false)}
                         placeholder="https://website.co.id"
                         className={INPUT_CLASS}
                       />
+                      {linkPreviewHint && (
+                        <p
+                          className={`mt-1.5 text-[11px] leading-snug ${
+                            linkPreviewHint.type === 'success'
+                              ? 'text-[#027A48]'
+                              : linkPreviewHint.type === 'warn'
+                              ? 'text-[#B54708]'
+                              : 'text-[#475467]'
+                          }`}
+                        >
+                          {linkPreviewHint.text}
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#344054] mb-1">
@@ -888,6 +1005,8 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                             setBannerLoadError(false);
                             setBannerMeta('');
                             setBannerUploadError('');
+                            setAutoFilledImageUrl('');
+                            setLinkPreviewHint(null);
                             setImageUrl(preset.url);
                           }}
                           className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border cursor-pointer transition-colors ${
@@ -916,6 +1035,8 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                           setBannerLoadError(false);
                           setBannerMeta('');
                           setBannerUploadError('');
+                          setAutoFilledImageUrl('');
+                          setLinkPreviewHint(null);
                           setImageUrl(e.target.value);
                         }}
                         placeholder="https://... atau /api/uploads/..."

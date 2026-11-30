@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   Plus,
   Pencil,
@@ -34,6 +34,7 @@ import { AD_PLACEMENT_OPTIONS, parseFrequencyMinutes } from '../types';
 import { DesktopAdPositioner, type AspectRatioOption } from './DesktopAdPositioner';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
+import { fetchLinkPreview, isValidHttpUrl } from '../utils/linkPreview';
 
 interface AdManagerPanelProps {
   token: string;
@@ -154,7 +155,85 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [updatingSponsorId, setUpdatingSponsorId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [fetchingLinkPreview, setFetchingLinkPreview] = useState(false);
+  const [linkPreviewHint, setLinkPreviewHint] = useState<{
+    type: 'info' | 'success' | 'warn';
+    text: string;
+  } | null>(null);
+  const [autoFilledImageUrl, setAutoFilledImageUrl] = useState('');
+  const lastPreviewedUrlRef = useRef('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFetchLinkPreview = useCallback(
+    async (rawTarget: string, force = false) => {
+      const trimmed = rawTarget.trim();
+      if (!isValidHttpUrl(trimmed)) return;
+      if (!force && lastPreviewedUrlRef.current === trimmed) return;
+
+      lastPreviewedUrlRef.current = trimmed;
+      setFetchingLinkPreview(true);
+      setLinkPreviewHint({
+        type: 'info',
+        text: 'Mengambil foto pratinjau dari link tujuan...',
+      });
+      try {
+        const preview = await fetchLinkPreview(trimmed);
+        if (preview.imageUrl) {
+          let applied = false;
+          setForm((prev) => {
+            const currentImg = prev.imageUrl.trim();
+            const isCustomImg =
+              Boolean(currentImg) && currentImg !== autoFilledImageUrl;
+            if (!force && isCustomImg) {
+              return prev;
+            }
+            applied = true;
+            return { ...prev, imageUrl: preview.imageUrl };
+          });
+          if (applied) {
+            setAutoFilledImageUrl(preview.imageUrl);
+            setLinkPreviewHint({
+              type: 'success',
+              text: 'Foto iklan diisi otomatis dari link tujuan. Anda tetap bisa menggantinya dengan gambar lain.',
+            });
+          } else {
+            setLinkPreviewHint({
+              type: 'info',
+              text: 'Gambar kustom Anda tetap dipertahankan. Klik "Ambil Foto" jika ingin memakai foto dari link.',
+            });
+          }
+        } else {
+          setLinkPreviewHint({
+            type: 'warn',
+            text: 'Link tidak memiliki foto pratinjau (og:image). Silakan unggah gambar secara manual.',
+          });
+        }
+      } catch (err: unknown) {
+        setLinkPreviewHint({
+          type: 'warn',
+          text:
+            err instanceof Error
+              ? err.message
+              : 'Gagal mengambil foto dari link tujuan.',
+        });
+      } finally {
+        setFetchingLinkPreview(false);
+      }
+    },
+    [autoFilledImageUrl]
+  );
+
+  useEffect(() => {
+    if (mode !== 'form') return;
+    const trimmed = form.targetUrl.trim();
+    if (!isValidHttpUrl(trimmed) || lastPreviewedUrlRef.current === trimmed) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      handleFetchLinkPreview(trimmed, false);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [mode, form.targetUrl, handleFetchLinkPreview]);
 
   const activeManualCount = ads.filter((a) => a.isActive).length;
   const activeSponsorCount = sponsorAds.filter((a) => a.status === 'active').length;
@@ -266,6 +345,9 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
     setEditingAd(null);
     setForm(DEFAULT_AD_FORM);
     setFormError('');
+    setAutoFilledImageUrl('');
+    setLinkPreviewHint(null);
+    lastPreviewedUrlRef.current = '';
     setMode('form');
   };
 
@@ -304,6 +386,9 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
       isActive: ad.isActive,
     });
     setFormError('');
+    setAutoFilledImageUrl('');
+    setLinkPreviewHint(null);
+    lastPreviewedUrlRef.current = (ad.targetUrl || '').trim();
     setMode('form');
   };
 
@@ -313,6 +398,8 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
     try {
       const uploaded = await uploadImageAsWebP(file, { authToken: token });
       if (uploaded.url) {
+        setAutoFilledImageUrl('');
+        setLinkPreviewHint(null);
         setForm((prev) => ({ ...prev, imageUrl: uploaded.url }));
         onToast(
           `Gambar iklan dikonversi ke WebP (${formatFileBytes(uploaded.webpSize)}) & diunggah.`
@@ -488,17 +575,46 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Link Tujuan (Target URL)
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-semibold text-[#344054]">
+                      Link Tujuan (Target URL)
+                    </label>
+                    {isValidHttpUrl(form.targetUrl) && (
+                      <button
+                        type="button"
+                        disabled={fetchingLinkPreview}
+                        onClick={() => handleFetchLinkPreview(form.targetUrl, true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-[11px] font-semibold text-[#344054] cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`w-3 h-3 ${fetchingLinkPreview ? 'animate-spin' : ''}`}
+                        />
+                        <span>{fetchingLinkPreview ? 'Mengambil...' : 'Ambil Foto dari Link'}</span>
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="url"
                     required
                     value={form.targetUrl}
                     onChange={(e) => setForm((p) => ({ ...p, targetUrl: e.target.value }))}
+                    onBlur={() => handleFetchLinkPreview(form.targetUrl, false)}
                     placeholder="https://aplikasidagang.co.id/"
                     className="w-full min-h-[42px] px-3.5 py-2 text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828] font-mono text-xs sm:text-sm"
                   />
+                  {linkPreviewHint && (
+                    <p
+                      className={`mt-1.5 text-[11px] leading-snug ${
+                        linkPreviewHint.type === 'success'
+                          ? 'text-[#027A48]'
+                          : linkPreviewHint.type === 'warn'
+                          ? 'text-[#B54708]'
+                          : 'text-[#475467]'
+                      }`}
+                    >
+                      {linkPreviewHint.text}
+                    </p>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2 space-y-2.5">
@@ -511,7 +627,11 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                         <button
                           type="button"
                           disabled={uploadingImage}
-                          onClick={() => setForm((p) => ({ ...p, imageUrl: '' }))}
+                          onClick={() => {
+                            setAutoFilledImageUrl('');
+                            setLinkPreviewHint(null);
+                            setForm((p) => ({ ...p, imageUrl: '' }));
+                          }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#EAECF0] bg-white hover:bg-[#FEF3F2] hover:border-[#FECDCA] text-xs font-medium text-[#667085] hover:text-[#B42318] cursor-pointer disabled:opacity-50"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -619,7 +739,11 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                     <input
                       type="text"
                       value={form.imageUrl}
-                      onChange={(e) => setForm((p) => ({ ...p, imageUrl: e.target.value }))}
+                      onChange={(e) => {
+                        setAutoFilledImageUrl('');
+                        setLinkPreviewHint(null);
+                        setForm((p) => ({ ...p, imageUrl: e.target.value }));
+                      }}
                       placeholder="https://contoh.com/banner.webp"
                       className="w-full min-h-[42px] px-3.5 py-2 text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
                     />

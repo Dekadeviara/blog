@@ -141,6 +141,7 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("GET /api/uploads/{filename}", api.ServeUploadedImage)
 	mux.HandleFunc("GET /api/ads/active", api.ListActiveAds)
 	mux.HandleFunc("GET /api/ads/packages", api.GetPublicSponsorPackages)
+	mux.HandleFunc("GET /api/ads/preview-link", api.PreviewAdLink)
 	mux.HandleFunc("GET /api/ads/serve", api.ServeAd)
 	mux.HandleFunc("GET /api/ads/report/{token}", api.GetSponsorAdReport)
 	mux.HandleFunc("POST /api/ads/recover", api.RecoverSponsorAds)

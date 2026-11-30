@@ -1,9 +1,16 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"html"
+	"io"
 	"math/rand"
+	"net"
 	"net/http"
+	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -675,5 +682,215 @@ func (h *APIHandler) AdminUpdatePaywallSettings(w http.ResponseWriter, r *http.R
 		"enabled":   updated.Enabled,
 		"freeLimit": updated.FreeLimit,
 		"data":      updated,
+	})
+}
+
+var (
+	metaTagRegex   = regexp.MustCompile(`(?is)<meta\b[^>]*>`)
+	metaAttrRegex  = regexp.MustCompile(`(?is)([a-zA-Z_:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+))`)
+	titleTagRegex  = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+)
+
+func isSafePublicIP(ip net.IP) bool {
+	if ip == nil {
+		return false
+	}
+	return !ip.IsLoopback() &&
+		!ip.IsPrivate() &&
+		!ip.IsLinkLocalUnicast() &&
+		!ip.IsLinkLocalMulticast() &&
+		!ip.IsMulticast() &&
+		!ip.IsUnspecified()
+}
+
+func validatePublicHTTPURL(ctx context.Context, rawURL string) (*url.URL, error) {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return nil, errors.New("Format URL tidak valid")
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return nil, errors.New("URL harus diawali http:// atau https://")
+	}
+	host := strings.ToLower(strings.TrimSpace(parsed.Hostname()))
+	if host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
+		return nil, errors.New("URL tujuan tidak diizinkan")
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		if !isSafePublicIP(ip) {
+			return nil, errors.New("Alamat IP tujuan tidak diizinkan")
+		}
+		return parsed, nil
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil || len(ips) == 0 {
+		return nil, errors.New("Domain tujuan tidak dapat diakses")
+	}
+	for _, addr := range ips {
+		if !isSafePublicIP(addr.IP) {
+			return nil, errors.New("Alamat tujuan mengarah ke jaringan internal")
+		}
+	}
+	return parsed, nil
+}
+
+func extractLinkPreviewMeta(body []byte, baseURL *url.URL) (imageURL, title, description string) {
+	htmlStr := string(body)
+	metaMap := make(map[string]string)
+
+	for _, tag := range metaTagRegex.FindAllString(htmlStr, -1) {
+		var key, val string
+		for _, m := range metaAttrRegex.FindAllStringSubmatch(tag, -1) {
+			attrName := strings.ToLower(m[1])
+			attrVal := m[2]
+			if attrVal == "" {
+				attrVal = m[3]
+			}
+			if attrVal == "" {
+				attrVal = m[4]
+			}
+			attrVal = strings.TrimSpace(html.UnescapeString(attrVal))
+			switch attrName {
+			case "property", "name", "itemprop":
+				if key == "" && attrVal != "" {
+					key = strings.ToLower(attrVal)
+				}
+			case "content":
+				val = attrVal
+			}
+		}
+		if key != "" && val != "" {
+			if _, exists := metaMap[key]; !exists {
+				metaMap[key] = val
+			}
+		}
+	}
+
+	for _, k := range []string{"og:image", "og:image:secure_url", "og:image:url", "twitter:image", "twitter:image:src", "image"} {
+		if rawImg := strings.TrimSpace(metaMap[k]); rawImg != "" {
+			if imgParsed, err := url.Parse(rawImg); err == nil {
+				resolved := imgParsed
+				if baseURL != nil {
+					resolved = baseURL.ResolveReference(imgParsed)
+				}
+				s := strings.ToLower(resolved.Scheme)
+				if s == "http" || s == "https" {
+					imageURL = resolved.String()
+					break
+				}
+			}
+		}
+	}
+
+	for _, k := range []string{"og:title", "twitter:title"} {
+		if v := strings.TrimSpace(metaMap[k]); v != "" {
+			title = v
+			break
+		}
+	}
+	if title == "" {
+		if m := titleTagRegex.FindStringSubmatch(htmlStr); len(m) > 1 {
+			title = strings.TrimSpace(html.UnescapeString(m[1]))
+		}
+	}
+
+	for _, k := range []string{"og:description", "twitter:description", "description"} {
+		if v := strings.TrimSpace(metaMap[k]); v != "" {
+			description = v
+			break
+		}
+	}
+	return imageURL, title, description
+}
+
+// PreviewAdLink fetches Open Graph / meta preview metadata (image, title, description) from a public target URL.
+func (h *APIHandler) PreviewAdLink(w http.ResponseWriter, r *http.Request) {
+	rawURL := strings.TrimSpace(r.URL.Query().Get("url"))
+	if rawURL == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Parameter url wajib diisi"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+	defer cancel()
+
+	parsedURL, err := validatePublicHTTPURL(ctx, rawURL)
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
+	dialer := &net.Dialer{Timeout: 4 * time.Second}
+	transport := &http.Transport{
+		DialContext: func(dCtx context.Context, network, addr string) (net.Conn, error) {
+			host, port, splitErr := net.SplitHostPort(addr)
+			if splitErr != nil {
+				return nil, splitErr
+			}
+			ips, lookupErr := net.DefaultResolver.LookupIPAddr(dCtx, host)
+			if lookupErr != nil || len(ips) == 0 {
+				return nil, errors.New("Domain tujuan tidak dapat diakses")
+			}
+			for _, ipAddr := range ips {
+				if isSafePublicIP(ipAddr.IP) {
+					return dialer.DialContext(dCtx, network, net.JoinHostPort(ipAddr.IP.String(), port))
+				}
+			}
+			return nil, errors.New("Alamat tujuan tidak diizinkan")
+		},
+	}
+
+	client := &http.Client{
+		Timeout:   6 * time.Second,
+		Transport: transport,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 4 {
+				return errors.New("Terlalu banyak redirect")
+			}
+			_, redirErr := validatePublicHTTPURL(req.Context(), req.URL.String())
+			return redirErr
+		},
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsedURL.String(), nil)
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Gagal memproses URL"})
+		return
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; SardekaLinkPreview/1.0; +https://www.sardeka.my.id)")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		h.writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Gagal mengambil halaman dari link tujuan"})
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		h.writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Halaman tujuan merespons dengan error"})
+		return
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
+	if err != nil {
+		h.writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "Gagal membaca konten halaman tujuan"})
+		return
+	}
+
+	finalURL := parsedURL
+	if resp.Request != nil && resp.Request.URL != nil {
+		finalURL = resp.Request.URL
+	}
+	imageURL, title, description := extractLinkPreviewMeta(body, finalURL)
+
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]string{
+			"imageUrl":    imageURL,
+			"title":       title,
+			"description": description,
+			"url":         finalURL.String(),
+		},
 	})
 }
