@@ -33,6 +33,8 @@ declare global {
 }
 
 let gisScriptPromise: Promise<void> | null = null;
+let gisInitializedClientId = '';
+let activeGoogleCallback: ((response: { credential?: string }) => void) | null = null;
 
 function loadGoogleIdentityScript(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
@@ -129,41 +131,48 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
     }
 
     let cancelled = false;
+    activeGoogleCallback = async (response) => {
+      const credential = response?.credential;
+      if (!credential) {
+        onErrorRef.current('Token kredensial Google tidak ditemukan.');
+        return;
+      }
+      setAuthenticating(true);
+      try {
+        const res = await fetch('/api/auth/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ credential, mode }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json?.data?.token || !json?.data?.user) {
+          throw new Error(json?.error || 'Gagal masuk menggunakan akun Google.');
+        }
+        onSuccessRef.current(json.data.token, json.data.user);
+      } catch (err: unknown) {
+        onErrorRef.current(
+          err instanceof Error ? err.message : 'Gagal masuk menggunakan akun Google.'
+        );
+      } finally {
+        setAuthenticating(false);
+      }
+    };
+
     loadGoogleIdentityScript()
       .then(() => {
         if (cancelled || !window.google?.accounts?.id || !buttonContainerRef.current) return;
 
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          auto_select: false,
-          cancel_on_tap_outside: true,
-          callback: async (response) => {
-            const credential = response?.credential;
-            if (!credential) {
-              onErrorRef.current('Token kredensial Google tidak ditemukan.');
-              return;
-            }
-            setAuthenticating(true);
-            try {
-              const res = await fetch('/api/auth/google', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ credential, mode }),
-              });
-              const json = await res.json().catch(() => ({}));
-              if (!res.ok || !json?.data?.token || !json?.data?.user) {
-                throw new Error(json?.error || 'Gagal masuk menggunakan akun Google.');
-              }
-              onSuccessRef.current(json.data.token, json.data.user);
-            } catch (err: unknown) {
-              onErrorRef.current(
-                err instanceof Error ? err.message : 'Gagal masuk menggunakan akun Google.'
-              );
-            } finally {
-              setAuthenticating(false);
-            }
-          },
-        });
+        if (gisInitializedClientId !== clientId) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            auto_select: false,
+            cancel_on_tap_outside: true,
+            callback: (response) => {
+              activeGoogleCallback?.(response);
+            },
+          });
+          gisInitializedClientId = clientId;
+        }
 
         const container = buttonContainerRef.current;
         container.innerHTML = '';

@@ -115,7 +115,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
           </div>
 
           {/* Registration Form */}
-          <form onSubmit={handleSubmit} className="space-y-2.5 sm:space-y-3">
+          <form onSubmit={handleSubmit} autoComplete="off" className="space-y-2.5 sm:space-y-3">
             {errorMessage && (
               <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -130,6 +130,8 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
               </label>
               <input
                 type="text"
+                name="register_full_name"
+                autoComplete="name"
                 placeholder="Ahmad Rizky Pratama"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -145,6 +147,8 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
               </label>
               <input
                 type="email"
+                name="register_email_new"
+                autoComplete="off"
                 placeholder="nama@polindra.ac.id"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -161,6 +165,8 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
               <div className="relative flex items-center">
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  name="register_password_new"
+                  autoComplete="new-password"
                   placeholder="Create a strong password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -239,7 +245,9 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                 <span>Create Account</span>
               )}
             </button>
+          </form>
 
+          <div className="space-y-2.5 sm:space-y-3 mt-3">
             {/* Social Divider */}
             <div className="relative flex items-center justify-center py-1">
               <div className="border-t border-[#EAECF0] w-full" />
@@ -285,8 +293,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                 </button>
               </p>
             </div>
-
-          </form>
+          </div>
 
           {/* Bottom Footer Info */}
           <div className="pt-3 mt-3 border-t border-[#F2F4F7] flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left text-[11px] text-[#98A2B3]">
