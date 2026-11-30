@@ -517,7 +517,10 @@ func (h *APIHandler) extractUser(r *http.Request) (*model.User, int, string) {
 		return nil, http.StatusUnauthorized, err.Error()
 	}
 	user, err := h.store.GetUserByID(claims.UserID)
-	if err != nil {
+	if err != nil && strings.TrimSpace(claims.Email) != "" {
+		user, err = h.store.GetUserByEmail(claims.Email)
+	}
+	if err != nil || user == nil {
 		return nil, http.StatusUnauthorized, "Akun tidak ditemukan"
 	}
 	if user.Status == "suspended" {
