@@ -87,6 +87,9 @@ func NewHandler(serveSPA bool) http.Handler {
 		log.Printf("🔌 Mencoba terhubung ke PostgreSQL (%s)...", maskURL(dbURL))
 		pgStore, err := store.NewPostgresStore(dbURL)
 		if err != nil {
+			if os.Getenv("VERCEL") != "" {
+				log.Fatalf("❌ Gagal menghubungkan ke PostgreSQL di Vercel (%v). Membatalkan fallback /tmp agar data tidak terpecah.", err)
+			}
 			log.Printf("⚠️ Gagal menghubungkan ke PostgreSQL (%v). Menggunakan JSON FileStore sebagai fallback.", err)
 		} else {
 			log.Printf("✅ Berhasil terhubung ke database PostgreSQL! Skema tabel & seed artikel siap.")
