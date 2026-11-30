@@ -502,9 +502,16 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({
           }`}
         >
           <img
+            src={ad.mobileImageUrl || ad.imageUrl}
+            alt={ad.title}
+            className={`md:hidden w-full h-full ${
+              ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
+            } transition-transform duration-300 group-hover:scale-[1.008]`}
+          />
+          <img
             src={ad.imageUrl}
             alt={ad.title}
-            className={`w-full h-full ${
+            className={`hidden md:block w-full h-full ${
               ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
             } transition-transform duration-300 group-hover:scale-[1.008]`}
           />
