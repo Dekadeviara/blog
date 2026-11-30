@@ -847,44 +847,151 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                 {renderCategoryAndArticleTargeting()}
               </div>
 
-              {/* Pratinjau Tampilan Otomatis di Artikel */}
-              <div className="rounded-xl border border-[#EAECF0] bg-white p-3.5 space-y-2">
-                <div className="flex items-center justify-between text-[11px] text-[#667085]">
-                  <span className="font-semibold uppercase tracking-wider">
-                    Pratinjau Kartu Otomatis di Artikel
-                  </span>
-                  <span>Ukuran &amp; rotasi diatur otomatis</span>
-                </div>
-                <div className="rounded-xl border border-[#EAECF0] overflow-hidden flex flex-col sm:flex-row bg-[#F9FAFB]">
-                  <div className="sm:w-44 h-28 sm:h-auto bg-[#0C111D] shrink-0 overflow-hidden flex items-center justify-center">
-                    {value.imageUrl ? (
-                      <img
-                        src={value.imageUrl}
-                        alt={value.title || 'Preview Iklan'}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-[11px] text-slate-400">Belum ada gambar</span>
-                    )}
+              {/* Pratinjau POV Laptop di Halaman Artikel */}
+              <div className="rounded-2xl bg-[#1D2939] p-2 sm:p-3 shadow-lg border border-[#344054]">
+                <div className="flex items-center justify-between px-2 pb-2 text-[10px] text-slate-300">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-rose-400/80" />
+                    <span className="w-2 h-2 rounded-full bg-amber-400/80" />
+                    <span className="w-2 h-2 rounded-full bg-emerald-400/80" />
+                    <span className="ml-2 px-2.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+                      polindrablog.id/article/contoh-artikel
+                    </span>
                   </div>
-                  <div className="p-3 flex-1 min-w-0 flex flex-col justify-between gap-2 bg-white">
-                    <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#667085]">
-                        Rekomendasi Mitra • Sponsored
+                  <span className="font-mono text-slate-400 hidden sm:inline">
+                    POV Laptop •{' '}
+                    {mode === 'both'
+                      ? 'Tengah + Sidebar'
+                      : mode === 'sidebar'
+                        ? 'Sidebar Kanan'
+                        : 'Tengah Artikel'}
+                  </span>
+                </div>
+
+                {/* 16:9 Laptop Screen */}
+                <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-white border border-slate-700/50 p-[4%] flex flex-col gap-[3%] select-none">
+                  {/* Top Navbar Skeleton */}
+                  <div className="h-[8%] w-[68%] mx-auto rounded-full border border-[#EAECF0] bg-white shadow-2xs flex items-center justify-between px-3 shrink-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#101828]" />
+                      <span className="h-2 w-12 rounded bg-[#101828]/80" />
+                    </div>
+                    <div className="flex gap-2">
+                      <span className="h-1.5 w-8 rounded bg-slate-200" />
+                      <span className="h-1.5 w-8 rounded bg-slate-200" />
+                      <span className="h-1.5 w-8 rounded bg-slate-200" />
+                    </div>
+                  </div>
+
+                  {/* Article 2-Column Layout */}
+                  <div className="flex-1 min-h-0 grid grid-cols-12 gap-[4%]">
+                    {/* Left: Article Content Column */}
+                    <div className="col-span-8 flex flex-col gap-1.5 min-h-0">
+                      <div className="h-3 w-3/4 rounded bg-slate-800/80 shrink-0" />
+                      <div className="h-2 w-1/3 rounded bg-slate-300 shrink-0" />
+                      <div className="h-[22%] w-full rounded-lg bg-slate-200/80 shrink-0" />
+                      <div className="space-y-1 shrink-0">
+                        <div className="h-1.5 w-full rounded bg-slate-200" />
+                        <div className="h-1.5 w-11/12 rounded bg-slate-200" />
                       </div>
-                      <div className="text-xs sm:text-sm font-bold text-[#101828] truncate mt-0.5">
-                        {value.title || 'Judul promo iklan Anda akan tampil di sini'}
+
+                      {hasMid ? (
+                        <div className="rounded-lg border-2 border-[#0C111D] bg-[#F9FAFB] overflow-hidden flex items-stretch shadow-sm my-0.5 shrink-0">
+                          <div className="w-[28%] bg-[#0C111D] shrink-0 overflow-hidden flex items-center justify-center">
+                            {value.imageUrl ? (
+                              <img
+                                src={value.imageUrl}
+                                alt={value.title || 'Preview Iklan'}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-[8px] text-slate-400 px-1 text-center">Gambar</span>
+                            )}
+                          </div>
+                          <div className="p-1.5 flex-1 min-w-0 flex flex-col justify-between bg-white">
+                            <div>
+                              <div className="text-[7px] font-bold uppercase tracking-wider text-[#667085]">
+                                Rekomendasi Mitra • Sponsored
+                              </div>
+                              <div className="text-[10px] font-bold text-[#101828] truncate">
+                                {value.title || 'Judul promo iklan Anda'}
+                              </div>
+                            </div>
+                            <div className="flex items-center justify-between gap-1 mt-1">
+                              <span className="text-[8px] font-mono text-[#98A2B3] truncate">
+                                {(value.targetUrl || 'https://mitra.id').replace(/^https?:\/\//, '')}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#0C111D] text-white text-[8px] font-semibold shrink-0">
+                                {value.ctaText || 'Kunjungi Mitra'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-1">
+                          <div className="h-1.5 w-full rounded bg-slate-200" />
+                          <div className="h-1.5 w-5/6 rounded bg-slate-200" />
+                        </div>
+                      )}
+
+                      <div className="space-y-1 flex-1">
+                        <div className="h-1.5 w-full rounded bg-slate-200" />
+                        <div className="h-1.5 w-4/5 rounded bg-slate-200" />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-[#98A2B3] truncate">
-                        {(value.targetUrl || 'https://website-mitra.id').replace(/^https?:\/\//, '')}
+
+                    {/* Right: Sidebar Column */}
+                    <div className="col-span-4 flex flex-col gap-2 min-h-0">
+                      {hasSide ? (
+                        <div className="rounded-lg border-2 border-[#0C111D] bg-white overflow-hidden shadow-sm shrink-0">
+                          <div className="px-2 py-1 bg-[#F9FAFB] border-b border-[#EAECF0] text-[7px] font-bold uppercase tracking-wider text-[#667085]">
+                            Sponsored • Iklan Mitra
+                          </div>
+                          <div className="aspect-[16/9] w-full bg-[#0C111D] overflow-hidden flex items-center justify-center">
+                            {value.imageUrl ? (
+                              <img
+                                src={value.imageUrl}
+                                alt={value.title || 'Preview Sidebar'}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-[8px] text-slate-400">Gambar</span>
+                            )}
+                          </div>
+                          <div className="p-1.5 space-y-1">
+                            <div className="text-[9px] font-bold text-[#101828] truncate">
+                              {value.title || 'Judul promo iklan Anda'}
+                            </div>
+                            <div className="w-full py-0.5 rounded bg-[#0C111D] text-white text-[8px] font-semibold text-center">
+                              {value.ctaText || 'Kunjungi Mitra'}
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-2 text-[8px] text-slate-400 text-center">
+                          Sidebar Artikel
+                        </div>
+                      )}
+
+                      <div className="flex-1 rounded-lg bg-slate-100/80 border border-slate-200/70 p-2 space-y-1.5">
+                        <div className="h-2 w-1/2 rounded bg-slate-300" />
+                        <div className="h-1.5 w-full rounded bg-slate-200" />
+                        <div className="h-1.5 w-4/5 rounded bg-slate-200" />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Optional Bottom Sticky Bar Preview */}
+                  {hasSticky && (
+                    <div className="h-[10%] w-full rounded-lg border-2 border-[#0C111D] bg-[#0C111D] text-white px-2.5 flex items-center justify-between gap-2 shrink-0">
+                      <span className="text-[9px] font-semibold truncate">
+                        {value.title || 'Banner Sticky Bawah Layar'}
                       </span>
-                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0C111D] text-white text-[11px] font-semibold shrink-0">
+                      <span className="px-2 py-0.5 rounded-full bg-white text-[#101828] text-[8px] font-bold shrink-0">
                         {value.ctaText || 'Kunjungi Mitra'}
                       </span>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
             </div>
