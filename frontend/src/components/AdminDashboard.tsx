@@ -262,6 +262,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [categorySubmitting, setCategorySubmitting] = useState(false);
   const [categoryFormError, setCategoryFormError] = useState('');
   const [confirmDeleteCategoryId, setConfirmDeleteCategoryId] = useState<string | null>(null);
+  const [deletingCategory, setDeletingCategory] = useState(false);
 
   // RBAC state
   const [rbacDefinitions, setRbacDefinitions] = useState<PermissionDefinition[]>([]);
@@ -1035,6 +1036,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleDeleteCategory = async (id: string) => {
+    setDeletingCategory(true);
     try {
       const res = await fetch(`/api/admin/categories/${id}`, {
         method: 'DELETE',
@@ -1048,6 +1050,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       onArticlesChanged();
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Gagal menghapus kategori');
+    } finally {
+      setDeletingCategory(false);
     }
   };
 
@@ -3167,34 +3171,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
 
                             <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
-                              {confirmDeleteCategoryId === cat.id ? (
-                                <div className="inline-flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteCategory(cat.id)}
-                                    className="min-h-[38px] px-2.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
-                                  >
-                                    Hapus
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteCategoryId(null)}
-                                    className="min-h-[38px] px-2.5 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] cursor-pointer"
-                                  >
-                                    Batal
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteCategoryId(cat.id)}
-                                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                  title="Hapus kategori"
-                                  aria-label={`Hapus kategori ${cat.name}`}
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteCategoryId(cat.id)}
+                                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                                title="Hapus kategori"
+                                aria-label={`Hapus kategori ${cat.name}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             </div>
                           </div>
                         ))}
@@ -4008,6 +3993,55 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* Modal Konfirmasi Hapus Kategori */}
+      {confirmDeleteCategoryId && (() => {
+        const targetCat = categories.find((c) => c.id === confirmDeleteCategoryId);
+        if (!targetCat) return null;
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+            onClick={() => !deletingCategory && setConfirmDeleteCategoryId(null)}
+          >
+            <div
+              className="w-full max-w-md bg-white rounded-2xl border border-[#EAECF0] shadow-xl p-5 sm:p-6 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#101828]">
+                    Hapus Kategori "{targetCat.name}"?
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#475467] mt-1 leading-relaxed">
+                    Kategori <span className="font-mono text-[#101828]">/{targetCat.slug}</span> akan dihapus dari daftar topik blog. Tindakan ini tidak dapat dibatalkan.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={deletingCategory}
+                  onClick={() => setConfirmDeleteCategoryId(null)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl border border-[#D0D5DD] text-xs sm:text-sm font-semibold text-[#344054] hover:bg-gray-50 cursor-pointer disabled:opacity-60"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingCategory}
+                  onClick={() => handleDeleteCategory(targetCat.id)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  {deletingCategory ? 'Menghapus...' : 'Ya, Hapus'}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <AdminSettingsModal
         isOpen={paywallModalOpen}
