@@ -148,10 +148,10 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
           <div>
             <h2 className="text-sm sm:text-base font-bold text-[#101828] flex items-center gap-2">
               <Percent className="w-4 h-4 text-[#475467]" />
-              <span>Pengaturan Pembagian Hasil (Pool Membership)</span>
+              <span>Aturan Bagi Hasil Penulis</span>
             </h2>
             <p className="text-xs text-[#667085] mt-0.5">
-              Atur porsi penulis dari total pendapatan Member Premium (misal 40%, 60%, atau lebih).
+              Tentukan berapa persen pendapatan Member Premium yang dibagikan ke penulis artikel berbayar.
             </p>
           </div>
           <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#344054] cursor-pointer select-none">
@@ -165,10 +165,30 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
           </label>
         </div>
 
+        {/* Visual Split Bar */}
+        <div className="p-3.5 rounded-xl bg-[#F9FAFB] border border-[#EAECF0] space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold">
+            <span className="text-[#027A48]">Bagian Penulis: {settings.creatorSharePct}%</span>
+            <span className="text-[#344054]">Bagian Platform: {platformPct}%</span>
+          </div>
+          <div className="w-full h-2.5 rounded-full bg-[#E4E7EC] overflow-hidden flex">
+            <div
+              className="h-full bg-[#027A48] transition-all"
+              style={{ width: `${Math.min(100, Math.max(0, settings.creatorSharePct))}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-[#667085]">
+            Simulasi: jika pendapatan Member bulan ini <strong>Rp 1.000.000</strong>, maka{' '}
+            <strong className="text-[#027A48]">{formatRp((1000000 * settings.creatorSharePct) / 100)}</strong>{' '}
+            dibagi ke penulis sesuai jumlah baca valid, dan{' '}
+            <strong className="text-[#101828]">{formatRp((1000000 * platformPct) / 100)}</strong> masuk kas platform.
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
           <div>
             <label className="block text-xs font-semibold text-[#344054] mb-1">
-              Porsi Penulis (%) — Platform: {platformPct}%
+              Bagian untuk Penulis (%)
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -205,7 +225,7 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
 
           <div>
             <label className="block text-xs font-semibold text-[#344054] mb-1">
-              Minimal Penarikan Penulis (Rp)
+              Minimal Withdraw Penulis ({formatRp(settings.minWithdraw)})
             </label>
             <input
               type="number"
@@ -240,10 +260,10 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-sm sm:text-base font-bold text-[#101828]">
-              Simulasi &amp; Tutup Buku Bulanan
+              Rekap Pendapatan &amp; Tutup Buku Bulanan
             </h3>
             <p className="text-xs text-[#667085] mt-0.5">
-              Dihitung dari order Member Premium lunas &amp; views valid pembaca premium pada artikel berbayar.
+              1. Member baca artikel berbayar → 2. Klik <strong>Tutup Buku</strong> di akhir bulan → 3. Saldo masuk ke penulis &amp; siap di-withdraw.
             </p>
           </div>
           <div className="flex items-center gap-2">

@@ -88,7 +88,7 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
         <div>
           <h3 className="text-sm sm:text-base font-bold text-[#101828] flex items-center gap-2">
             <Wallet className="w-4 h-4 text-[#475467]" />
-            <span>Pendapatan Penulis (Bagi Hasil {summary.settings.creatorSharePct}%)</span>
+            <span>Pendapatan &amp; Withdraw Penulis (Bagi Hasil {summary.settings.creatorSharePct}%)</span>
           </h3>
           <p className="text-xs text-[#667085] mt-0.5">
             Dihitung dari views valid Member Premium pada artikel berbayar kamu di bulan {summary.currentMonth}.
@@ -111,7 +111,7 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
           }
         >
           <ArrowUpRight className="w-3.5 h-3.5" />
-          <span>Tarik Saldo</span>
+          <span>Withdraw / Tarik Saldo</span>
         </button>
       </div>
 
@@ -135,12 +135,14 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
           </div>
         </div>
         <div className="p-3.5 rounded-xl bg-[#ECFDF3] border border-[#ABEFC6]">
-          <div className="text-[11px] font-semibold text-[#027A48]">Saldo Siap Tarik</div>
+          <div className="text-[11px] font-semibold text-[#027A48]">Saldo Siap Withdraw</div>
           <div className="text-lg font-bold text-[#027A48] mt-0.5">
             {formatRp(summary.availableBalance)}
           </div>
           <div className="text-[11px] text-[#027A48]/80">
-            Min. tarik {formatRp(summary.settings.minWithdraw)}
+            {summary.availableBalance >= summary.settings.minWithdraw
+              ? 'Siap ditarik kapan saja'
+              : `Cair setelah tutup buku • min. ${formatRp(summary.settings.minWithdraw)}`}
           </div>
         </div>
       </div>
