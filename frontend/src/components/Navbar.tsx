@@ -42,6 +42,7 @@ interface NavbarProps {
   onOpenPaywallSettings?: () => void;
   onOpenApplyAd?: () => void;
   onOpenAdminAdManager?: () => void;
+  isPreview?: boolean;
 }
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -68,6 +69,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenPaywallSettings,
   onOpenApplyAd,
   onOpenAdminAdManager,
+  isPreview = false,
 }) => {
   const cms = useSiteCMS();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -112,7 +114,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isDropdownActive = moreOpen || companyOpen || accountOpen || searchOpen || mobileMenuOpen;
 
   // Collapse only when scrolled down AND not scrolling up AND not hovered AND no dropdown active
-  const isCollapsed = isScrolled && !isScrollingUp && !isHovered && !isDropdownActive;
+  const isCollapsed = !isPreview && isScrolled && !isScrollingUp && !isHovered && !isDropdownActive;
 
   const handleMouseEnter = () => {
     if (hoverTimeoutRef.current) {
@@ -221,7 +223,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header
       ref={headerRef}
-      className="fixed top-3 sm:top-4 left-0 right-0 z-50 flex flex-col items-center pointer-events-none px-3 sm:px-4"
+      className={`${isPreview ? 'relative pt-3 sm:pt-4 pb-2' : 'fixed top-3 sm:top-4 left-0 right-0 z-50'} flex flex-col items-center pointer-events-none px-3 sm:px-4`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >

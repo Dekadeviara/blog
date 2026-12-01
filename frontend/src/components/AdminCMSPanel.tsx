@@ -85,6 +85,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
   const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
   const [fullscreenPreview, setFullscreenPreview] = useState(false);
+  const [brandPreviewMode, setBrandPreviewMode] = useState<'home' | 'sidebar'>('home');
   const [authPreviewMode, setAuthPreviewMode] = useState<'login' | 'register'>('login');
   const [landingPreviewMode, setLandingPreviewMode] = useState<'full' | 'empty' | 'newsletter'>('full');
   const [selectedInfoSlug, setSelectedInfoSlug] = useState<string>('tentang-kami');
@@ -246,8 +247,8 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
   const virtualWidth = previewViewport === 'desktop' ? 1280 : 390;
   const scale =
     previewViewport === 'desktop'
-      ? Math.min(1, Math.max(0.35, (containerWidth - 4) / virtualWidth))
-      : Math.min(1, Math.max(0.75, (containerWidth - 16) / 390));
+      ? Math.min(1, Math.max(0.35, (containerWidth - 20) / virtualWidth))
+      : Math.min(1, Math.max(0.75, (containerWidth - 24) / 390));
 
   const previewBrowserMeta = (() => {
     const suffix = draft.brand.titleSuffix || `— ${draft.brand.siteName}`;
@@ -292,42 +293,41 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
               onGoHome={noop}
               searchQuery=""
               onNavigate={noop}
+              isPreview
             />
 
-            {activeTab === 'brand' && (
-              <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5 flex-1">
-                <div className="p-4 rounded-2xl bg-white border border-[#EAECF0] flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
+            {activeTab === 'brand' && brandPreviewMode === 'sidebar' && (
+              <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
+                <div className="max-w-xs bg-white rounded-2xl border border-[#EAECF0] shadow-sm overflow-hidden">
+                  <div className="h-[68px] px-4 border-b border-[#EAECF0] flex items-center gap-2.5">
                     <img
                       src={draft.brand.logoUrl || '/polindra.png'}
                       alt={draft.brand.siteName}
-                      className="w-10 h-10 object-contain"
+                      className="w-8 h-8 object-contain shrink-0"
                     />
-                    <div>
-                      <div className="text-xs text-[#667085] font-medium">
-                        Preview Sidebar Dashboard (Admin &amp; User)
-                      </div>
-                      <div className="text-base font-bold text-[#101828]">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[#101828] truncate">
                         {draft.brand.sidebarTitle}
+                      </div>
+                      <div className="text-[11px] text-[#667085] truncate">
+                        Panel Super Admin / Dashboard
                       </div>
                     </div>
                   </div>
-                  <div className="text-xs text-[#475467]">
-                    Tab Browser: <strong className="text-[#101828]">{previewBrowserMeta.title}</strong>
+                  <div className="p-3 space-y-1 text-xs font-semibold text-[#475467]">
+                    <div className="px-3 py-2 rounded-xl bg-[#101828] text-white">Ringkasan</div>
+                    <div className="px-3 py-2 rounded-xl">Pendapatan</div>
+                    <div className="px-3 py-2 rounded-xl">Manajemen Artikel</div>
+                    <div className="px-3 py-2 rounded-xl">CMS &amp; Tampilan</div>
                   </div>
                 </div>
-                <HeroBannerSlider
-                  articles={publishedArticles}
-                  categories={categoryObjects}
-                  settings={heroSettings}
-                  loading={false}
-                  onSelectArticle={noop}
-                  onSelectCategory={noop}
-                />
               </div>
             )}
 
-            {(activeTab === 'navbar' || activeTab === 'landing' || activeTab === 'footer') && (
+            {((activeTab === 'brand' && brandPreviewMode === 'home') ||
+              activeTab === 'navbar' ||
+              activeTab === 'landing' ||
+              activeTab === 'footer') && (
               <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 flex-1">
                 {activeTab !== 'footer' && (
                   <HeroBannerSlider
@@ -547,7 +547,29 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
         >
           {activeTab === 'brand' && (
             <div className="space-y-3.5">
-              <h3 className="text-sm font-bold text-[#101828]">Identitas Brand, Sidebar &amp; Favicon</h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#101828]">Identitas Brand, Sidebar &amp; Favicon</h3>
+                <div className="inline-flex rounded-lg border border-[#D0D5DD] p-0.5 bg-[#F9FAFB]">
+                  <button
+                    type="button"
+                    onClick={() => setBrandPreviewMode('home')}
+                    className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      brandPreviewMode === 'home' ? 'bg-[#101828] text-white' : 'text-[#475467]'
+                    }`}
+                  >
+                    Beranda
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBrandPreviewMode('sidebar')}
+                    className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      brandPreviewMode === 'sidebar' ? 'bg-[#101828] text-white' : 'text-[#475467]'
+                    }`}
+                  >
+                    Sidebar
+                  </button>
+                </div>
+              </div>
               <div>
                 <label className={labelCls}>Nama Website / Brand</label>
                 <input
