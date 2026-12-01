@@ -12,35 +12,53 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type Claims struct {
-	UserID string `json:"sub"`
-	Email  string `json:"email"`
-	Name   string `json:"name"`
-	Role   string `json:"role"`
-	Exp    int64  `json:"exp"`
+	UserID  string `json:"sub"`
+	Email   string `json:"email"`
+	Name    string `json:"name"`
+	Role    string `json:"role"`
+	TokenID string `json:"jti,omitempty"`
+	Iat     int64  `json:"iat,omitempty"`
+	Exp     int64  `json:"exp"`
 }
 
 func secretKey() []byte {
-	s := os.Getenv("AUTH_SECRET")
-	if s == "" {
-		s = "polindra-corporate-blog-hmac-secret-2026"
+	for _, key := range []string{"AUTH_SECRET", "JWT_SECRET"} {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+			return []byte(v)
+		}
 	}
-	return []byte(s)
+	for _, dbKey := range []string{"DATABASE_URL", "POSTGRES_URL"} {
+		if dbURL := strings.TrimSpace(os.Getenv(dbKey)); dbURL != "" {
+			sum := sha256.Sum256([]byte("adt-blog-jwt-v1:" + dbURL))
+			return sum[:]
+		}
+	}
+	return []byte("polindra-corporate-blog-dev-secret-2026")
 }
 
 func HashPassword(password string) (string, error) {
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
+	if len(password) > 72 {
+		return "", errors.New("password maksimal 72 karakter")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), 11)
+	if err != nil {
 		return "", err
 	}
-	saltHex := hex.EncodeToString(salt)
-	sum := sha256.Sum256([]byte(saltHex + ":" + password))
-	return saltHex + "$" + hex.EncodeToString(sum[:]), nil
+	return string(hash), nil
 }
 
 func VerifyPassword(password, stored string) bool {
+	if strings.HasPrefix(stored, "$2a$") || strings.HasPrefix(stored, "$2b$") || strings.HasPrefix(stored, "$2y$") {
+		if len(password) > 72 {
+			return false
+		}
+		return bcrypt.CompareHashAndPassword([]byte(stored), []byte(password)) == nil
+	}
 	parts := strings.SplitN(stored, "$", 2)
 	if len(parts) != 2 {
 		return false
@@ -52,13 +70,37 @@ func VerifyPassword(password, stored string) bool {
 	return subtle.ConstantTimeCompare([]byte(actualHex), []byte(expectedHex)) == 1
 }
 
+// NeedsRehash reports whether a legacy non-bcrypt password hash should be upgraded on login.
+func NeedsRehash(stored string) bool {
+	return stored != "" &&
+		!strings.HasPrefix(stored, "$2a$") &&
+		!strings.HasPrefix(stored, "$2b$") &&
+		!strings.HasPrefix(stored, "$2y$")
+}
+
+func newTokenID() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return hex.EncodeToString(sha256.New().Sum([]byte(time.Now().String())))[:32]
+	}
+	return hex.EncodeToString(b)
+}
+
+func TokenDigest(rawToken string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(rawToken)))
+	return hex.EncodeToString(sum[:])
+}
+
 func SignToken(userID, email, name, role string) (string, error) {
+	now := time.Now().UTC()
 	claims := Claims{
-		UserID: userID,
-		Email:  email,
-		Name:   name,
-		Role:   role,
-		Exp:    time.Now().Add(7 * 24 * time.Hour).Unix(),
+		UserID:  userID,
+		Email:   email,
+		Name:    name,
+		Role:    role,
+		TokenID: newTokenID(),
+		Iat:     now.Unix(),
+		Exp:     now.Add(7 * 24 * time.Hour).Unix(),
 	}
 	payloadBytes, err := json.Marshal(claims)
 	if err != nil {

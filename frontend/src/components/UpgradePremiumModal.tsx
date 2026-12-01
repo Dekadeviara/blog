@@ -43,6 +43,7 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
   const [order, setOrder] = useState<MembershipOrder | null>(null);
   const [snapToken, setSnapToken] = useState('');
   const [activatedUser, setActivatedUser] = useState<User | null>(null);
+  const [demoSimulationEnabled, setDemoSimulationEnabled] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -51,7 +52,9 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
     setOrder(null);
     setSnapToken('');
     setActivatedUser(null);
-    loadPublicMidtransSnap();
+    void loadPublicMidtransSnap().then((meta) => {
+      setDemoSimulationEnabled(Boolean(meta?.demoSimulationEnabled));
+    });
 
     setLoadingPlans(true);
     fetch('/api/membership/plans')
@@ -122,11 +125,49 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
     }
   };
 
+  const syncMembershipAfterPayment = async (orderCode: string) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch('/api/payment/sync-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+        body: JSON.stringify({ orderId: orderCode }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.data?.paymentStatus === 'paid') {
+        setOrder(json.data);
+        if (json.user) {
+          setActivatedUser(json.user);
+          onUpgraded?.(json.user);
+        } else {
+          // Fallback: refresh current user profile from /api/auth/me
+          const meRes = await fetch('/api/auth/me', {
+            headers: { Authorization: `Bearer ${authToken}` },
+          }).catch(() => null);
+          const meJson = meRes && meRes.ok ? await meRes.json().catch(() => null) : null;
+          if (meJson?.data) {
+            setActivatedUser(meJson.data);
+            onUpgraded?.(meJson.data);
+          }
+        }
+        return;
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 900));
+      }
+    }
+    throw new Error('Pembayaran sedang dikonfirmasi Midtrans. Status Member Premium akan aktif otomatis sesaat lagi.');
+  };
+
   const handlePayWithMidtrans = () => {
     if (!order) return;
     if (!snapToken || !window.snap) {
       setError(
-        'Popup Midtrans Snap belum siap. Gunakan tombol Simulasi Bayar Berhasil untuk demo instan.'
+        demoSimulationEnabled
+          ? 'Popup Midtrans Snap belum siap. Gunakan tombol Simulasi Bayar Berhasil untuk demo.'
+          : 'Popup Midtrans Snap belum siap. Muat ulang halaman lalu coba kembali.'
       );
       return;
     }
@@ -134,28 +175,34 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
     window.snap.pay(snapToken, {
       onSuccess: async () => {
         try {
-          await activateAfterPayment(order.id);
+          await syncMembershipAfterPayment(order.orderId);
         } catch (err: unknown) {
-          setError(err instanceof Error ? err.message : 'Gagal sinkronisasi pembayaran');
+          setMidtransWarning(err instanceof Error ? err.message : 'Menunggu konfirmasi Midtrans...');
         }
       },
       onPending: () => {
         setMidtransWarning(
-          'Transaksi pending di Midtrans. Selesaikan simulasi Sandbox atau klik Simulasi Bayar Berhasil.'
+          'Pembayaran masih pending di Midtrans. Status akun akan otomatis aktif setelah transaksi selesai.'
         );
       },
       onError: () => {
         setError('Pembayaran ditolak atau gagal di Midtrans.');
         void fetch('/api/payment/sync-status', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
           body: JSON.stringify({ orderId: order.orderId, clientStatus: 'failed' }),
         }).catch(() => {});
       },
       onClose: () => {
         void fetch('/api/payment/sync-status', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
           body: JSON.stringify({ orderId: order.orderId }),
         }).catch(() => {});
       },
@@ -306,17 +353,19 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
                   <span>Bayar via Midtrans (QRIS / E-Wallet / VA)</span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={simulating}
-                  onClick={handleSimulatePay}
-                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-[#101828] text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
-                >
-                  <Zap className="w-4 h-4" />
-                  <span>
-                    {simulating ? 'Mengaktifkan...' : 'Simulasi Bayar Berhasil (Demo Instan)'}
-                  </span>
-                </button>
+                {demoSimulationEnabled && (
+                  <button
+                    type="button"
+                    disabled={simulating}
+                    onClick={handleSimulatePay}
+                    className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-[#101828] text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    <Zap className="w-4 h-4" />
+                    <span>
+                      {simulating ? 'Mengaktifkan...' : 'Simulasi Bayar Berhasil (Demo Instan)'}
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"

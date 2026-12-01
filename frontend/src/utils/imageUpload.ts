@@ -115,28 +115,30 @@ export async function uploadImageAsWebP(
       quality
     );
 
-    const formData = new FormData();
-    const baseName = file.name.replace(/\.[^.]+$/, '') || 'banner';
-    formData.append('file', blob, `${baseName}.webp`);
+    if (authToken) {
+      const formData = new FormData();
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'banner';
+      formData.append('file', blob, `${baseName}.webp`);
 
-    try {
-      const res = await fetch('/api/uploads/image', {
-        method: 'POST',
-        headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
-        body: formData,
-      });
-      const json = await res.json().catch(() => null);
-      if (res.ok && (json?.url || json?.data?.url)) {
-        return {
-          url: json.url || json.data?.url || '',
-          width,
-          height,
-          originalSize: file.size,
-          webpSize: blob.size,
-        };
+      try {
+        const res = await fetch('/api/uploads/image', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${authToken}` },
+          body: formData,
+        });
+        const json = await res.json().catch(() => null);
+        if (res.ok && (json?.url || json?.data?.url)) {
+          return {
+            url: json.url || json.data?.url || '',
+            width,
+            height,
+            originalSize: file.size,
+            webpSize: blob.size,
+          };
+        }
+      } catch {
+        // Fallback to inline WebP Data URL when server filesystem is read-only (e.g. Vercel)
       }
-    } catch {
-      // Fallback to inline WebP Data URL when server filesystem is read-only (e.g. Vercel)
     }
 
     if (blob.size > 450 * 1024) {

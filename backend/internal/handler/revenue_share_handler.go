@@ -5,26 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"blog-backend/internal/model"
 )
-
-func userHasActivePremium(u *model.User) bool {
-	if u == nil {
-		return false
-	}
-	if isAdminRole(u.Role) {
-		return true
-	}
-	if !strings.EqualFold(u.SubscriptionTier, "premium") {
-		return false
-	}
-	if u.SubscriptionExpiresAt != nil && u.SubscriptionExpiresAt.Before(time.Now().UTC()) {
-		return false
-	}
-	return true
-}
 
 // RecordPaidValidView mencatat view valid dari pembaca Member Premium pada artikel berbayar (maks 1x/user/artikel/hari, bukan penulis sendiri).
 func (h *APIHandler) RecordPaidValidView(w http.ResponseWriter, r *http.Request) {

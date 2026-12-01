@@ -552,6 +552,38 @@ func (h *APIHandler) AdminUpdateAdSettings(w http.ResponseWriter, r *http.Reques
 	})
 }
 
+func (h *APIHandler) validateAndSanitizeAdBanner(w http.ResponseWriter, payload *model.AdBanner, requireImage bool) bool {
+	if strings.TrimSpace(payload.Title) == "" || strings.TrimSpace(payload.TargetURL) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul dan Link Tujuan wajib diisi"})
+		return false
+	}
+	cleanTarget, ok := sanitizePublicLinkURL(payload.TargetURL)
+	if !ok || cleanTarget == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Link Tujuan harus menggunakan URL http:// atau https:// yang valid"})
+		return false
+	}
+	payload.TargetURL = cleanTarget
+
+	if requireImage && strings.TrimSpace(payload.ImageURL) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Gambar banner iklan wajib diisi"})
+		return false
+	}
+	cleanImg, ok := sanitizeImageAssetURL(payload.ImageURL)
+	if !ok || (requireImage && cleanImg == "") {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL gambar banner iklan tidak valid"})
+		return false
+	}
+	payload.ImageURL = cleanImg
+
+	cleanMob, ok := sanitizeImageAssetURL(payload.MobileImageURL)
+	if !ok {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL gambar mobile iklan tidak valid"})
+		return false
+	}
+	payload.MobileImageURL = cleanMob
+	return true
+}
+
 func (h *APIHandler) AdminCreateAd(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
 		return
@@ -561,12 +593,7 @@ func (h *APIHandler) AdminCreateAd(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data iklan tidak valid"})
 		return
 	}
-	if strings.TrimSpace(payload.Title) == "" || strings.TrimSpace(payload.TargetURL) == "" {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul dan Link Tujuan wajib diisi"})
-		return
-	}
-	if strings.TrimSpace(payload.ImageURL) == "" {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Gambar banner iklan wajib diisi"})
+	if !h.validateAndSanitizeAdBanner(w, &payload, true) {
 		return
 	}
 	created, err := h.store.CreateAd(payload)
@@ -590,8 +617,7 @@ func (h *APIHandler) AdminUpdateAd(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data iklan tidak valid"})
 		return
 	}
-	if strings.TrimSpace(payload.Title) == "" || strings.TrimSpace(payload.TargetURL) == "" {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul dan Link Tujuan wajib diisi"})
+	if !h.validateAndSanitizeAdBanner(w, &payload, false) {
 		return
 	}
 	updated, err := h.store.UpdateAd(id, payload)

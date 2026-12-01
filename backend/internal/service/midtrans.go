@@ -196,7 +196,7 @@ func (mc *MidtransClient) CheckTransactionStatus(orderID string) (txStatus strin
 // VerifySignature memvalidasi signature SHA-512 webhook Midtrans menggunakan server key dari database.
 func (mc *MidtransClient) VerifySignature(orderID, statusCode, grossAmount, signatureKey string) bool {
 	if strings.TrimSpace(signatureKey) == "" {
-		return true
+		return false
 	}
 	cfg, err := mc.store.GetMidtransSettings()
 	if err != nil || strings.TrimSpace(cfg.ServerKey) == "" {

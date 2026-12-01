@@ -35,11 +35,69 @@ func LoadEnv(files ...string) {
 	}
 }
 
+func isAllowedCORSOrigin(origin string, host string) bool {
+	o := strings.TrimSpace(origin)
+	if o == "" {
+		return false
+	}
+	lower := strings.ToLower(o)
+	allowedExact := map[string]bool{
+		"https://www.sardeka.my.id": true,
+		"https://sardeka.my.id":     true,
+		"http://www.sardeka.my.id":  false,
+	}
+	if allowed, exists := allowedExact[lower]; exists && allowed {
+		return true
+	}
+	if host != "" {
+		h := strings.ToLower(strings.TrimSpace(host))
+		if lower == "https://"+h || lower == "http://"+h {
+			return true
+		}
+	}
+	for _, envKey := range []string{"SITE_URL", "VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL"} {
+		if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
+			norm := strings.ToLower(strings.TrimRight(v, "/"))
+			if !strings.HasPrefix(norm, "http://") && !strings.HasPrefix(norm, "https://") {
+				norm = "https://" + norm
+			}
+			if lower == norm {
+				return true
+			}
+		}
+	}
+	if extra := strings.TrimSpace(os.Getenv("CORS_ALLOWED_ORIGINS")); extra != "" {
+		for _, item := range strings.Split(extra, ",") {
+			if strings.EqualFold(strings.TrimSpace(item), lower) {
+				return true
+			}
+		}
+	}
+	if os.Getenv("VERCEL") == "" {
+		if strings.HasPrefix(lower, "http://localhost:") || lower == "http://localhost" ||
+			strings.HasPrefix(lower, "http://127.0.0.1:") || lower == "http://127.0.0.1" {
+			return true
+		}
+	}
+	return false
+}
+
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Read-Slugs, X-Quota-Exceeded, X-Visitor-Id")
+		origin := strings.TrimSpace(r.Header.Get("Origin"))
+		originAllowed := isAllowedCORSOrigin(origin, r.Host)
+		if originAllowed {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Read-Slugs, X-Quota-Exceeded, X-Visitor-Id")
+		}
+
+		// Baseline HTTP security headers across API responses
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
 
 		if strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/api/uploads/") {
 			w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate")
@@ -50,8 +108,18 @@ func corsMiddleware(next http.Handler) http.Handler {
 		}
 
 		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusOK)
+			if origin != "" && !originAllowed {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
 			return
+		}
+
+		if !strings.HasPrefix(r.URL.Path, "/api/uploads/") &&
+			(r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch) &&
+			r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
 		}
 
 		next.ServeHTTP(w, r)
@@ -188,6 +256,7 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("POST /api/auth/login", api.Login)
 	mux.HandleFunc("POST /api/auth/register", api.Register)
 	mux.HandleFunc("POST /api/auth/google", api.GoogleLogin)
+	mux.HandleFunc("POST /api/auth/logout", api.Logout)
 	mux.HandleFunc("POST /api/auth/forgot-password", api.ForgotPassword)
 	mux.HandleFunc("POST /api/auth/verify-reset-otp", api.VerifyResetOTP)
 	mux.HandleFunc("POST /api/auth/reset-password", api.ResetPassword)

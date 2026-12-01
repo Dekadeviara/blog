@@ -179,7 +179,7 @@ export const ArticleComments: React.FC<ArticleCommentsProps> = ({
   };
 
   const renderCommentCard = (c: ArticleComment, isReply = false) => {
-    const isAuthor = Boolean(articleAuthorId && c.userId === articleAuthorId);
+    const isAuthor = Boolean(c.isAuthor || (articleAuthorId && c.userId === articleAuthorId));
     return (
       <div
         key={c.id}

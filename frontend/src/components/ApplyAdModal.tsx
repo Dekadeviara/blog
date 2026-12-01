@@ -236,6 +236,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
   const [snapToken, setSnapToken] = useState('');
   const [paidSuccess, setPaidSuccess] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [demoSimulationEnabled, setDemoSimulationEnabled] = useState(false);
 
   // Sync Midtrans client key & dynamic ad packages from DB when modal opens
   useEffect(() => {
@@ -243,6 +244,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
     fetch('/api/settings/public')
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
+        setDemoSimulationEnabled(Boolean(json?.demoSimulationEnabled));
         if (json?.clientKey) {
           ensureSnapScript(
             json.clientKey,
@@ -391,7 +393,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
     setBannerUploadError('');
     setBannerMeta('');
     try {
-      const uploaded = await uploadImageAsWebP(file);
+      const uploaded = await uploadImageAsWebP(file, { authToken: authToken || undefined });
       if (!uploaded.url) {
         throw new Error('URL hasil unggahan tidak ditemukan.');
       }
@@ -462,6 +464,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
   const activateOrderAfterPayment = async (adId: string) => {
     const res = await fetch(`/api/ads/simulate-pay/${encodeURIComponent(adId)}`, {
       method: 'POST',
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
     });
     const json = await res.json();
     if (!res.ok) {
@@ -473,17 +476,46 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
     onActivated?.();
   };
 
+  const syncOrderAfterPayment = async (orderCode: string) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch('/api/payment/sync-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+        body: JSON.stringify({ orderId: orderCode }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.data?.paymentStatus === 'paid') {
+        setCreatedAd(json.data);
+        saveSponsorHistoryItem(json.data);
+        setPaidSuccess(true);
+        onActivated?.();
+        return;
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 900));
+      }
+    }
+    throw new Error('Pembayaran sedang dikonfirmasi Midtrans. Iklan akan otomatis aktif setelah verifikasi.');
+  };
+
   const handlePayWithMidtrans = () => {
     if (!createdAd) return;
     if (!snapToken) {
       setError(
-        'Snap token Midtrans belum tersedia. Gunakan tombol Simulasi Bayar Berhasil untuk demo instan.'
+        demoSimulationEnabled
+          ? 'Snap token Midtrans belum tersedia. Gunakan tombol Simulasi Bayar Berhasil untuk demo.'
+          : 'Snap token Midtrans belum tersedia. Silakan coba beberapa saat lagi.'
       );
       return;
     }
     if (!window.snap) {
       setError(
-        'Skrip Midtrans Snap belum termuat. Silakan coba lagi atau gunakan tombol Simulasi Bayar Berhasil.'
+        demoSimulationEnabled
+          ? 'Skrip Midtrans Snap belum termuat. Silakan coba lagi atau gunakan tombol Simulasi Bayar Berhasil.'
+          : 'Skrip Midtrans Snap belum termuat. Silakan muat ulang halaman.'
       );
       return;
     }
@@ -491,28 +523,34 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
     window.snap.pay(snapToken, {
       onSuccess: async () => {
         try {
-          await activateOrderAfterPayment(createdAd.id);
+          await syncOrderAfterPayment(createdAd.orderId);
         } catch (err: unknown) {
-          setError(err instanceof Error ? err.message : 'Gagal sinkronisasi pembayaran');
+          setMidtransWarning(err instanceof Error ? err.message : 'Menunggu konfirmasi Midtrans...');
         }
       },
       onPending: () => {
         setMidtransWarning(
-          'Pembayaran berstatus pending di Midtrans. Selesaikan simulasi Sandbox atau klik Simulasi Bayar Berhasil.'
+          'Pembayaran masih pending di Midtrans. Iklan akan otomatis aktif begitu transaksi diselesaikan.'
         );
       },
       onError: () => {
         setError('Pembayaran ditolak atau gagal di Midtrans.');
         void fetch('/api/payment/sync-status', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
           body: JSON.stringify({ orderId: createdAd.orderId, clientStatus: 'failed' }),
         }).catch(() => {});
       },
       onClose: () => {
         void fetch('/api/payment/sync-status', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
           body: JSON.stringify({ orderId: createdAd.orderId }),
         }).catch(() => {});
       },
@@ -1197,23 +1235,25 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                   <span>Lanjut Bayar via Midtrans (QRIS / Virtual Account)</span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={simulating}
-                  onClick={handleSimulatePay}
-                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-[#101828] text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60 transition-colors"
-                >
-                  <Zap className="w-4 h-4" />
-                  <span>
-                    {simulating
-                      ? 'Mengaktifkan Iklan...'
-                      : 'Simulasi Bayar Berhasil (Demo Instan)'}
-                  </span>
-                </button>
+                {demoSimulationEnabled && (
+                  <button
+                    type="button"
+                    disabled={simulating}
+                    onClick={handleSimulatePay}
+                    className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-[#101828] text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+                  >
+                    <Zap className="w-4 h-4" />
+                    <span>
+                      {simulating
+                        ? 'Mengaktifkan Iklan...'
+                        : 'Simulasi Bayar Berhasil (Demo Instan)'}
+                    </span>
+                  </button>
+                )}
 
                 <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#667085] pt-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#344054]" />
-                  <span>Kredensial Midtrans Sandbox dimuat langsung dari database PostgreSQL.</span>
+                  <span>Transaksi diverifikasi secara otomatis oleh sistem pembayaran Midtrans.</span>
                 </div>
               </div>
             </div>

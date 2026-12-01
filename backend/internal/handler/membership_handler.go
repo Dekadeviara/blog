@@ -111,8 +111,20 @@ func (h *APIHandler) CreateMembershipCheckout(w http.ResponseWriter, r *http.Req
 	h.writeJSON(w, http.StatusCreated, resp)
 }
 
-// SimulatePayMembershipOrder marks a membership order as paid (used after Midtrans Snap success or sandbox demo).
+// SimulatePayMembershipOrder marks a membership order as paid ONLY in non-production demo mode.
 func (h *APIHandler) SimulatePayMembershipOrder(w http.ResponseWriter, r *http.Request) {
+	if cfg, err := h.store.GetMidtransSettings(); err == nil && !isDemoPaymentAllowed(cfg) {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{
+			"error": "Simulasi pembayaran dinonaktifkan. Silakan selesaikan pembayaran melalui Midtrans.",
+		})
+		return
+	} else if err != nil && !isDemoPaymentAllowed(nil) {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{
+			"error": "Simulasi pembayaran dinonaktifkan. Silakan selesaikan pembayaran melalui Midtrans.",
+		})
+		return
+	}
+
 	user, code, msg := h.extractUser(r)
 	if user == nil {
 		h.writeJSON(w, code, map[string]string{"error": msg})

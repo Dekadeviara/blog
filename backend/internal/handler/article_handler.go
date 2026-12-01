@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
+	"log"
 	"math/big"
 	"net/http"
 	"net/url"
@@ -37,49 +39,6 @@ func (h *APIHandler) writeJSON(w http.ResponseWriter, status int, data interface
 	if err := json.NewEncoder(w).Encode(data); err != nil {
 		http.Error(w, `{"error":"failed to encode response"}`, http.StatusInternalServerError)
 	}
-}
-
-func truncateToTwoParagraphs(content string) string {
-	normalized := strings.ReplaceAll(content, "\r\n", "\n")
-	lines := strings.Split(normalized, "\n")
-	var kept []string
-	var currentPara []string
-	paraCount := 0
-
-	flushPara := func() bool {
-		if len(currentPara) == 0 {
-			return false
-		}
-		paraCount++
-		kept = append(kept, strings.Join(currentPara, "\n"))
-		currentPara = nil
-		return paraCount >= 2
-	}
-
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			if flushPara() {
-				break
-			}
-			continue
-		}
-		if strings.HasPrefix(trimmed, "#") || trimmed == "---" || strings.HasPrefix(trimmed, ">") || strings.HasPrefix(trimmed, "- ") || strings.HasPrefix(trimmed, "* ") {
-			if len(currentPara) > 0 && flushPara() {
-				break
-			}
-			if paraCount >= 2 {
-				break
-			}
-			kept = append(kept, line)
-			continue
-		}
-		currentPara = append(currentPara, line)
-	}
-	if paraCount < 2 {
-		flushPara()
-	}
-	return strings.Join(kept, "\n\n")
 }
 
 func (h *APIHandler) hasAuthenticatedSession(r *http.Request) bool {
@@ -119,18 +78,31 @@ func (h *APIHandler) isRequestQuotaExceeded(r *http.Request, slug string, paywal
 	return !alreadyRead && len(seen) >= paywall.FreeLimit
 }
 
-func (h *APIHandler) userCanAccessPaidArticle(r *http.Request, article *model.Article) bool {
-	user, _, _ := h.extractUser(r)
+func canViewerReadPaidArticle(user *model.User, article *model.Article) bool {
 	if user == nil {
 		return false
 	}
-	if isAdminRole(user.Role) || user.Role == "penulis" || strings.EqualFold(user.SubscriptionTier, "premium") {
+	if isAdminRole(user.Role) || user.Role == "penulis" || userHasActivePremium(user) {
 		return true
 	}
 	if article != nil && article.SubmittedBy != "" && article.SubmittedBy == user.ID {
 		return true
 	}
 	return false
+}
+
+func redactSubmittedByForViewer(art *model.Article, viewer *model.User) {
+	if art == nil {
+		return
+	}
+	if viewer == nil || (viewer.ID != art.SubmittedBy && !isAdminRole(viewer.Role)) {
+		art.SubmittedBy = ""
+	}
+}
+
+func (h *APIHandler) userCanAccessPaidArticle(r *http.Request, article *model.Article) bool {
+	user, _, _ := h.extractUser(r)
+	return canViewerReadPaidArticle(user, article)
 }
 
 func (h *APIHandler) buildSeriesPartSummaries(seriesSlug string) []model.SeriesPartSummary {
@@ -158,9 +130,9 @@ func (h *APIHandler) buildSeriesPartSummaries(seriesSlug string) []model.SeriesP
 	return out
 }
 
-func (h *APIHandler) resolveLikeActorKey(r *http.Request, bodyVisitorID string) string {
-	if user, _, _ := h.extractUser(r); user != nil {
-		return "user:" + user.ID
+func (h *APIHandler) resolveLikeActorKeyForViewer(r *http.Request, viewer *model.User, bodyVisitorID string) string {
+	if viewer != nil {
+		return "user:" + viewer.ID
 	}
 	v := strings.TrimSpace(r.Header.Get("X-Visitor-Id"))
 	if v == "" {
@@ -181,22 +153,25 @@ func (h *APIHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
 
 	articles, err := h.store.ListArticles(query, category)
 	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat daftar artikel"})
 		return
 	}
 
-	actorKey := h.resolveLikeActorKey(r, "")
+	viewer, _, _ := h.extractUser(r)
+	actorKey := h.resolveLikeActorKeyForViewer(r, viewer, "")
 	likedMap, _ := h.store.GetLikedArticleIDs(actorKey)
 
 	paywall, _ := h.store.GetPaywallSettings()
-	isAuthed := h.hasAuthenticatedSession(r)
+	isAuthed := viewer != nil
 	for i := range articles {
 		if likedMap[articles[i].ID] {
 			articles[i].LikedByMe = true
 		}
-		if (paywall != nil && paywall.Enabled && !isAuthed) || (articles[i].IsPaid && !h.userCanAccessPaidArticle(r, &articles[i])) {
+		if (paywall != nil && paywall.Enabled && !isAuthed) || (articles[i].IsPaid && !canViewerReadPaidArticle(viewer, &articles[i])) {
 			articles[i].Content = ""
+			articles[i].KeyPoints = nil
 		}
+		redactSubmittedByForViewer(&articles[i], viewer)
 	}
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -222,22 +197,25 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 			h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Artikel tidak ditemukan"})
 			return
 		}
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat artikel"})
 		return
 	}
 
-	actorKey := h.resolveLikeActorKey(r, "")
+	viewer, _, _ := h.extractUser(r)
+	actorKey := h.resolveLikeActorKeyForViewer(r, viewer, "")
 	if likedMap, err := h.store.GetLikedArticleIDs(actorKey); err == nil && likedMap[article.ID] {
 		article.LikedByMe = true
 	}
 
 	seriesParts := h.buildSeriesPartSummaries(article.SeriesSlug)
 
-	if article.IsPaid && !h.userCanAccessPaidArticle(r, article) {
+	if article.IsPaid && !canViewerReadPaidArticle(viewer, article) {
 		lockedCopy := *article
-		lockedCopy.Content = truncateToTwoParagraphs(article.Content)
+		lockedCopy.Content = truncateLockedPreview(article.Content)
+		lockedCopy.KeyPoints = nil
 		lockedCopy.IsLocked = true
 		lockedCopy.LockedReason = "paid"
+		redactSubmittedByForViewer(&lockedCopy, viewer)
 		resp := map[string]interface{}{
 			"success": true,
 			"data":    lockedCopy,
@@ -250,12 +228,14 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 	}
 
 	paywall, _ := h.store.GetPaywallSettings()
-	isAuthed := h.hasAuthenticatedSession(r)
+	isAuthed := viewer != nil
 	if !isAuthed && h.isRequestQuotaExceeded(r, slug, paywall) {
 		lockedCopy := *article
-		lockedCopy.Content = truncateToTwoParagraphs(article.Content)
+		lockedCopy.Content = truncateLockedPreview(article.Content)
+		lockedCopy.KeyPoints = nil
 		lockedCopy.IsLocked = true
 		lockedCopy.LockedReason = "quota"
+		redactSubmittedByForViewer(&lockedCopy, viewer)
 		resp := map[string]interface{}{
 			"success": true,
 			"data":    lockedCopy,
@@ -272,9 +252,12 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 		_ = h.store.IncrementViews(s)
 	}(slug)
 
+	outCopy := *article
+	redactSubmittedByForViewer(&outCopy, viewer)
+
 	resp := map[string]interface{}{
 		"success": true,
-		"data":    article,
+		"data":    outCopy,
 	}
 	if len(seriesParts) > 0 {
 		resp["seriesParts"] = seriesParts
@@ -346,6 +329,19 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	payload.SubmittedBy = user.ID
+	payload.Views = 0
+	payload.Likes = 0
+	if cleanCover, ok := sanitizeImageAssetURL(payload.CoverImage); ok {
+		payload.CoverImage = cleanCover
+	} else {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL gambar sampul tidak valid"})
+		return
+	}
+	if cleanAv, ok := sanitizeImageAssetURL(payload.Author.Avatar); ok {
+		payload.Author.Avatar = cleanAv
+	} else {
+		payload.Author.Avatar = ""
+	}
 	if strings.TrimSpace(user.Avatar) != "" {
 		payload.Author.Avatar = user.Avatar
 	}
@@ -359,8 +355,12 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 		// Reader submissions always wait for Admin approval before appearing publicly
 		payload.Status = "pending"
 		payload.Featured = false
+		payload.IsPaid = false
 	} else {
 		payload.Status = "published"
+	}
+	if user.Role == "pembaca" {
+		payload.IsPaid = false
 	}
 	payload.ReviewNote = ""
 
@@ -445,6 +445,18 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if cleanCover, ok := sanitizeImageAssetURL(payload.CoverImage); ok {
+		payload.CoverImage = cleanCover
+	} else {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL gambar sampul tidak valid"})
+		return
+	}
+	if cleanAv, ok := sanitizeImageAssetURL(payload.Author.Avatar); ok {
+		payload.Author.Avatar = cleanAv
+	} else {
+		payload.Author.Avatar = existing.Author.Avatar
+	}
+
 	nextStatus := "published"
 	if isDraft {
 		nextStatus = "draft"
@@ -454,6 +466,12 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 
 	payload.Status = nextStatus
 	payload.Featured = existing.Featured
+	payload.SubmittedBy = existing.SubmittedBy
+	payload.Views = existing.Views
+	payload.Likes = existing.Likes
+	if user.Role == "pembaca" {
+		payload.IsPaid = existing.IsPaid
+	}
 	updated, err := h.store.UpdateArticle(existing.ID, payload)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -523,9 +541,12 @@ func (h *APIHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *APIHandler) GetStats(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
 	stats, err := h.store.GetStats()
 	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat ringkasan statistik"})
 		return
 	}
 
@@ -537,28 +558,26 @@ func (h *APIHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 
 func (h *APIHandler) HealthCheck(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, map[string]string{
-		"status":  "healthy",
-		"version": "1.0.0",
-		"service": "corporate-blog-api",
+		"status": "ok",
 	})
 }
 
 func (h *APIHandler) extractUser(r *http.Request) (*model.User, int, string) {
-	var token string
-	authHeader := r.Header.Get("Authorization")
-	if strings.HasPrefix(authHeader, "Bearer ") {
-		token = strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
-	} else if c, err := r.Cookie("auth_token"); err == nil && c.Value != "" {
-		token = strings.TrimSpace(c.Value)
-	} else if c, err := r.Cookie("token"); err == nil && c.Value != "" {
-		token = strings.TrimSpace(c.Value)
-	}
+	token := rawTokenFromRequest(r)
 	if token == "" {
 		return nil, http.StatusUnauthorized, "Sesi login diperlukan"
 	}
 	claims, err := auth.VerifyToken(token)
 	if err != nil {
 		return nil, http.StatusUnauthorized, err.Error()
+	}
+	if claims.TokenID != "" {
+		if revoked, rErr := h.store.IsTokenRevoked("jti:" + claims.TokenID); rErr == nil && revoked {
+			return nil, http.StatusUnauthorized, "Sesi telah berakhir, silakan login ulang"
+		}
+	}
+	if revoked, rErr := h.store.IsTokenRevoked("tok:" + auth.TokenDigest(token)); rErr == nil && revoked {
+		return nil, http.StatusUnauthorized, "Sesi telah berakhir, silakan login ulang"
 	}
 	user, err := h.store.GetUserByID(claims.UserID)
 	if err != nil && strings.TrimSpace(claims.Email) != "" {
@@ -577,6 +596,38 @@ func (h *APIHandler) extractUser(r *http.Request) (*model.User, int, string) {
 		return nil, http.StatusForbidden, "Akun ini telah dinonaktifkan"
 	}
 	return user, http.StatusOK, ""
+}
+
+func (h *APIHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	rawToken := rawTokenFromRequest(r)
+	if rawToken != "" {
+		expAt := time.Now().UTC().Add(7 * 24 * time.Hour)
+		if claims, err := auth.VerifyToken(rawToken); err == nil && claims != nil {
+			if claims.Exp > 0 {
+				expAt = time.Unix(claims.Exp, 0).UTC()
+			}
+			if claims.TokenID != "" {
+				_ = h.store.RevokeToken("jti:"+claims.TokenID, expAt)
+			}
+		}
+		_ = h.store.RevokeToken("tok:"+auth.TokenDigest(rawToken), expAt)
+	}
+
+	for _, name := range []string{"auth_token", "token"} {
+		http.SetCookie(w, &http.Cookie{
+			Name:     name,
+			Value:    "",
+			Path:     "/",
+			MaxAge:   -1,
+			HttpOnly: true,
+			Secure:   true,
+			SameSite: http.SameSiteLaxMode,
+		})
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Sesi berhasil diakhiri",
+	})
 }
 
 func isAdminRole(role string) bool {
@@ -641,6 +692,11 @@ func (h *APIHandler) requirePermission(w http.ResponseWriter, r *http.Request, p
 }
 
 func (h *APIHandler) Login(w http.ResponseWriter, r *http.Request) {
+	ip := extractClientIP(r)
+	if !h.enforceRateLimit(w, "rl:login:ip:"+ip, 15, 5*time.Minute, "Terlalu banyak percobaan masuk. Silakan tunggu beberapa menit.") {
+		return
+	}
+
 	var req struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
@@ -649,8 +705,17 @@ func (h *APIHandler) Login(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format permintaan tidak valid"})
 		return
 	}
+	cleanEmail := strings.ToLower(strings.TrimSpace(req.Email))
+	if cleanEmail == "" || req.Password == "" {
+		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Email atau password salah"})
+		return
+	}
+	emailLimitKey := "rl:login:em:" + hashKeyPart(cleanEmail)
+	if !h.enforceRateLimit(w, emailLimitKey, 7, 10*time.Minute, "Terlalu banyak percobaan gagal untuk akun ini. Silakan coba lagi beberapa menit lagi.") {
+		return
+	}
 
-	user, err := h.store.GetUserByEmail(req.Email)
+	user, err := h.store.GetUserByEmail(cleanEmail)
 	if err != nil || !auth.VerifyPassword(req.Password, user.PasswordHash) {
 		h.writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Email atau password salah"})
 		return
@@ -658,6 +723,13 @@ func (h *APIHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if user.Status == "suspended" {
 		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akun Anda sedang dinonaktifkan oleh Admin"})
 		return
+	}
+
+	_ = h.store.ResetRateLimit(emailLimitKey)
+	if auth.NeedsRehash(user.PasswordHash) {
+		if newHash, hashErr := auth.HashPassword(req.Password); hashErr == nil {
+			_, _ = h.store.UpdateUser(user.ID, model.UserUpdate{PasswordHash: &newHash})
+		}
 	}
 
 	_ = h.store.TouchUserLogin(user.ID)
@@ -677,6 +749,11 @@ func (h *APIHandler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *APIHandler) Register(w http.ResponseWriter, r *http.Request) {
+	ip := extractClientIP(r)
+	if !h.enforceRateLimit(w, "rl:reg:ip:"+ip, 8, time.Hour, "Terlalu banyak pendaftaran dari jaringan ini. Silakan coba lagi nanti.") {
+		return
+	}
+
 	var req struct {
 		Name     string `json:"name"`
 		Email    string `json:"email"`
@@ -688,15 +765,17 @@ func (h *APIHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.Name = strings.TrimSpace(req.Name)
-	req.Email = strings.TrimSpace(req.Email)
-	if req.Name == "" || req.Email == "" || len(req.Password) < 6 {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nama, email valid, dan password minimal 6 karakter wajib diisi"})
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	atIdx := strings.Index(req.Email, "@")
+	validEmail := atIdx > 0 && strings.Contains(req.Email[atIdx+1:], ".") && !strings.ContainsAny(req.Email, " \t\r\n")
+	if req.Name == "" || !validEmail || len(req.Password) < 6 || len(req.Password) > 72 {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nama, email valid, dan password 6–72 karakter wajib diisi"})
 		return
 	}
 
 	pwHash, err := auth.HashPassword(req.Password)
 	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memproses password"})
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 
@@ -708,7 +787,9 @@ func (h *APIHandler) Register(w http.ResponseWriter, r *http.Request) {
 		Status:       "active",
 	})
 	if err != nil {
-		h.writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "Pendaftaran tidak dapat diproses dengan email ini. Periksa kembali data Anda atau masuk jika sudah memiliki akun.",
+		})
 		return
 	}
 
@@ -912,6 +993,15 @@ func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.Avatar != nil {
+		cleanAv, ok := sanitizeImageAssetURL(*req.Avatar)
+		if !ok {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL avatar tidak valid"})
+			return
+		}
+		req.Avatar = &cleanAv
+	}
+
 	updates := model.UserUpdate{
 		Name:   req.Name,
 		Email:  req.Email,
@@ -919,8 +1009,8 @@ func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if strings.TrimSpace(req.NewPassword) != "" {
-		if len(req.NewPassword) < 6 {
-			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password baru minimal 6 karakter"})
+		if len(req.NewPassword) < 6 || len(req.NewPassword) > 72 {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password baru harus 6–72 karakter"})
 			return
 		}
 		if strings.TrimSpace(user.PasswordHash) != "" && !auth.VerifyPassword(req.CurrentPassword, user.PasswordHash) {
@@ -1350,6 +1440,11 @@ func (h *APIHandler) AdminBulkUpdateSeries(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *APIHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
+	ip := extractClientIP(r)
+	if !h.enforceRateLimit(w, "rl:sub:ip:"+ip, 10, 15*time.Minute, "Terlalu banyak permintaan langganan. Silakan coba beberapa saat lagi.") {
+		return
+	}
+
 	var req struct {
 		Email  string `json:"email"`
 		Source string `json:"source"`
@@ -1360,7 +1455,7 @@ func (h *APIHandler) Subscribe(w http.ResponseWriter, r *http.Request) {
 	}
 	sub, err := h.store.CreateSubscriber(req.Email, req.Source)
 	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal mendaftarkan email berlangganan"})
 		return
 	}
 	if service.IsEmailConfigured() && sub != nil {
@@ -1417,11 +1512,13 @@ func (h *APIHandler) Unsubscribe(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("email")))
 	token := strings.TrimSpace(r.URL.Query().Get("token"))
 	siteURL := service.GetSiteBaseURL()
+	safeSiteURL := html.EscapeString(siteURL)
+	safeEmail := html.EscapeString(email)
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if email == "" || !service.VerifyUnsubscribeToken(email, token) {
 		w.WriteHeader(http.StatusBadRequest)
-		_, _ = fmt.Fprintf(w, `<!doctype html><html lang="id"><body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#101828;"><h2>Tautan tidak valid</h2><p style="color:#475467;">Tautan berhenti berlangganan tidak valid atau sudah rusak.</p><a href="%s" style="display:inline-block;margin-top:16px;padding:10px 20px;background:#0C111D;color:#fff;border-radius:999px;text-decoration:none;">Kembali ke Blog</a></body></html>`, siteURL)
+		_, _ = fmt.Fprintf(w, `<!doctype html><html lang="id"><body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#101828;"><h2>Tautan tidak valid</h2><p style="color:#475467;">Tautan berhenti berlangganan tidak valid atau sudah rusak.</p><a href="%s" style="display:inline-block;margin-top:16px;padding:10px 20px;background:#0C111D;color:#fff;border-radius:999px;text-decoration:none;">Kembali ke Blog</a></body></html>`, safeSiteURL)
 		return
 	}
 
@@ -1434,7 +1531,7 @@ func (h *APIHandler) Unsubscribe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusOK)
-	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="id"><body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#101828;"><h2>Berhasil Berhenti Berlangganan</h2><p style="color:#475467;">Email <strong>%s</strong> tidak akan lagi menerima notifikasi artikel terbaru dari ADT Blog.</p><a href="%s" style="display:inline-block;margin-top:16px;padding:10px 20px;background:#0C111D;color:#fff;border-radius:999px;text-decoration:none;">Kembali ke ADT Blog</a></body></html>`, email, siteURL)
+	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="id"><body style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#101828;"><h2>Berhasil Berhenti Berlangganan</h2><p style="color:#475467;">Email <strong>%s</strong> tidak akan lagi menerima notifikasi artikel terbaru dari ADT Blog.</p><a href="%s" style="display:inline-block;margin-top:16px;padding:10px 20px;background:#0C111D;color:#fff;border-radius:999px;text-decoration:none;">Kembali ke ADT Blog</a></body></html>`, safeEmail, safeSiteURL)
 }
 
 func generateSixDigitOTP() string {
@@ -1446,6 +1543,11 @@ func generateSixDigitOTP() string {
 }
 
 func (h *APIHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	ip := extractClientIP(r)
+	if !h.enforceRateLimit(w, "rl:fp:ip:"+ip, 6, 15*time.Minute, "Terlalu banyak permintaan reset password. Silakan coba lagi nanti.") {
+		return
+	}
+
 	var req struct {
 		Email string `json:"email"`
 	}
@@ -1454,50 +1556,74 @@ func (h *APIHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if email == "" || !strings.Contains(email, "@") {
+	if email == "" || !strings.Contains(email, "@") || strings.ContainsAny(email, " \t\r\n") {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Masukkan alamat email yang valid"})
 		return
 	}
+	if !h.enforceRateLimit(w, "rl:fp:em:"+hashKeyPart(email), 3, 15*time.Minute, "Permintaan kode OTP terlalu sering untuk email ini. Silakan tunggu beberapa menit.") {
+		return
+	}
+
+	expUnix := time.Now().Add(10 * time.Minute).Unix()
+	challenge := service.CreateResetChallenge(email, "__dummy__"+randomHexToken(8), randomHexToken(12), expUnix)
+
 	if !service.IsEmailConfigured() {
-		h.writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Layanan pengiriman email belum dikonfigurasi oleh Admin (RESEND_API_KEY)"})
-		return
-	}
-
-	user, err := h.store.GetUserByEmail(email)
-	if err != nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Email tersebut belum terdaftar"})
-		return
-	}
-	if user.Status == "suspended" {
-		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akun Anda sedang dinonaktifkan oleh Admin"})
-		return
-	}
-
-	otp := generateSixDigitOTP()
-	expUnix := time.Now().Add(15 * time.Minute).Unix()
-	challenge := service.CreateResetChallenge(user.Email, user.PasswordHash, otp, expUnix)
-
-	sendCtx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
-	defer cancel()
-	if err := service.SendEmail(sendCtx, service.EmailMessage{
-		To:      user.Email,
-		Subject: "Kode Reset Password ADT Blog: " + otp,
-		HTML:    service.BuildPasswordResetOTPHTML(user.Name, otp),
-	}); err != nil {
-		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Gagal mengirim email OTP: " + err.Error()})
-		return
+		log.Printf("[auth] forgot-password requested for %s but email provider is not configured", hashKeyPart(email))
+	} else if user, err := h.store.GetUserByEmail(email); err == nil && user != nil && user.Status != "suspended" {
+		otp := generateSixDigitOTP()
+		realChallenge := service.CreateResetChallenge(user.Email, user.PasswordHash, otp, expUnix)
+		sendCtx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+		sendErr := service.SendEmail(sendCtx, service.EmailMessage{
+			To:      user.Email,
+			Subject: "Kode Reset Password ADT Blog: " + otp,
+			HTML:    service.BuildPasswordResetOTPHTML(user.Name, otp),
+		})
+		cancel()
+		if sendErr != nil {
+			log.Printf("[auth] failed sending reset OTP to %s: %v", hashKeyPart(user.Email), sendErr)
+		} else {
+			challenge = realChallenge
+		}
 	}
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
+		"message": "Jika alamat email terdaftar dan aktif, kode OTP telah dikirim ke kotak masuk Anda.",
 		"data": map[string]interface{}{
 			"challenge":        challenge,
-			"expiresInMinutes": 15,
+			"expiresInMinutes": 10,
 		},
 	})
 }
 
+func (h *APIHandler) checkResetChallengeAttempt(w http.ResponseWriter, challenge string) (string, bool) {
+	chHash := hashKeyPart(challenge)
+	revokedKey := "reset-ch:" + chHash
+	if revoked, err := h.store.IsTokenRevoked(revokedKey); err == nil && revoked {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Sesi reset password sudah tidak berlaku, silakan minta kode OTP baru"})
+		return chHash, false
+	}
+	allowed, retryAfter, err := h.store.CheckRateLimit("rl:otp-ch:"+chHash, 5, 16*time.Minute)
+	if err == nil && !allowed {
+		_ = h.store.RevokeToken(revokedKey, time.Now().UTC().Add(20*time.Minute))
+		if retryAfter < 1 {
+			retryAfter = 60
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+		h.writeJSON(w, http.StatusTooManyRequests, map[string]string{
+			"error": "Terlalu banyak percobaan OTP salah. Sesi ini telah dihanguskan, silakan minta kode baru.",
+		})
+		return chHash, false
+	}
+	return chHash, true
+}
+
 func (h *APIHandler) VerifyResetOTP(w http.ResponseWriter, r *http.Request) {
+	ip := extractClientIP(r)
+	if !h.enforceRateLimit(w, "rl:otp-ip:"+ip, 15, 15*time.Minute, "Terlalu banyak percobaan verifikasi OTP. Silakan tunggu beberapa menit.") {
+		return
+	}
+
 	var req struct {
 		Email     string `json:"email"`
 		Code      string `json:"code"`
@@ -1514,13 +1640,17 @@ func (h *APIHandler) VerifyResetOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, ok := h.checkResetChallengeAttempt(w, req.Challenge); !ok {
+		return
+	}
+
 	user, err := h.store.GetUserByEmail(email)
-	if err != nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Akun tidak ditemukan"})
+	if err != nil || user == nil || user.Status == "suspended" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Kode OTP tidak valid atau sudah kedaluwarsa"})
 		return
 	}
 	if err := service.VerifyResetChallenge(req.Challenge, user.Email, user.PasswordHash, code); err != nil {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Kode OTP tidak valid atau sudah kedaluwarsa"})
 		return
 	}
 
@@ -1531,6 +1661,11 @@ func (h *APIHandler) VerifyResetOTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *APIHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	ip := extractClientIP(r)
+	if !h.enforceRateLimit(w, "rl:otp-ip:"+ip, 15, 15*time.Minute, "Terlalu banyak percobaan reset password. Silakan tunggu beberapa menit.") {
+		return
+	}
+
 	var req struct {
 		Email       string `json:"email"`
 		Code        string `json:"code"`
@@ -1543,30 +1678,37 @@ func (h *APIHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	code := strings.TrimSpace(req.Code)
-	if email == "" || len(code) != 6 || len(req.NewPassword) < 6 || strings.TrimSpace(req.Challenge) == "" {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email, kode OTP 6 digit, dan password baru minimal 6 karakter wajib diisi"})
+	if email == "" || len(code) != 6 || len(req.NewPassword) < 6 || len(req.NewPassword) > 72 || strings.TrimSpace(req.Challenge) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email, kode OTP 6 digit, dan password baru (6–72 karakter) wajib diisi"})
+		return
+	}
+
+	chHash, ok := h.checkResetChallengeAttempt(w, req.Challenge)
+	if !ok {
 		return
 	}
 
 	user, err := h.store.GetUserByEmail(email)
-	if err != nil {
-		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Akun tidak ditemukan"})
+	if err != nil || user == nil || user.Status == "suspended" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Kode OTP tidak valid atau sudah kedaluwarsa"})
 		return
 	}
 	if err := service.VerifyResetChallenge(req.Challenge, user.Email, user.PasswordHash, code); err != nil {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Kode OTP tidak valid atau sudah kedaluwarsa"})
 		return
 	}
 
 	newHash, err := auth.HashPassword(req.NewPassword)
 	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memproses password baru"})
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
 	if _, err := h.store.UpdateUser(user.ID, model.UserUpdate{PasswordHash: &newHash}); err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal menyimpan password baru"})
 		return
 	}
+
+	_ = h.store.RevokeToken("reset-ch:"+chHash, time.Now().UTC().Add(20*time.Minute))
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -1685,9 +1827,18 @@ func (h *APIHandler) AdminUpdateRBAC(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *APIHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 12<<20)
-	if err := r.ParseMultipartForm(10 << 20); err != nil {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Ukuran gambar terlalu besar (maksimal 10 MB)"})
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	if !h.enforceRateLimit(w, "rl:upload:"+user.ID, 20, 10*time.Minute, "Batas unggah gambar sementara tercapai. Silakan tunggu beberapa menit.") {
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
+	if err := r.ParseMultipartForm(4 << 20); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Ukuran gambar terlalu besar (maksimal 4 MB)"})
 		return
 	}
 
@@ -1698,7 +1849,7 @@ func (h *APIHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	data, err := io.ReadAll(io.LimitReader(file, 10<<20))
+	data, err := io.ReadAll(io.LimitReader(file, 4<<20))
 	if err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Gagal membaca file gambar"})
 		return
@@ -1720,7 +1871,7 @@ func (h *APIHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filename := fmt.Sprintf("cov-%d.%s", time.Now().UnixNano(), ext)
+	filename := fmt.Sprintf("cov-%s.%s", randomHexToken(8), ext)
 	uploadDir := filepath.Join("data", "uploads")
 	if err := os.MkdirAll(uploadDir, 0755); err == nil {
 		fullPath := filepath.Join(uploadDir, filename)
@@ -1768,6 +1919,8 @@ func (h *APIHandler) ServeUploadedImage(w http.ResponseWriter, r *http.Request) 
 		http.NotFound(w, r)
 		return
 	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	w.Header().Set("Cache-Control", "public, max-age=31536000")
 	http.ServeFile(w, r, fullPath)
 }

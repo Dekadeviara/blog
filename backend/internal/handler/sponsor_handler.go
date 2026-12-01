@@ -84,11 +84,11 @@ func randomHexToken(nBytes int) string {
 	return hex.EncodeToString(b)
 }
 
-// GetPublicSettings mengembalikan konfigurasi publik Midtrans (Client Key) dari database PostgreSQL.
+// GetPublicSettings mengembalikan konfigurasi publik Midtrans (Client Key) dan Google Login tanpa membocorkan mode internal secara berlebihan.
 func (h *APIHandler) GetPublicSettings(w http.ResponseWriter, r *http.Request) {
 	cfg, err := h.store.GetMidtransSettings()
 	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat pengaturan publik"})
 		return
 	}
 	snapJsURL := "https://app.sandbox.midtrans.com/snap/snap.js"
@@ -96,12 +96,12 @@ func (h *APIHandler) GetPublicSettings(w http.ResponseWriter, r *http.Request) {
 		snapJsURL = "https://app.midtrans.com/snap/snap.js"
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
-		"success":            true,
-		"clientKey":          cfg.ClientKey,
-		"isProduction":       cfg.IsProduction,
-		"snapJsUrl":          snapJsURL,
-		"googleClientId":     cfg.GoogleClientID,
-		"googleLoginEnabled": cfg.GoogleLoginEnabled && strings.TrimSpace(cfg.GoogleClientID) != "",
+		"success":               true,
+		"clientKey":             cfg.ClientKey,
+		"snapJsUrl":             snapJsURL,
+		"demoSimulationEnabled": isDemoPaymentAllowed(cfg),
+		"googleClientId":        cfg.GoogleClientID,
+		"googleLoginEnabled":    cfg.GoogleLoginEnabled && strings.TrimSpace(cfg.GoogleClientID) != "",
 	})
 }
 
@@ -143,6 +143,11 @@ func (h *APIHandler) AdminUpdateGoogleAuthSettings(w http.ResponseWriter, r *htt
 
 // ApplySponsorAd menerima form pengajuan iklan sponsor, memanggil Midtrans Snap (dari DB), dan menyimpan order.
 func (h *APIHandler) ApplySponsorAd(w http.ResponseWriter, r *http.Request) {
+	ip := extractClientIP(r)
+	if !h.enforceRateLimit(w, "rl:spad:ip:"+ip, 10, 30*time.Minute, "Terlalu banyak pengajuan iklan dari jaringan ini. Silakan coba beberapa saat lagi.") {
+		return
+	}
+
 	var req model.SponsorAdApplyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format pengajuan iklan tidak valid"})
@@ -165,6 +170,22 @@ func (h *APIHandler) ApplySponsorAd(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	cleanTarget, ok := sanitizePublicLinkURL(req.TargetURL)
+	if !ok || cleanTarget == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "Link tujuan harus menggunakan URL http:// atau https:// yang valid",
+		})
+		return
+	}
+	req.TargetURL = cleanTarget
+	cleanImg, ok := sanitizeImageAssetURL(req.ImageURL)
+	if !ok || cleanImg == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "URL gambar banner tidak valid",
+		})
+		return
+	}
+	req.ImageURL = cleanImg
 
 	pkg := resolveSponsorPackage(req.PackageName, req.Placement)
 	if storedPkgs, err := h.store.GetSponsorAdPackages(); err == nil && len(storedPkgs) > 0 {
@@ -283,11 +304,16 @@ func (h *APIHandler) ApplySponsorAd(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusCreated, resp)
 }
 
-// SimulatePaySponsorAd mengaktifkan pembayaran secara instan untuk keperluan demo (non-produksi).
+// SimulatePaySponsorAd mengaktifkan pembayaran secara instan HANYA untuk keperluan demo non-produksi lokal.
 func (h *APIHandler) SimulatePaySponsorAd(w http.ResponseWriter, r *http.Request) {
-	if cfg, err := h.store.GetMidtransSettings(); err == nil && cfg.IsProduction {
+	if cfg, err := h.store.GetMidtransSettings(); err == nil && !isDemoPaymentAllowed(cfg) {
 		h.writeJSON(w, http.StatusForbidden, map[string]string{
-			"error": "Simulasi pembayaran dinonaktifkan pada mode produksi",
+			"error": "Simulasi pembayaran dinonaktifkan. Silakan selesaikan pembayaran melalui Midtrans.",
+		})
+		return
+	} else if err != nil && !isDemoPaymentAllowed(nil) {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{
+			"error": "Simulasi pembayaran dinonaktifkan. Silakan selesaikan pembayaran melalui Midtrans.",
 		})
 		return
 	}
@@ -295,6 +321,24 @@ func (h *APIHandler) SimulatePaySponsorAd(w http.ResponseWriter, r *http.Request
 	if id == "" {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ID iklan tidak valid"})
 		return
+	}
+	if ads, err := h.store.ListSponsorAds(false); err == nil {
+		for _, ad := range ads {
+			if ad.ID == id || ad.OrderID == id {
+				if ad.SubmittedBy != "" {
+					user, code, msg := h.extractUser(r)
+					if user == nil {
+						h.writeJSON(w, code, map[string]string{"error": msg})
+						return
+					}
+					if ad.SubmittedBy != user.ID && !isAdminRole(user.Role) && !h.hasPermission(user.Role, "ads:manage") {
+						h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Anda tidak berhak memproses iklan ini"})
+						return
+					}
+				}
+				break
+			}
+		}
 	}
 	updated, err := h.store.UpdateSponsorAdPayment(id, "paid", "active")
 	if err != nil {
@@ -444,8 +488,13 @@ func (h *APIHandler) MidtransWebhook(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// SyncPaymentStatus menyinkronkan status transaksi dengan Midtrans Core API atau menandai gagal saat popup Snap menolak pembayaran.
+// SyncPaymentStatus menyinkronkan status transaksi dengan Midtrans Core API secara server-side.
 func (h *APIHandler) SyncPaymentStatus(w http.ResponseWriter, r *http.Request) {
+	ip := extractClientIP(r)
+	if !h.enforceRateLimit(w, "rl:syncpay:ip:"+ip, 30, 5*time.Minute, "Terlalu banyak permintaan pengecekan status pembayaran.") {
+		return
+	}
+
 	var req struct {
 		OrderID      string `json:"orderId"`
 		ClientStatus string `json:"clientStatus"`
@@ -460,19 +509,33 @@ func (h *APIHandler) SyncPaymentStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	caller, _, _ := h.extractUser(r)
+	canForceClientFail := false
+	if caller != nil {
+		if isAdminRole(caller.Role) || h.hasPermission(caller.Role, "ads:manage") {
+			canForceClientFail = true
+		} else if strings.HasPrefix(strings.ToUpper(orderID), "MEM-") {
+			if mo, err := h.store.GetMembershipOrderByID(orderID); err == nil && mo != nil && mo.UserID == caller.ID {
+				canForceClientFail = true
+			}
+		} else if sp, err := h.store.GetSponsorAdByOrderID(orderID); err == nil && sp != nil && sp.SubmittedBy == caller.ID {
+			canForceClientFail = true
+		}
+	}
+
 	mc := service.NewMidtransClient(h.store)
 	txStatus, fraud, _, statusErr := mc.CheckTransactionStatus(orderID)
 	if statusErr != nil {
-		if strings.EqualFold(strings.TrimSpace(req.ClientStatus), "failed") {
+		if canForceClientFail && strings.EqualFold(strings.TrimSpace(req.ClientStatus), "failed") {
 			txStatus = "failure"
 		} else {
 			h.writeJSON(w, http.StatusOK, map[string]interface{}{
 				"success": false,
-				"message": statusErr.Error(),
+				"message": "Status pembayaran belum terkonfirmasi di Midtrans",
 			})
 			return
 		}
-	} else if txStatus == "pending" && strings.EqualFold(strings.TrimSpace(req.ClientStatus), "failed") {
+	} else if txStatus == "pending" && canForceClientFail && strings.EqualFold(strings.TrimSpace(req.ClientStatus), "failed") {
 		txStatus = "failure"
 	}
 
@@ -481,11 +544,20 @@ func (h *APIHandler) SyncPaymentStatus(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
-	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+
+	resp := map[string]interface{}{
 		"success":           true,
 		"transactionStatus": txStatus,
 		"data":              updated,
-	})
+	}
+	if caller != nil {
+		if mo, ok := updated.(*model.MembershipOrder); ok && mo != nil && mo.PaymentStatus == "paid" && mo.UserID == caller.ID {
+			if freshUser, uErr := h.store.GetUserByID(caller.ID); uErr == nil && freshUser != nil {
+				resp["user"] = h.withUserPermissions(freshUser)
+			}
+		}
+	}
+	h.writeJSON(w, http.StatusOK, resp)
 }
 
 // AdminSyncPayments memeriksa seluruh tagihan yang masih unpaid ke Midtrans Core API dan memperbarui status lunas/gagal/ditolak secara otomatis.
@@ -584,6 +656,11 @@ func (h *APIHandler) GetSponsorAdReport(w http.ResponseWriter, r *http.Request) 
 
 // RecoverSponsorAds memverifikasi kombinasi email + nomor WhatsApp pengajuan untuk memulihkan kode laporan.
 func (h *APIHandler) RecoverSponsorAds(w http.ResponseWriter, r *http.Request) {
+	ip := extractClientIP(r)
+	if !h.enforceRateLimit(w, "rl:rec:ip:"+ip, 6, 15*time.Minute, "Terlalu banyak percobaan pemulihan laporan. Silakan tunggu beberapa menit.") {
+		return
+	}
+
 	var req struct {
 		Email    string `json:"email"`
 		Whatsapp string `json:"whatsapp"`

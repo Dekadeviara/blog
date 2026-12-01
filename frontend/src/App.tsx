@@ -551,6 +551,13 @@ function AppContent({
   };
 
   const handleLogout = () => {
+    const tokenToRevoke = authToken;
+    if (tokenToRevoke) {
+      void fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenToRevoke}` },
+      }).catch(() => {});
+    }
     setAuthToken('');
     setCurrentUser(null);
     localStorage.removeItem(TOKEN_STORAGE_KEY);

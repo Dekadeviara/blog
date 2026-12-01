@@ -433,7 +433,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         trafficRes,
         revShareRes,
       ] = await Promise.all([
-        fetchRetry('/api/stats'),
+        fetchRetry('/api/stats', { headers: authHeader }),
         canManageArticles
           ? fetchRetry('/api/admin/articles', { headers: authHeader })
           : fetchRetry('/api/articles'),

@@ -457,6 +457,7 @@ type ArticleComment struct {
 	UserName   string    `json:"userName"`
 	UserAvatar string    `json:"userAvatar,omitempty"`
 	UserRole   string    `json:"userRole,omitempty"`
+	IsAuthor   bool      `json:"isAuthor,omitempty"`
 	Content    string    `json:"content"`
 	CreatedAt  time.Time `json:"createdAt"`
 }

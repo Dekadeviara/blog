@@ -11,6 +11,20 @@ function normalizeCssUnit(raw: string | undefined, fallback: string): string {
   return s;
 }
 
+function safeExternalAdUrl(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '#';
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      return u.toString();
+    }
+  } catch {
+    // invalid URL
+  }
+  return '#';
+}
+
 export function trackAdEvent(
   adId: string,
   eventType: 'impression' | 'click' | 'close',
@@ -222,12 +236,14 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
     }
   };
 
+  const safeUrl = safeExternalAdUrl(ad.targetUrl);
+
   const handleClose = () => {
     markDismissedByFrequency(ad);
     startMinuteCooldownIfConfigured();
-    if (ad.openOnClose && ad.targetUrl) {
+    if (ad.openOnClose && safeUrl !== '#') {
       trackAdEvent(ad.id, 'click', placement, articleSlug);
-      window.open(ad.targetUrl, '_blank', 'noopener,noreferrer');
+      window.open(safeUrl, '_blank', 'noopener,noreferrer');
     } else {
       trackAdEvent(ad.id, 'close', placement, articleSlug);
     }
@@ -303,7 +319,7 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <a
-              href={ad.targetUrl}
+              href={safeUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleAdClick}
@@ -326,11 +342,11 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
 
         {/* Tightly Fitted Clickable Image (Portrait on Mobile, Desktop Aspect on Desktop) */}
         <a
-          href={ad.targetUrl}
+          href={safeUrl}
           target="_blank"
           rel="noopener noreferrer"
           onClick={handleAdClick}
-          title={`Buka ${ad.targetUrl}`}
+          title={`Buka ${safeUrl}`}
           className="group relative flex-1 min-h-0 block overflow-hidden cursor-pointer bg-white"
         >
           <img
@@ -471,7 +487,7 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({
   return (
     <div className={`w-full ${className}`}>
       <a
-        href={ad.targetUrl}
+        href={safeExternalAdUrl(ad.targetUrl)}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => trackAdEvent(ad.id, 'click', placement, articleSlug)}
@@ -573,7 +589,7 @@ export const DesktopFloatingAd: React.FC<DesktopFloatingAdProps> = ({ ads }) => 
       </button>
 
       <a
-        href={ad.targetUrl}
+        href={safeExternalAdUrl(ad.targetUrl)}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => trackAdEvent(ad.id, 'click', 'desktop_floating_corner')}
@@ -673,9 +689,10 @@ export const BottomStickyAd: React.FC<BottomStickyAdProps> = ({
 
   const handleClose = () => {
     scheduleAfterDismiss();
-    if (ad.openOnClose && ad.targetUrl) {
+    const safeUrl = safeExternalAdUrl(ad.targetUrl);
+    if (ad.openOnClose && safeUrl !== '#') {
       trackAdEvent(ad.id, 'click', 'bottom_sticky', articleSlug);
-      window.open(ad.targetUrl, '_blank', 'noopener,noreferrer');
+      window.open(safeUrl, '_blank', 'noopener,noreferrer');
     } else {
       trackAdEvent(ad.id, 'close', 'bottom_sticky', articleSlug);
     }
@@ -713,7 +730,7 @@ export const BottomStickyAd: React.FC<BottomStickyAdProps> = ({
         </button>
 
         <a
-          href={ad.targetUrl}
+          href={safeExternalAdUrl(ad.targetUrl)}
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => {

@@ -64,6 +64,13 @@ func (h *APIHandler) ListArticleComments(w http.ResponseWriter, r *http.Request)
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	if art, aErr := h.store.GetArticleBySlug(slug); aErr == nil && art != nil && art.SubmittedBy != "" {
+		for i := range comments {
+			if comments[i].UserID == art.SubmittedBy {
+				comments[i].IsAuthor = true
+			}
+		}
+	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    comments,
@@ -132,6 +139,9 @@ func (h *APIHandler) CreateArticleComment(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
+	}
+	if article.SubmittedBy != "" && article.SubmittedBy == user.ID {
+		created.IsAuthor = true
 	}
 
 	commentLink := fmt.Sprintf("/%s/#komentar", article.Slug)

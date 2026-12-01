@@ -113,6 +113,11 @@ type Store interface {
 
 	RecordTrafficHit(metric string, delta int64) error
 	GetTrafficAnalytics(days int) (*model.TrafficAnalyticsSummary, error)
+
+	CheckRateLimit(key string, limit int, window time.Duration) (bool, int, error)
+	ResetRateLimit(key string) error
+	RevokeToken(tokenKey string, expiresAt time.Time) error
+	IsTokenRevoked(tokenKey string) (bool, error)
 }
 
 type userRecord struct {
@@ -208,9 +213,11 @@ type FileStore struct {
 	membershipOrders      []model.MembershipOrder
 	articleLikes          map[string]map[string]bool
 	comments              []model.ArticleComment
-	notifications         []model.Notification
-	trafficDaily          map[string]*model.TrafficDayPoint
-	heroSettings          model.HeroBannerSettings
+	notifications        []model.Notification
+	trafficDaily         map[string]*model.TrafficDayPoint
+	rateLimits           map[string]*rateLimitEntry
+	revokedTokens        map[string]time.Time
+	heroSettings         model.HeroBannerSettings
 	paywallSettings      model.PaywallSettings
 	midtransSettings     model.MidtransSettings
 	adRotationMode       string
@@ -328,6 +335,8 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		comments:             []model.ArticleComment{},
 		notifications:        []model.Notification{},
 		trafficDaily:         make(map[string]*model.TrafficDayPoint),
+		rateLimits:           make(map[string]*rateLimitEntry),
+		revokedTokens:        make(map[string]time.Time),
 		heroSettings:         defaultHeroSettings(),
 		paywallSettings:      defaultPaywallSettings(),
 		midtransSettings:     defaultMidtransSettings(),

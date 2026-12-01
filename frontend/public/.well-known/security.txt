@@ -1,0 +1,4 @@
+Contact: mailto:security@sardeka.my.id
+Expires: 2027-12-01T00:00:00Z
+Preferred-Languages: id, en
+Canonical: https://www.sardeka.my.id/.well-known/security.txt

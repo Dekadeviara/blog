@@ -45,10 +45,10 @@ export function ensureSnapScript(clientKey: string, snapJsUrl: string): Promise<
   });
 }
 
-export async function loadPublicMidtransSnap(): Promise<void> {
+export async function loadPublicMidtransSnap(): Promise<{ demoSimulationEnabled: boolean }> {
   try {
     const res = await fetch('/api/settings/public');
-    if (!res.ok) return;
+    if (!res.ok) return { demoSimulationEnabled: false };
     const json = await res.json();
     if (json?.clientKey) {
       await ensureSnapScript(
@@ -56,7 +56,9 @@ export async function loadPublicMidtransSnap(): Promise<void> {
         json.snapJsUrl || 'https://app.sandbox.midtrans.com/snap/snap.js'
       );
     }
+    return { demoSimulationEnabled: Boolean(json?.demoSimulationEnabled) };
   } catch {
     // ignore public settings network error
+    return { demoSimulationEnabled: false };
   }
 }

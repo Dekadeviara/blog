@@ -582,6 +582,7 @@ export interface ArticleComment {
   userName: string;
   userAvatar?: string;
   userRole?: string;
+  isAuthor?: boolean;
   content: string;
   createdAt: string;
 }

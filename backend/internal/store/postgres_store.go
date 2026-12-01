@@ -353,6 +353,19 @@ func (ps *PostgresStore) migrate() error {
 		ad_impressions BIGINT NOT NULL DEFAULT 0,
 		ad_clicks BIGINT NOT NULL DEFAULT 0
 	);
+
+	CREATE TABLE IF NOT EXISTS security_rate_limits (
+		rl_key VARCHAR(255) PRIMARY KEY,
+		attempts INT NOT NULL DEFAULT 0,
+		window_reset TIMESTAMP WITH TIME ZONE NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_security_rate_limits_reset ON security_rate_limits(window_reset);
+
+	CREATE TABLE IF NOT EXISTS revoked_tokens (
+		token_key VARCHAR(255) PRIMARY KEY,
+		expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_revoked_tokens_exp ON revoked_tokens(expires_at);
 	`
 	_, err := ps.db.Exec(query)
 	if err != nil {
