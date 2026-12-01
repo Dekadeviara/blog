@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowLeft, Mail, ShieldCheck, FileText, Building2, PenSquare } from 'lucide-react';
+import { useSiteCMS } from '../context/SiteCMSContext';
 
 export interface InfoPageSection {
   heading: string;
@@ -222,7 +223,8 @@ export const InfoPage: React.FC<InfoPageProps> = ({
   onNavigate,
   onOpenCreate,
 }) => {
-  const page = INFO_PAGES[slug];
+  const cms = useSiteCMS();
+  const page = cms.infoPages?.[slug] || INFO_PAGES[slug];
 
   if (!page) {
     return (

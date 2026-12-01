@@ -5,6 +5,7 @@ import { ArticleEditor, ARTICLE_CATEGORY_OPTIONS } from './ArticleEditor';
 import { ApplyAdModal } from './ApplyAdModal';
 import { AdReportModal } from './AdReportModal';
 import { CreatorRevenueCard } from './CreatorRevenueCard';
+import { useSiteCMS } from '../context/SiteCMSContext';
 import {
   LayoutDashboard,
   FileText,
@@ -116,6 +117,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
   onArticlesChanged,
   onAdsChanged,
 }) => {
+  const cms = useSiteCMS();
   const [activeTab, setActiveTab] = useState<ReaderTab>(readTabFromUrl);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -417,18 +419,18 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('/')}
-          title={isCollapsed ? 'Polindra Blog — Kembali ke Beranda' : 'Kembali ke Beranda Blog'}
+          title={isCollapsed ? `${cms.brand.sidebarTitle} — Kembali ke Beranda` : 'Kembali ke Beranda Blog'}
           className="flex items-center px-2 min-w-0 text-left cursor-pointer group"
         >
           <span className="w-8 h-8 flex items-center justify-center shrink-0">
-            <img src="/polindra.png" alt="Polindra" className="w-8 h-8 object-contain" />
+            <img src={cms.brand.logoUrl || '/polindra.png'} alt={cms.brand.siteName} className="w-8 h-8 object-contain" />
           </span>
           <div
             className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ease-out ${
               isCollapsed ? 'opacity-0 max-w-0 ml-0 pointer-events-none' : 'opacity-100 max-w-[165px] ml-2.5'
             }`}
           >
-            <div className="text-sm font-bold text-[#101828] leading-tight truncate">Polindra Blog</div>
+            <div className="text-sm font-bold text-[#101828] leading-tight truncate">{cms.brand.sidebarTitle}</div>
             <div className="text-[11px] text-[#667085] truncate">
               Portal {ROLE_LABELS[currentUser.role] || currentUser.role}
             </div>

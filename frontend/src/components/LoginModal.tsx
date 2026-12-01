@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Eye, EyeOff, Check } from 'lucide-react';
+import { useSiteCMS } from '../context/SiteCMSContext';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -12,8 +13,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   onClose,
   onSwitchToRegister,
 }) => {
-  const [email, setEmail] = useState('editor@polindra.ac.id');
-  const [password, setPassword] = useState('password123');
+  const cms = useSiteCMS();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -48,8 +50,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           
           {/* Background Photo */}
           <img 
-            src="/login-showcase.jpg" 
-            alt="Polindra Showcase" 
+            src={cms.auth.showcaseImageUrl || '/login-showcase.jpg'} 
+            alt={`${cms.brand.siteName} Showcase`} 
             className="absolute inset-0 w-full h-full object-cover object-center filter contrast-105"
           />
 
@@ -59,8 +61,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           {/* Top Badge: Brand Pill */}
           <div className="relative z-10 p-6 sm:p-8 flex items-center justify-between">
             <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/30 backdrop-blur-md border border-white/20 text-white text-xs font-semibold shadow-xs">
-              <img src="/polindra.png" alt="Logo" className="w-4 h-4 object-contain" />
-              <span>Politeknik Negeri Indramayu</span>
+              <img src={cms.brand.logoUrl || '/polindra.png'} alt="Logo" className="w-4 h-4 object-contain" />
+              <span>{cms.brand.siteName}</span>
             </div>
           </div>
 
@@ -70,26 +72,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             {/* Headline */}
             <div>
               <h3 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-snug">
-                Kuat Berakar, Menjangkau Masa Depan.
+                {cms.brand.siteTagline}
               </h3>
               <p className="text-sm text-white/80 mt-2 leading-relaxed font-normal">
-                Akses portal publikasi, riset teknologi terapan, dan inovasi civitas akademika Polindra dalam satu ekosistem terpadu.
+                {cms.auth.loginSubtitle}
               </p>
             </div>
-
-            {/* Floating Glassmorphism Metric Card */}
-            <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 shadow-lg text-white flex items-center justify-between">
-              <div>
-                <p className="text-xs text-white/70 font-medium">Publikasi Riset</p>
-                <p className="text-lg font-bold text-white tracking-tight">120+ Jurnal Ilmiah</p>
-              </div>
-              <div className="h-8 w-px bg-white/20" />
-              <div>
-                <p className="text-xs text-white/70 font-medium">Akreditasi</p>
-                <p className="text-lg font-bold text-emerald-300 tracking-tight">Unggul (A)</p>
-              </div>
-            </div>
-
           </div>
 
         </div>
@@ -100,9 +88,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           {/* Top Bar: Brand Logo & Close Button */}
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2.5">
-              <img src="/polindra.png" alt="Polindra" className="w-7 h-7 object-contain" />
+              <img src={cms.brand.logoUrl || '/polindra.png'} alt={cms.brand.siteName} className="w-7 h-7 object-contain" />
               <span className="font-bold text-[17px] text-[#101828] tracking-tight">
-                Polindra
+                {cms.brand.siteName}
               </span>
             </div>
 
@@ -273,7 +261,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
           {/* Bottom Footer Info */}
           <div className="pt-6 mt-4 border-t border-[#F2F4F7] flex items-center justify-between text-[11px] text-[#98A2B3]">
-            <span>Copyright © 2026 Polindra Enterprises LTD.</span>
+            <span>{cms.auth.footerCopyright}</span>
             <a href="#privacy" className="hover:text-[#475467] transition-colors">Privacy Policy</a>
           </div>
 

@@ -478,3 +478,87 @@ export interface CreatorRevenueSummary {
   availableBalance: number;
   payouts: CreatorPayout[];
 }
+
+export interface SiteCMSBrand {
+  siteName: string;
+  siteTagline: string;
+  logoUrl: string;
+  faviconUrl: string;
+  sidebarTitle: string;
+  titleSuffix: string;
+  copyrightText: string;
+}
+
+export interface SiteCMSNavbar {
+  homeLabel: string;
+  categoryLabel: string;
+  popularLabel: string;
+  companyLabel: string;
+  dashboardLabel: string;
+  writeLabel: string;
+  loginLabel: string;
+  registerLabel: string;
+}
+
+export interface SiteCMSLanding {
+  viewAllLabel: string;
+  emptyTitle: string;
+  emptySubtitle: string;
+  emptyResetLabel: string;
+  newsletterTitle: string;
+  newsletterSubtitle: string;
+  newsletterPlaceholder: string;
+  newsletterButton: string;
+}
+
+export interface SiteCMSAuth {
+  showcaseImageUrl: string;
+  loginTitle: string;
+  loginSubtitle: string;
+  loginEmailPlaceholder: string;
+  loginPasswordPlaceholder: string;
+  registerTitle: string;
+  registerSubtitle: string;
+  registerNamePlaceholder: string;
+  registerEmailPlaceholder: string;
+  registerPasswordPlaceholder: string;
+  termsNotice: string;
+  privacyNotice: string;
+  footerCopyright: string;
+}
+
+export interface SiteCMSFooter {
+  description: string;
+  ctaLabel: string;
+  col1Title: string;
+  col2Title: string;
+  col3Title: string;
+  col4Title: string;
+  copyrightText: string;
+  twitterUrl: string;
+  githubUrl: string;
+  linkedinUrl: string;
+}
+
+export interface CMSInfoPageSection {
+  heading: string;
+  paragraphs: string[];
+  bullets?: string[];
+}
+
+export interface CMSInfoPageData {
+  slug: string;
+  title: string;
+  subtitle: string;
+  categoryLabel: 'Perusahaan' | 'Kebijakan';
+  sections: CMSInfoPageSection[];
+}
+
+export interface SiteCMSConfig {
+  brand: SiteCMSBrand;
+  navbar: SiteCMSNavbar;
+  landing: SiteCMSLanding;
+  auth: SiteCMSAuth;
+  footer: SiteCMSFooter;
+  infoPages: Record<string, CMSInfoPageData>;
+}

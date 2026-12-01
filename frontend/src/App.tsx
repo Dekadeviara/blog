@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Article, Category, User, AdBanner, HeroBannerSettings, SeriesPartSummary } from './types';
 import { hasPermission } from './types';
+import type { SiteCMSConfig } from './types';
+import { DEFAULT_SITE_CMS, SiteCMSProvider } from './context/SiteCMSContext';
 import { Navbar } from './components/Navbar';
 import { CategoryFilter, type ArticleSortOption } from './components/CategoryFilter';
 import { ArticleCard } from './components/ArticleCard';
@@ -38,6 +40,61 @@ const USER_STORAGE_KEY = 'polindra_auth_user';
 const ARTICLES_PER_PAGE = 6;
 
 export default function App() {
+  const [siteCMS, setSiteCMS] = useState<SiteCMSConfig>(DEFAULT_SITE_CMS);
+
+  const fetchSiteCMS = useCallback(async () => {
+    try {
+      const res = await fetch('/api/cms');
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data) {
+          setSiteCMS(json.data);
+        }
+      }
+    } catch {
+      // keep default CMS fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchSiteCMS();
+  }, [fetchSiteCMS]);
+
+  // Dynamic Favicon synced with CMS
+  useEffect(() => {
+    const iconUrl = (siteCMS.brand.faviconUrl || '').trim();
+    if (!iconUrl) return;
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    if (link.href !== iconUrl) {
+      link.href = iconUrl;
+    }
+  }, [siteCMS.brand.faviconUrl]);
+
+  return (
+    <SiteCMSProvider value={siteCMS}>
+      <AppContent
+        siteCMS={siteCMS}
+        onCMSUpdated={(next) => {
+          if (next) setSiteCMS(next);
+          else void fetchSiteCMS();
+        }}
+      />
+    </SiteCMSProvider>
+  );
+}
+
+function AppContent({
+  siteCMS,
+  onCMSUpdated,
+}: {
+  siteCMS: SiteCMSConfig;
+  onCMSUpdated: (next?: SiteCMSConfig) => void;
+}) {
   const [currentRoute, setCurrentRoute] = useState<string>(() => window.location.pathname);
   const [authToken, setAuthToken] = useState<string>(() => localStorage.getItem(TOKEN_STORAGE_KEY) || '');
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
@@ -478,27 +535,29 @@ export default function App() {
   const activeArticle = directArticle;
 
   useEffect(() => {
+    const suffix = siteCMS.brand.titleSuffix || `— ${siteCMS.brand.siteName}`;
     if (currentRoute.startsWith('/login')) {
-      document.title = 'Log In — Polindra Blog';
+      document.title = `Log In ${suffix}`;
     } else if (currentRoute.startsWith('/register')) {
-      document.title = 'Register — Polindra Blog';
+      document.title = `Register ${suffix}`;
     } else if (currentRoute.startsWith('/super-admin')) {
-      document.title = 'Super Admin Panel — Polindra Blog';
+      document.title = `Super Admin Panel ${suffix}`;
     } else if (currentRoute.startsWith('/admin')) {
-      document.title = 'Admin Panel — Polindra Blog';
+      document.title = `Admin Panel ${suffix}`;
     } else if (currentRoute.startsWith('/dashboard') || currentRoute.startsWith('/reader')) {
-      document.title = 'Dashboard — ADT Blog';
+      document.title = `${siteCMS.navbar.dashboardLabel || 'Dashboard'} ${suffix}`;
     } else if (currentRoute.startsWith('/write')) {
-      document.title = 'Tulis Artikel — Polindra Blog';
+      document.title = `${siteCMS.navbar.writeLabel || 'Tulis Artikel'} ${suffix}`;
     } else if (currentRoute.startsWith('/halaman/')) {
-      const page = INFO_PAGES[currentRoute.replace('/halaman/', '').split('/')[0]];
-      document.title = `${page ? page.title : 'Halaman'} — Polindra Blog`;
+      const slug = currentRoute.replace('/halaman/', '').split('/')[0];
+      const page = siteCMS.infoPages?.[slug] || INFO_PAGES[slug];
+      document.title = `${page ? page.title : 'Halaman'} ${suffix}`;
     } else if (activeArticle) {
-      document.title = `${activeArticle.title} — Polindra Blog`;
+      document.title = `${activeArticle.title} ${suffix}`;
     } else {
-      document.title = 'Polindra Blog — Publikasi & Inovasi';
+      document.title = `${siteCMS.brand.siteName} — ${siteCMS.brand.siteTagline}`;
     }
-  }, [currentRoute, activeArticle]);
+  }, [currentRoute, activeArticle, siteCMS]);
 
   const seriesCountMap = useMemo(() => {
     const counts = new Map<string, number>();
@@ -630,6 +689,7 @@ export default function App() {
         onPermissionsChanged={refreshCurrentUser}
         onAdsChanged={fetchActiveAds}
         onHeroSettingsChanged={fetchHeroSettings}
+        onCMSUpdated={onCMSUpdated}
         onPaywallSettingsChanged={() => {
           refreshPaywallSettings();
         }}
@@ -1160,13 +1220,13 @@ export default function App() {
               </div>
             ) : displayArticles.length === 0 ? (
               <div className="py-12 sm:py-16 text-center bg-white rounded-2xl border border-[#EAECF0] p-6 sm:p-8 my-6">
-                <p className="text-base font-semibold text-[#101828]">Belum ada artikel</p>
-                <p className="text-sm text-[#475467] mt-1">Coba kategori lain atau hapus kata pencarian.</p>
+                <p className="text-base font-semibold text-[#101828]">{siteCMS.landing.emptyTitle}</p>
+                <p className="text-sm text-[#475467] mt-1">{siteCMS.landing.emptySubtitle}</p>
                 <button
                   onClick={handleGoHome}
                   className="mt-4 min-h-[44px] px-5 py-2 text-xs font-semibold text-white bg-[#0C111D] rounded-full hover:bg-[#1D2939] transition-colors cursor-pointer"
                 >
-                  Reset Filter
+                  {siteCMS.landing.emptyResetLabel}
                 </button>
               </div>
             ) : pickAdForSlot(visibleAds, 'landing_between_grid', undefined, true) ? (

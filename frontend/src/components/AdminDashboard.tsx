@@ -16,8 +16,11 @@ import type {
   AdminSeriesGroup,
   MembershipOrder,
   MembershipPlan,
+  SiteCMSConfig,
 } from '../types';
 import { ROLE_LABELS, isAdminRole, hasPermission } from '../types';
+import { useSiteCMS } from '../context/SiteCMSContext';
+import { AdminCMSPanel } from './AdminCMSPanel';
 import { ArticleEditor, ARTICLE_CATEGORY_OPTIONS } from './ArticleEditor';
 import { AdManagerPanel } from './AdManagerPanel';
 import { SponsorAdManagerPanel } from './SponsorAdManagerPanel';
@@ -61,6 +64,7 @@ import {
   Lock,
   Unlock,
   Crown,
+  Palette,
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -73,9 +77,10 @@ interface AdminDashboardProps {
   onAdsChanged?: () => void;
   onHeroSettingsChanged?: () => void;
   onPaywallSettingsChanged?: () => void;
+  onCMSUpdated?: (next?: SiteCMSConfig) => void;
 }
 
-type AdminTab = 'overview' | 'revenue' | 'users' | 'articles' | 'series' | 'moderation' | 'categories' | 'write' | 'ads' | 'subscribers' | 'rbac';
+type AdminTab = 'overview' | 'revenue' | 'users' | 'articles' | 'series' | 'moderation' | 'categories' | 'write' | 'ads' | 'subscribers' | 'cms' | 'rbac';
 
 const ROLE_STYLES: Record<UserRole, string> = {
   super_admin: 'bg-[#0C111D] text-white border-[#0C111D]',
@@ -125,13 +130,17 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
     title: 'Newsletter',
     subtitle: 'Daftar email pelanggan berita dan ekspor data dalam format CSV.',
   },
+  cms: {
+    title: 'CMS & Tampilan Website',
+    subtitle: 'Ubah teks, logo, favicon, sidebar, auth, footer, dan halaman info dengan live preview 1:1.',
+  },
   rbac: {
     title: 'Hak Akses (RBAC)',
     subtitle: 'Atur izin akses tiap role (Super Admin, Admin, Penulis, Pembaca).',
   },
 };
 
-const VALID_TABS: AdminTab[] = ['overview', 'revenue', 'users', 'articles', 'series', 'moderation', 'categories', 'write', 'ads', 'subscribers', 'rbac'];
+const VALID_TABS: AdminTab[] = ['overview', 'revenue', 'users', 'articles', 'series', 'moderation', 'categories', 'write', 'ads', 'subscribers', 'cms', 'rbac'];
 
 const ADMIN_TAB_SLUGS: Record<AdminTab, string> = {
   overview: '',
@@ -144,6 +153,7 @@ const ADMIN_TAB_SLUGS: Record<AdminTab, string> = {
   write: 'tulis-artikel',
   ads: 'iklan',
   subscribers: 'newsletter',
+  cms: 'cms',
   rbac: 'hak-akses',
 };
 
@@ -168,6 +178,7 @@ const ADMIN_SLUG_TO_TAB: Record<string, AdminTab> = {
   iklan: 'ads',
   subscribers: 'subscribers',
   newsletter: 'subscribers',
+  cms: 'cms',
   rbac: 'rbac',
   'hak-akses': 'rbac',
 };
@@ -209,7 +220,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onAdsChanged,
   onHeroSettingsChanged,
   onPaywallSettingsChanged,
+  onCMSUpdated,
 }) => {
+  const cms = useSiteCMS();
   const [activeTab, setActiveTab] = useState<AdminTab>(readTabFromUrl);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -1174,6 +1187,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ]
         : []),
       ...(canManageSubscribers ? [{ id: 'subscribers' as const, label: 'Newsletter', icon: Mail }] : []),
+      { id: 'cms', label: 'CMS & Tampilan', icon: Palette },
       { id: 'rbac', label: 'Hak Akses (RBAC)', icon: ShieldCheck },
     ];
 
@@ -1184,11 +1198,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         <button
           type="button"
           onClick={() => switchTab('overview')}
-          title={isCollapsed ? 'Polindra Blog — Ringkasan' : undefined}
+          title={isCollapsed ? `${cms.brand.sidebarTitle} — Ringkasan` : undefined}
           className="flex items-center px-2 min-w-0 cursor-pointer text-left"
         >
           <span className="w-8 h-8 flex items-center justify-center shrink-0">
-            <img src="/polindra.png" alt="Polindra" className="w-8 h-8 object-contain" />
+            <img src={cms.brand.logoUrl || '/polindra.png'} alt={cms.brand.siteName} className="w-8 h-8 object-contain" />
           </span>
           <div
             className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ease-out ${isCollapsed
@@ -1197,7 +1211,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               }`}
           >
             <div className="text-sm font-bold text-[#101828] leading-tight truncate">
-              Polindra Blog
+              {cms.brand.sidebarTitle}
             </div>
             <div className="text-[11px] text-[#667085] truncate">
               Panel {ROLE_LABELS[currentUser.role] || currentUser.role}
@@ -3580,6 +3594,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
 
               {/* TAB: HAK AKSES (RBAC) */}
+              {activeTab === 'cms' && (
+                <AdminCMSPanel
+                  token={token}
+                  categories={categoryNames}
+                  onCMSUpdated={onCMSUpdated}
+                  onToast={showToast}
+                />
+              )}
+
               {activeTab === 'rbac' && (
                 <div className="space-y-5">
                   <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

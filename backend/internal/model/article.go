@@ -356,3 +356,87 @@ type CreatorRevenueSummary struct {
 	AvailableBalance int64                `json:"availableBalance"`
 	Payouts          []CreatorPayout      `json:"payouts"`
 }
+
+type SiteCMSBrand struct {
+	SiteName      string `json:"siteName"`
+	SiteTagline   string `json:"siteTagline"`
+	LogoURL       string `json:"logoUrl"`
+	FaviconURL    string `json:"faviconUrl"`
+	SidebarTitle  string `json:"sidebarTitle"`
+	TitleSuffix   string `json:"titleSuffix"`
+	CopyrightText string `json:"copyrightText"`
+}
+
+type SiteCMSNavbar struct {
+	HomeLabel      string `json:"homeLabel"`
+	CategoryLabel  string `json:"categoryLabel"`
+	PopularLabel   string `json:"popularLabel"`
+	CompanyLabel   string `json:"companyLabel"`
+	DashboardLabel string `json:"dashboardLabel"`
+	WriteLabel     string `json:"writeLabel"`
+	LoginLabel     string `json:"loginLabel"`
+	RegisterLabel  string `json:"registerLabel"`
+}
+
+type SiteCMSLanding struct {
+	ViewAllLabel          string `json:"viewAllLabel"`
+	EmptyTitle            string `json:"emptyTitle"`
+	EmptySubtitle         string `json:"emptySubtitle"`
+	EmptyResetLabel       string `json:"emptyResetLabel"`
+	NewsletterTitle       string `json:"newsletterTitle"`
+	NewsletterSubtitle    string `json:"newsletterSubtitle"`
+	NewsletterPlaceholder string `json:"newsletterPlaceholder"`
+	NewsletterButton      string `json:"newsletterButton"`
+}
+
+type SiteCMSAuth struct {
+	ShowcaseImageURL            string `json:"showcaseImageUrl"`
+	LoginTitle                  string `json:"loginTitle"`
+	LoginSubtitle               string `json:"loginSubtitle"`
+	LoginEmailPlaceholder       string `json:"loginEmailPlaceholder"`
+	LoginPasswordPlaceholder    string `json:"loginPasswordPlaceholder"`
+	RegisterTitle               string `json:"registerTitle"`
+	RegisterSubtitle            string `json:"registerSubtitle"`
+	RegisterNamePlaceholder     string `json:"registerNamePlaceholder"`
+	RegisterEmailPlaceholder    string `json:"registerEmailPlaceholder"`
+	RegisterPasswordPlaceholder string `json:"registerPasswordPlaceholder"`
+	TermsNotice                 string `json:"termsNotice"`
+	PrivacyNotice               string `json:"privacyNotice"`
+	FooterCopyright             string `json:"footerCopyright"`
+}
+
+type SiteCMSFooter struct {
+	Description   string `json:"description"`
+	CtaLabel      string `json:"ctaLabel"`
+	Col1Title     string `json:"col1Title"`
+	Col2Title     string `json:"col2Title"`
+	Col3Title     string `json:"col3Title"`
+	Col4Title     string `json:"col4Title"`
+	CopyrightText string `json:"copyrightText"`
+	TwitterURL    string `json:"twitterUrl"`
+	GithubURL     string `json:"githubUrl"`
+	LinkedinURL   string `json:"linkedinUrl"`
+}
+
+type CMSInfoPageSection struct {
+	Heading    string   `json:"heading"`
+	Paragraphs []string `json:"paragraphs"`
+	Bullets    []string `json:"bullets,omitempty"`
+}
+
+type CMSInfoPageData struct {
+	Slug          string               `json:"slug"`
+	Title         string               `json:"title"`
+	Subtitle      string               `json:"subtitle"`
+	CategoryLabel string               `json:"categoryLabel"` // "Perusahaan" | "Kebijakan"
+	Sections      []CMSInfoPageSection `json:"sections"`
+}
+
+type SiteCMSConfig struct {
+	Brand     SiteCMSBrand               `json:"brand"`
+	Navbar    SiteCMSNavbar              `json:"navbar"`
+	Landing   SiteCMSLanding             `json:"landing"`
+	Auth      SiteCMSAuth                `json:"auth"`
+	Footer    SiteCMSFooter              `json:"footer"`
+	InfoPages map[string]CMSInfoPageData `json:"infoPages"`
+}

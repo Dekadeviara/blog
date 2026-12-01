@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { User } from '../types';
 import { isAdminRole, getRoleHomePath, hasPermission, ROLE_LABELS } from '../types';
+import { useSiteCMS } from '../context/SiteCMSContext';
 
 interface NavbarProps {
   /** 'home' | 'popular' | nama kategori aktif | key halaman lain */
@@ -68,6 +69,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenApplyAd,
   onOpenAdminAdManager,
 }) => {
+  const cms = useSiteCMS();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isScrollingUp, setIsScrollingUp] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -256,8 +258,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <div className="relative w-8 h-8 flex items-center justify-center flex-shrink-0">
               <img
-                src="/polindra.png"
-                alt="Logo Polindra"
+                src={cms.brand.logoUrl || '/polindra.png'}
+                alt={`Logo ${cms.brand.siteName}`}
                 className={`w-full h-full object-contain drop-shadow-xs transition-transform duration-300 ${
                   isCollapsed ? 'group-hover:rotate-12 group-hover:scale-105' : 'hover:scale-105'
                 }`}
@@ -271,7 +273,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             >
               <span className="font-bold text-[18px] text-[#101828] tracking-tight hover:text-black transition-colors">
-                Polindra
+                {cms.brand.siteName}
               </span>
             </div>
           </div>
@@ -286,7 +288,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
           >
             <button type="button" onClick={onGoHome} className={navLinkClass(activeKey === 'home')}>
-              <span>Beranda</span>
+              <span>{cms.navbar.homeLabel}</span>
               {underline(activeKey === 'home')}
             </button>
 
@@ -304,7 +306,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-haspopup="menu"
                 className={`${navLinkClass(moreOpen || isCategoryActive)} inline-flex items-center gap-1.5`}
               >
-                <span>{isCategoryActive ? activeKey : 'Kategori'}</span>
+                <span>{isCategoryActive ? activeKey : cms.navbar.categoryLabel}</span>
                 <ChevronDown
                   className={`w-4 h-4 text-[#667085] transition-transform duration-200 ${moreOpen ? 'rotate-180' : ''}`}
                 />
@@ -362,7 +364,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             <button type="button" onClick={onSelectPopular} className={navLinkClass(activeKey === 'popular')}>
-              <span>Terpopuler</span>
+              <span>{cms.navbar.popularLabel}</span>
               {underline(activeKey === 'popular')}
             </button>
 
@@ -386,7 +388,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-haspopup="menu"
                 className={`${navLinkClass(companyOpen || activeKey === 'page')} inline-flex items-center gap-1.5`}
               >
-                <span>Perusahaan</span>
+                <span>{cms.navbar.companyLabel}</span>
                 <ChevronDown
                   className={`w-4 h-4 text-[#667085] transition-transform duration-200 ${companyOpen ? 'rotate-180' : ''}`}
                 />
@@ -1006,9 +1008,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 className="flex items-center gap-2 cursor-pointer"
               >
-                <img src="/polindra.png" alt="Polindra" className="w-6 h-6 object-contain" />
+                <img src={cms.brand.logoUrl || '/polindra.png'} alt={cms.brand.siteName} className="w-6 h-6 object-contain" />
                 <span className="font-bold text-sm tracking-tight text-[#101828]">
-                  Polindra Blog
+                  {cms.brand.sidebarTitle}
                 </span>
               </button>
               <button

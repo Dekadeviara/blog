@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { Article, AdBanner, AdPlacement, User } from '../types';
+import { useSiteCMS } from '../context/SiteCMSContext';
 import { getOrCreateVisitorId } from '../utils/visitorId';
 import { AdBannerSlot, pickAdForSlot } from './AdSlots';
 import { InArticleAd } from './InArticleAd';
@@ -51,6 +52,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
   onUpgradeClick,
   onArticleLiked,
 }) => {
+  const cms = useSiteCMS();
   const [copied, setCopied] = useState(false);
   const [liked, setLiked] = useState<boolean>(Boolean(article.likedByMe));
   const [likeCount, setLikeCount] = useState<number>(article.likes || 0);
@@ -177,7 +179,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
   };
 
   const shareToWhatsApp = () => {
-    const text = encodeURIComponent(`*${article.title}*\n\nBaca artikel selengkapnya di Polindra Blog: ${window.location.href}`);
+    const text = encodeURIComponent(`*${article.title}*\n\nBaca artikel selengkapnya di ${cms.brand.siteName}: ${window.location.href}`);
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
   };
 
@@ -799,13 +801,13 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                 </div>
               )}
 
-              {/* 4. Join Our Newsletter Card */}
+              {/* Newsletter Card */}
               <div className="p-5 sm:p-6 rounded-2xl bg-white border border-[#EAECF0] shadow-xs">
                 <h3 className="text-xl font-bold text-[#101828] tracking-tight mb-2">
-                  Join Our Newsletter
+                  {cms.landing.newsletterTitle}
                 </h3>
                 <p className="text-xs sm:text-sm text-[#475467] leading-relaxed mb-4">
-                  Get expert insights on business strategy, growth frameworks, leadership, and performance delivered to your inbox.
+                  {cms.landing.newsletterSubtitle}
                 </p>
 
                 <form onSubmit={handleNewsletterSubmit} className="space-y-3">
@@ -817,7 +819,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                       <Mail className="w-4 h-4 text-[#98A2B3] absolute left-3 pointer-events-none" />
                       <input
                         type="email"
-                        placeholder="example@youremail.com"
+                        placeholder={cms.landing.newsletterPlaceholder}
                         value={newsletterEmail}
                         onChange={(e) => setNewsletterEmail(e.target.value)}
                         required
@@ -830,7 +832,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                     type="submit"
                     className="w-full min-h-[44px] py-2.5 bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold rounded-xl transition-all shadow-xs cursor-pointer active:scale-98"
                   >
-                    Subscribe
+                    {cms.landing.newsletterButton}
                   </button>
 
                   {newsletterSubscribed && (

@@ -3,6 +3,7 @@ import { Eye, EyeOff, Check, ArrowLeft, AlertCircle, X } from 'lucide-react';
 import type { User } from '../types';
 import { getRoleHomePath } from '../types';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { useSiteCMS } from '../context/SiteCMSContext';
 
 interface LoginPageProps {
   onNavigate: (path: string) => void;
@@ -10,6 +11,7 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess }) => {
+  const cms = useSiteCMS();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -249,8 +251,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
           
           {/* Background Photo */}
           <img 
-            src="/login-showcase.jpg" 
-            alt="Polindra Showcase" 
+            src={cms.auth.showcaseImageUrl || '/login-showcase.jpg'} 
+            alt={`${cms.brand.siteName} Showcase`} 
             className="absolute inset-0 w-full h-full object-cover object-center filter contrast-105"
           />
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 via-black/20 to-transparent pointer-events-none" />
@@ -263,12 +265,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
               title="Kembali ke Beranda Blog"
             >
               <img 
-                src="/polindra.png" 
-                alt="Polindra" 
+                src={cms.brand.logoUrl || '/polindra.png'} 
+                alt={cms.brand.siteName} 
                 className="w-6 h-6 object-contain group-hover:scale-105 transition-transform drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" 
               />
               <span className="font-bold text-[17px] text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                Polindra
+                {cms.brand.siteName}
               </span>
             </div>
           </div>
@@ -281,10 +283,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
           {/* Form Header (Centered) */}
           <div className="mb-4 sm:mb-5 text-center">
             <h2 className="text-2xl sm:text-[25px] font-bold text-[#101828] tracking-tight">
-              Welcome Back
+              {cms.auth.loginTitle}
             </h2>
             <p className="text-xs sm:text-sm text-[#475467] mt-1 font-normal">
-              Enter your email and password to access your account.
+              {cms.auth.loginSubtitle}
             </p>
           </div>
 
@@ -311,7 +313,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
                 data-form-type="other"
                 readOnly={!autofillUnlocked}
                 onFocus={() => setAutofillUnlocked(true)}
-                placeholder="Enter your email"
+                placeholder={cms.auth.loginEmailPlaceholder}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -334,7 +336,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
                   data-form-type="other"
                   readOnly={!autofillUnlocked}
                   onFocus={() => setAutofillUnlocked(true)}
-                  placeholder="Enter your password"
+                  placeholder={cms.auth.loginPasswordPlaceholder}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -446,12 +448,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
 
           {/* Bottom Footer Info */}
           <div className="pt-3 mt-3 border-t border-[#F2F4F7] flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left text-[11px] text-[#98A2B3]">
-            <span>Copyright © 2026 Polindra Enterprises LTD.</span>
+            <span>{cms.auth.footerCopyright}</span>
             <a
               href="#privacy"
               onClick={(e) => {
                 e.preventDefault();
-                setInfoMessage('Kebijakan Privasi Polindra: Data Anda aman dan terenkripsi.');
+                setInfoMessage(cms.auth.privacyNotice);
                 setTimeout(() => setInfoMessage(''), 4000);
               }}
               className="hover:text-[#475467] transition-colors"

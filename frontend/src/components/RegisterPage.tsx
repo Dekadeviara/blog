@@ -3,6 +3,7 @@ import { Eye, EyeOff, Check, ArrowLeft, AlertCircle } from 'lucide-react';
 import type { User } from '../types';
 import { getRoleHomePath } from '../types';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { useSiteCMS } from '../context/SiteCMSContext';
 
 interface RegisterPageProps {
   onNavigate: (path: string) => void;
@@ -10,6 +11,7 @@ interface RegisterPageProps {
 }
 
 export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegisterSuccess }) => {
+  const cms = useSiteCMS();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -75,8 +77,8 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
 
           {/* Background Photo */}
           <img
-            src="/login-showcase.jpg"
-            alt="Polindra Showcase"
+            src={cms.auth.showcaseImageUrl || '/login-showcase.jpg'}
+            alt={`${cms.brand.siteName} Showcase`}
             className="absolute inset-0 w-full h-full object-cover object-center filter contrast-105"
           />
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 via-black/20 to-transparent pointer-events-none" />
@@ -89,12 +91,12 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
               title="Kembali ke Beranda Blog"
             >
               <img
-                src="/polindra.png"
-                alt="Polindra"
+                src={cms.brand.logoUrl || '/polindra.png'}
+                alt={cms.brand.siteName}
                 className="w-6 h-6 object-contain group-hover:scale-105 transition-transform drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]"
               />
               <span className="font-bold text-[17px] text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                Polindra
+                {cms.brand.siteName}
               </span>
             </div>
           </div>
@@ -107,10 +109,10 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
           {/* Form Header (Centered) */}
           <div className="mb-4 sm:mb-5 text-center">
             <h2 className="text-2xl sm:text-[25px] font-bold text-[#101828] tracking-tight">
-              Create an Account
+              {cms.auth.registerTitle}
             </h2>
             <p className="text-xs sm:text-sm text-[#475467] mt-1 font-normal">
-              Join Polindra to publish research and collaborate with peers.
+              {cms.auth.registerSubtitle}
             </p>
           </div>
 
@@ -132,7 +134,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                 type="text"
                 name="register_full_name"
                 autoComplete="name"
-                placeholder="Enter your full name"
+                placeholder={cms.auth.registerNamePlaceholder}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
@@ -149,7 +151,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                 type="email"
                 name="register_email_new"
                 autoComplete="off"
-                placeholder="Enter your email"
+                placeholder={cms.auth.registerEmailPlaceholder}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -167,7 +169,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                   type={showPassword ? 'text' : 'password'}
                   name="register_password_new"
                   autoComplete="new-password"
-                  placeholder="Create a strong password"
+                  placeholder={cms.auth.registerPasswordPlaceholder}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -199,7 +201,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                     href="#terms"
                     onClick={(e) => {
                       e.preventDefault();
-                      setInfoMessage('Syarat & Ketentuan berlaku bagi seluruh civitas akademika Polindra.');
+                      setInfoMessage(cms.auth.termsNotice);
                       setTimeout(() => setInfoMessage(''), 4000);
                     }}
                     className="font-semibold text-[#101828] hover:underline"
@@ -211,7 +213,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                     href="#privacy"
                     onClick={(e) => {
                       e.preventDefault();
-                      setInfoMessage('Kebijakan Privasi Polindra melindungi kerahasiaan data pengguna.');
+                      setInfoMessage(cms.auth.privacyNotice);
                       setTimeout(() => setInfoMessage(''), 4000);
                     }}
                     className="font-semibold text-[#101828] hover:underline"
@@ -297,12 +299,12 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
 
           {/* Bottom Footer Info */}
           <div className="pt-3 mt-3 border-t border-[#F2F4F7] flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left text-[11px] text-[#98A2B3]">
-            <span>Copyright © 2026 Polindra Enterprises LTD.</span>
+            <span>{cms.auth.footerCopyright}</span>
             <a
               href="#privacy"
               onClick={(e) => {
                 e.preventDefault();
-                setInfoMessage('Kebijakan Privasi Polindra melindungi kerahasiaan data pengguna.');
+                setInfoMessage(cms.auth.privacyNotice);
                 setTimeout(() => setInfoMessage(''), 4000);
               }}
               className="hover:text-[#475467] transition-colors"

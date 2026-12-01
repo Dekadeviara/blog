@@ -2548,3 +2548,68 @@ func (ps *PostgresStore) ProcessCreatorPayout(id, status, note string) (*model.C
 	}
 	return nil, errors.New("data penarikan tidak ditemukan")
 }
+
+func (ps *PostgresStore) GetSiteCMS() (*model.SiteCMSConfig, error) {
+	var raw []byte
+	err := ps.db.QueryRow(`SELECT value FROM site_settings WHERE key = 'site_cms_config'`).Scan(&raw)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			def := DefaultSiteCMSConfig()
+			return &def, nil
+		}
+		return nil, err
+	}
+	var loaded model.SiteCMSConfig
+	if err := json.Unmarshal(raw, &loaded); err != nil {
+		def := DefaultSiteCMSConfig()
+		return &def, nil
+	}
+	clean := NormalizeSiteCMSConfig(loaded)
+	return &clean, nil
+}
+
+func (ps *PostgresStore) UpdateSiteCMS(cfg model.SiteCMSConfig) (*model.SiteCMSConfig, error) {
+	clean := NormalizeSiteCMSConfig(cfg)
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return nil, err
+	}
+	_, err = ps.db.Exec(`
+		INSERT INTO site_settings (key, value, updated_at)
+		VALUES ('site_cms_config', $1::jsonb, NOW())
+		ON CONFLICT (key) DO UPDATE SET
+			value = EXCLUDED.value,
+			updated_at = NOW()
+	`, string(raw))
+	if err != nil {
+		return nil, err
+	}
+	return &clean, nil
+}
+
+func (ps *PostgresStore) ResetSiteCMS(section string) (*model.SiteCMSConfig, error) {
+	cur, err := ps.GetSiteCMS()
+	if err != nil || cur == nil {
+		d := DefaultSiteCMSConfig()
+		cur = &d
+	}
+	def := DefaultSiteCMSConfig()
+	next := *cur
+	switch strings.ToLower(strings.TrimSpace(section)) {
+	case "brand":
+		next.Brand = def.Brand
+	case "navbar":
+		next.Navbar = def.Navbar
+	case "landing":
+		next.Landing = def.Landing
+	case "auth":
+		next.Auth = def.Auth
+	case "footer":
+		next.Footer = def.Footer
+	case "infopages", "info_pages", "info":
+		next.InfoPages = def.InfoPages
+	default:
+		next = def
+	}
+	return ps.UpdateSiteCMS(next)
+}

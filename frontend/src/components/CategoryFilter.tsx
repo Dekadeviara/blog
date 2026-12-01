@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { Category } from '../types';
+import { useSiteCMS } from '../context/SiteCMSContext';
 
 export type ArticleSortOption = 'latest' | 'most_liked' | 'most_viewed' | 'shortest' | 'oldest' | 'title_asc';
 
@@ -32,6 +33,7 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
   sortBy,
   onChangeSort,
 }) => {
+  const cms = useSiteCMS();
   // If categories from API exist, map them; otherwise use default categories
   const categoryList = categories.length > 0
     ? categories.map(c => c.name)
@@ -44,6 +46,10 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
           const isSelected = 
             selectedCategory.toLowerCase() === catName.toLowerCase() ||
             (selectedCategory === 'semua' && catName.toLowerCase() === 'view all');
+          const displayLabel =
+            catName.toLowerCase() === 'view all'
+              ? cms.landing.viewAllLabel || catName
+              : catName;
 
           return (
             <button
@@ -56,7 +62,7 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
                   : 'border-transparent text-[#475467] hover:text-[#101828] hover:border-[#D0D5DD]'
               }`}
             >
-              {catName}
+              {displayLabel}
             </button>
           );
         })}

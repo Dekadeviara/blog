@@ -12,6 +12,7 @@ import {
   LogIn,
 } from 'lucide-react';
 import type { MembershipOrder, MembershipPlan, User } from '../types';
+import { useSiteCMS } from '../context/SiteCMSContext';
 import { loadPublicMidtransSnap } from '../utils/midtransSnap';
 
 interface UpgradePremiumModalProps {
@@ -31,6 +32,7 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
   onLoginClick,
   onUpgraded,
 }) => {
+  const cms = useSiteCMS();
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState('');
@@ -193,7 +195,7 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold text-[#101828] truncate">
-                Member Premium Polindra Blog
+                Member Premium {cms.brand.siteName}
               </h2>
               <p className="text-xs text-[#667085] truncate">
                 Buka seluruh series berbayar &amp; baca artikel tanpa gangguan banner iklan

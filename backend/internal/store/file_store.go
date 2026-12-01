@@ -97,6 +97,10 @@ type Store interface {
 	GetCreatorRevenueSummary(userID string) (*model.CreatorRevenueSummary, error)
 	CreateCreatorPayout(user model.User, amount int64, bankName, accountNo, accountName string) (*model.CreatorPayout, error)
 	ProcessCreatorPayout(id, status, note string) (*model.CreatorPayout, error)
+
+	GetSiteCMS() (*model.SiteCMSConfig, error)
+	UpdateSiteCMS(cfg model.SiteCMSConfig) (*model.SiteCMSConfig, error)
+	ResetSiteCMS(section string) (*model.SiteCMSConfig, error)
 }
 
 type userRecord struct {
@@ -176,6 +180,7 @@ type FileStore struct {
 	membershipOrdersPath  string
 	articleLikesPath      string
 	revenueSharePath      string
+	siteCMSPath           string
 	articles              []model.Article
 	users                 []model.User
 	subscribers           []model.Subscriber
@@ -192,6 +197,7 @@ type FileStore struct {
 	midtransSettings     model.MidtransSettings
 	adRotationMode       string
 	revenueShareState    model.RevenueShareState
+	siteCMS              model.SiteCMSConfig
 }
 
 func NormalizeAdRotationMode(mode string) string {
@@ -286,6 +292,7 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		membershipOrdersPath: filepath.Join(dir, "membership_orders.json"),
 		articleLikesPath:     filepath.Join(dir, "article_likes.json"),
 		revenueSharePath:     filepath.Join(dir, "revenue_share.json"),
+		siteCMSPath:          filepath.Join(dir, "site_cms.json"),
 		articles:             []model.Article{},
 		users:                []model.User{},
 		subscribers:          []model.Subscriber{},
@@ -302,6 +309,7 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		midtransSettings:     defaultMidtransSettings(),
 		adRotationMode:       "weighted",
 		revenueShareState:    defaultRevenueShareState(),
+		siteCMS:              DefaultSiteCMSConfig(),
 	}
 
 	if _, err := os.Stat(storagePath); os.IsNotExist(err) {
@@ -473,6 +481,13 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		var loaded model.RevenueShareState
 		if err := json.Unmarshal(data, &loaded); err == nil {
 			fs.revenueShareState = normalizeRevenueShareState(loaded)
+		}
+	}
+
+	if data, err := os.ReadFile(fs.siteCMSPath); err == nil {
+		var loaded model.SiteCMSConfig
+		if err := json.Unmarshal(data, &loaded); err == nil {
+			fs.siteCMS = NormalizeSiteCMSConfig(loaded)
 		}
 	}
 
