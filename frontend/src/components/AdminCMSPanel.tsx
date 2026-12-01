@@ -284,21 +284,21 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
   return (
     <div className="space-y-4">
       {/* Top Action Bar */}
-      <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
+      <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-sm sm:text-base font-bold text-[#101828]">
             CMS Dinamis &amp; Live Preview 1:1
           </h2>
-          <p className="text-xs text-[#667085]">
-            Edit teks, logo, favicon, sidebar, beranda, auth, footer, dan halaman info dengan tampilan halaman asli real-time.
+          <p className="text-xs text-[#667085] mt-0.5 truncate">
+            Edit brand, favicon, navbar, beranda, auth, footer, dan halaman info secara real-time.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[#D0D5DD] p-0.5 bg-[#F9FAFB]">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
+          <div className="inline-flex rounded-xl border border-[#D0D5DD] p-0.5 bg-[#F9FAFB] shrink-0">
             <button
               type="button"
               onClick={() => setPreviewViewport('desktop')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
                 previewViewport === 'desktop'
                   ? 'bg-white text-[#101828] shadow-2xs'
                   : 'text-[#667085]'
@@ -310,7 +310,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             <button
               type="button"
               onClick={() => setPreviewViewport('mobile')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
                 previewViewport === 'mobile'
                   ? 'bg-white text-[#101828] shadow-2xs'
                   : 'text-[#667085]'
@@ -323,7 +323,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
           <button
             type="button"
             onClick={() => setFullscreenPreview(true)}
-            className="min-h-[38px] px-3 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <Maximize2 className="w-3.5 h-3.5" />
             <span>Layar Penuh</span>
@@ -332,7 +332,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             type="button"
             disabled={resetting}
             onClick={() => void handleResetSection()}
-            className="min-h-[38px] px-3 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset Tab</span>
@@ -341,10 +341,10 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             type="button"
             disabled={saving}
             onClick={() => void handleSave()}
-            className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
-            <Save className="w-4 h-4" />
-            <span>{saving ? 'Menyimpan...' : 'Simpan ke Database'}</span>
+            <Save className="w-3.5 h-3.5" />
+            <span>{saving ? 'Menyimpan...' : 'Simpan CMS'}</span>
           </button>
         </div>
       </div>
