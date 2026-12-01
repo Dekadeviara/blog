@@ -118,23 +118,33 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
   useEffect(() => {
     const el = previewWrapperRef.current;
     if (!el) return;
-    const update = () => setContainerWidth(el.clientWidth || 720);
-    update();
+    const update = () => {
+      if (el.clientWidth > 0) setContainerWidth(el.clientWidth);
+    };
+    const raf = window.requestAnimationFrame(update);
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [mobilePane, previewViewport]);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [mobilePane, previewViewport, activeTab]);
 
   // Measure scaled inner content height so wrapper doesn't clip or leave huge gaps
   useEffect(() => {
     const inner = previewInnerRef.current;
     if (!inner) return;
-    const updateHeight = () => setContentHeight(inner.scrollHeight || 900);
-    updateHeight();
+    const updateHeight = () => {
+      if (inner.scrollHeight > 0) setContentHeight(inner.scrollHeight);
+    };
+    const raf = window.requestAnimationFrame(updateHeight);
     const ro = new ResizeObserver(updateHeight);
     ro.observe(inner);
-    return () => ro.disconnect();
-  }, [activeTab, previewViewport, authPreviewMode, landingPreviewMode, selectedInfoSlug, draft]);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [activeTab, mobilePane, previewViewport, brandPreviewMode, authPreviewMode, landingPreviewMode, selectedInfoSlug, draft]);
 
   const publishedArticles = useMemo(
     () => articles.filter((a) => !a.status || a.status === 'published').slice(0, 4),
@@ -244,11 +254,8 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
 
   const noop = () => {};
 
-  const virtualWidth = previewViewport === 'desktop' ? 1280 : 390;
-  const scale =
-    previewViewport === 'desktop'
-      ? Math.min(1, Math.max(0.35, (containerWidth - 20) / virtualWidth))
-      : Math.min(1, Math.max(0.75, (containerWidth - 24) / 390));
+  const desktopVirtualWidth = 1280;
+  const desktopScale = Math.min(1, Math.max(0.22, (containerWidth - 18) / desktopVirtualWidth));
 
   const previewBrowserMeta = (() => {
     const suffix = draft.brand.titleSuffix || `— ${draft.brand.siteName}`;
@@ -496,13 +503,13 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
 
       {/* Page Tabs + Mobile Editor/Preview Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="bg-white rounded-2xl border border-[#EAECF0] p-1.5 flex flex-wrap gap-1 flex-1">
+        <div className="bg-white rounded-2xl border border-[#EAECF0] p-1.5 flex overflow-x-auto scrollbar-none sm:flex-wrap gap-1 flex-1">
           {SECTION_TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === t.id
                   ? 'bg-[#0C111D] text-white'
                   : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
@@ -1081,27 +1088,34 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
 
             <div
               ref={previewWrapperRef}
-              className="w-full max-h-[76vh] overflow-y-auto overflow-x-hidden bg-[#FDFBF7]"
+              className="w-full max-h-[76vh] overflow-y-auto overflow-x-hidden bg-[#F2F4F7]"
             >
-              <div
-                className={previewViewport === 'mobile' ? 'mx-auto my-3 rounded-[28px] border-4 border-[#101828] overflow-hidden shadow-lg' : ''}
-                style={{
-                  width: Math.round(virtualWidth * scale),
-                  height: Math.round(contentHeight * scale),
-                }}
-              >
+              {previewViewport === 'mobile' ? (
+                <div className="p-2 sm:p-4 flex justify-center">
+                  <div className="w-full max-w-[390px] rounded-2xl sm:rounded-[28px] border border-[#D0D5DD] sm:border-[6px] sm:border-[#101828] bg-[#FDFBF7] overflow-hidden shadow-lg pointer-events-none select-none">
+                    {renderRealPagePreview()}
+                  </div>
+                </div>
+              ) : (
                 <div
-                  ref={previewInnerRef}
-                  className="pointer-events-none select-none"
                   style={{
-                    width: virtualWidth,
-                    transform: `scale(${scale})`,
-                    transformOrigin: 'top left',
+                    width: Math.round(desktopVirtualWidth * desktopScale),
+                    height: Math.round(contentHeight * desktopScale),
                   }}
                 >
-                  {renderRealPagePreview()}
+                  <div
+                    ref={previewInnerRef}
+                    className="pointer-events-none select-none"
+                    style={{
+                      width: desktopVirtualWidth,
+                      transform: `scale(${desktopScale})`,
+                      transformOrigin: 'top left',
+                    }}
+                  >
+                    {renderRealPagePreview()}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
@@ -1109,7 +1123,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
 
       {/* Fullscreen 1:1 Preview Modal */}
       {fullscreenPreview && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex flex-col">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex flex-col">
           <div className="h-14 px-4 sm:px-6 bg-white border-b border-[#EAECF0] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
@@ -1117,21 +1131,29 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                 alt="Favicon"
                 className="w-4 h-4 object-contain shrink-0"
               />
-              <span className="text-sm font-bold text-[#101828] truncate">
-                Preview 1:1 Fullscreen — {previewBrowserMeta.title}
+              <span className="text-xs sm:text-sm font-bold text-[#101828] truncate">
+                Preview 1:1 ({previewViewport === 'mobile' ? 'Mobile' : 'Desktop'}) — {previewBrowserMeta.title}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setFullscreenPreview(false)}
-              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#0C111D] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#0C111D] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
-              <span>Tutup Preview</span>
+              <span>Tutup</span>
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto bg-[#FDFBF7]">
-            <div className="pointer-events-none select-none">{renderRealPagePreview()}</div>
+          <div className="flex-1 overflow-y-auto bg-[#E4E7EC]">
+            {previewViewport === 'mobile' ? (
+              <div className="py-4 px-2 flex justify-center">
+                <div className="w-full max-w-[390px] rounded-[28px] border-[6px] border-[#101828] bg-[#FDFBF7] overflow-hidden shadow-2xl pointer-events-none select-none">
+                  {renderRealPagePreview()}
+                </div>
+              </div>
+            ) : (
+              <div className="pointer-events-none select-none">{renderRealPagePreview()}</div>
+            )}
           </div>
         </div>
       )}
