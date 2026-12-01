@@ -282,9 +282,10 @@ type SponsorAdPackage struct {
 }
 
 type RevenueShareSettings struct {
-	Enabled         bool  `json:"enabled"`
-	CreatorSharePct int   `json:"creatorSharePct"` // 0..95 (e.g. 60 = 60% penulis, 40% platform; bisa diubah ke 40%, 70%, dll)
-	MinWithdraw     int64 `json:"minWithdraw"`
+	Enabled              bool  `json:"enabled"`
+	CreatorSharePct      int   `json:"creatorSharePct"` // 0..95 (e.g. 60 = 60% penulis, 40% platform; bisa diubah ke 40%, 70%, dll)
+	MinWithdraw          int64 `json:"minWithdraw"`
+	ExcludeAdminFromPool bool  `json:"excludeAdminFromPool"`
 }
 
 type AuthorShareEntry struct {

@@ -15,9 +15,10 @@ import (
 
 func DefaultRevenueShareSettings() model.RevenueShareSettings {
 	return model.RevenueShareSettings{
-		Enabled:         true,
-		CreatorSharePct: 60,
-		MinWithdraw:     50000,
+		Enabled:              true,
+		CreatorSharePct:      60,
+		MinWithdraw:          50000,
+		ExcludeAdminFromPool: true,
 	}
 }
 
@@ -143,16 +144,26 @@ func buildMonthPreview(
 	platformShare := totalRev - creatorPool
 
 	authorMap := state.MonthlyRead[m]
+	eligibleViews := make(map[string]int64, len(authorMap))
 	var totalViews int64
-	for _, v := range authorMap {
+	for authorID, v := range authorMap {
+		if v <= 0 {
+			continue
+		}
+		if state.Settings.ExcludeAdminFromPool {
+			if u, ok := userByID[authorID]; ok {
+				role := strings.ToLower(strings.TrimSpace(u.Role))
+				if role == "admin" || role == "super_admin" {
+					continue
+				}
+			}
+		}
+		eligibleViews[authorID] = v
 		totalViews += v
 	}
 
-	entries := make([]model.AuthorShareEntry, 0, len(authorMap))
-	for authorID, views := range authorMap {
-		if views <= 0 {
-			continue
-		}
+	entries := make([]model.AuthorShareEntry, 0, len(eligibleViews))
+	for authorID, views := range eligibleViews {
 		u := userByID[authorID]
 		name := u.Name
 		if strings.TrimSpace(name) == "" {

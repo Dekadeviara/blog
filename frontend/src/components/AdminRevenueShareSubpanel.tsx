@@ -28,6 +28,7 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
     enabled: true,
     creatorSharePct: 60,
     minWithdraw: 50000,
+    excludeAdminFromPool: true,
   });
   const [preview, setPreview] = useState<RevenueShareMonthPreview | null>(null);
   const [settlements, setSettlements] = useState<MonthlySettlement[]>([]);
@@ -154,15 +155,31 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
               Tentukan berapa persen pendapatan Member Premium yang dibagikan ke penulis artikel berbayar.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#344054] cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={settings.enabled}
-              onChange={(e) => setSettings((s) => ({ ...s, enabled: e.target.checked }))}
-              className="w-4 h-4 rounded border-[#D0D5DD]"
-            />
-            <span>Aktifkan Bagi Hasil</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#344054] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={settings.enabled}
+                onChange={(e) => setSettings((s) => ({ ...s, enabled: e.target.checked }))}
+                className="w-4 h-4 rounded border-[#D0D5DD]"
+              />
+              <span>Aktifkan Bagi Hasil</span>
+            </label>
+            <label
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#344054] cursor-pointer select-none"
+              title="Jika aktif, Admin & Super Admin tidak ikut mengambil jatah dari Pool Penulis"
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(settings.excludeAdminFromPool)}
+                onChange={(e) =>
+                  setSettings((s) => ({ ...s, excludeAdminFromPool: e.target.checked }))
+                }
+                className="w-4 h-4 rounded border-[#D0D5DD]"
+              />
+              <span>Kecualikan Admin dari Pool Penulis</span>
+            </label>
+          </div>
         </div>
 
         {/* Visual Split Bar */}

@@ -415,6 +415,7 @@ export interface RevenueShareSettings {
   enabled: boolean;
   creatorSharePct: number;
   minWithdraw: number;
+  excludeAdminFromPool?: boolean;
 }
 
 export interface AuthorShareEntry {
