@@ -352,6 +352,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Overview traffic, creator payout snapshot & operational queue tab
   const [trafficDays, setTrafficDays] = useState<7 | 28 | 90>(28);
   const trafficDaysRef = React.useRef<7 | 28 | 90>(28);
+  const trafficCacheRef = React.useRef<Partial<Record<7 | 28 | 90, TrafficAnalyticsSummary>>>({});
+  const trafficReqIdRef = React.useRef(0);
   const [trafficData, setTrafficData] = useState<TrafficAnalyticsSummary | null>(null);
   const [trafficLoading, setTrafficLoading] = useState(false);
   const [overviewPayouts, setOverviewPayouts] = useState<CreatorPayout[]>([]);
@@ -574,6 +576,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setMembershipPlans(memberPlansJson.data || []);
       }
       if (trafficRes && trafficRes.ok && trafficJson?.data) {
+        trafficCacheRef.current = {
+          [trafficDaysRef.current]: trafficJson.data,
+        };
         setTrafficData(trafficJson.data);
       }
       if (canManageAds && revShareRes && revShareRes.ok && revShareJson?.data) {
@@ -590,10 +595,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleChangeTrafficDays = useCallback(
     async (nextDays: 7 | 28 | 90) => {
+      const reqId = ++trafficReqIdRef.current;
       setTrafficDays(nextDays);
       trafficDaysRef.current = nextDays;
+      const cached = trafficCacheRef.current[nextDays];
+      if (cached) {
+        setTrafficData(cached);
+      }
       if (!token) return;
-      setTrafficLoading(true);
+      if (!cached) {
+        setTrafficLoading(true);
+      }
       try {
         const res = await fetch(`/api/admin/traffic?days=${nextDays}`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -601,13 +613,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         if (res.ok) {
           const json = await res.json();
           if (json?.data) {
-            setTrafficData(json.data);
+            trafficCacheRef.current[nextDays] = json.data;
+            if (trafficReqIdRef.current === reqId) {
+              setTrafficData(json.data);
+            }
           }
         }
       } catch {
         // Keep current chart series on transient error
       } finally {
-        setTrafficLoading(false);
+        if (trafficReqIdRef.current === reqId) {
+          setTrafficLoading(false);
+        }
       }
     },
     [token]
@@ -2045,7 +2062,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             key={d}
                             type="button"
                             onClick={() => handleChangeTrafficDays(d)}
-                            disabled={trafficLoading}
                             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                               active
                                 ? 'bg-[#101828] text-white'

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, Eye, Megaphone, MousePointerClick, Percent } from 'lucide-react';
 import type { TrafficAnalyticsSummary, TrafficDayPoint } from '../types';
 
@@ -49,6 +49,22 @@ function getMetricValue(point: TrafficDayPoint | undefined, metric: TrafficMetri
   return Number(((point.adClicks / point.adImpressions) * 100).toFixed(2));
 }
 
+function resampleValues(values: number[], targetLength: number): number[] {
+  if (targetLength <= 0) return [];
+  if (values.length === 0) return new Array(targetLength).fill(0);
+  if (values.length === targetLength) return [...values];
+  if (values.length === 1) return new Array(targetLength).fill(values[0]);
+  const out: number[] = new Array(targetLength);
+  for (let i = 0; i < targetLength; i++) {
+    const pos = (i / (targetLength - 1)) * (values.length - 1);
+    const lo = Math.floor(pos);
+    const hi = Math.min(values.length - 1, lo + 1);
+    const frac = pos - lo;
+    out[i] = values[lo] + (values[hi] - values[lo]) * frac;
+  }
+  return out;
+}
+
 function buildSmoothPath(points: Array<{ x: number; y: number }>, minY: number, maxY: number): string {
   if (points.length === 0) return '';
   if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
@@ -82,52 +98,37 @@ const METRIC_META: Record<
   TrafficMetricKey,
   {
     label: string;
-    shortLabel: string;
     stroke: string;
     dotBg: string;
-    badgeBg: string;
-    badgeText: string;
     unitSuffix: string;
     icon: React.ComponentType<{ className?: string }>;
   }
 > = {
   views: {
     label: 'Views Artikel',
-    shortLabel: 'Views',
     stroke: '#101828',
     dotBg: 'bg-[#101828]',
-    badgeBg: 'bg-[#F2F4F7]',
-    badgeText: 'text-[#101828]',
     unitSuffix: 'views',
     icon: Eye,
   },
   impressions: {
     label: 'Impresi Iklan',
-    shortLabel: 'Impresi',
     stroke: '#2563EB',
     dotBg: 'bg-[#2563EB]',
-    badgeBg: 'bg-[#EFF6FF]',
-    badgeText: 'text-[#1D4ED8]',
     unitSuffix: 'impresi',
     icon: Megaphone,
   },
   clicks: {
     label: 'Klik Iklan',
-    shortLabel: 'Klik Iklan',
     stroke: '#059669',
     dotBg: 'bg-[#059669]',
-    badgeBg: 'bg-[#ECFDF5]',
-    badgeText: 'text-[#047857]',
     unitSuffix: 'klik',
     icon: MousePointerClick,
   },
   ctr: {
     label: 'CTR Iklan',
-    shortLabel: 'CTR',
     stroke: '#D97706',
     dotBg: 'bg-[#D97706]',
-    badgeBg: 'bg-[#FFFBEB]',
-    badgeText: 'text-[#B45309]',
     unitSuffix: '%',
     icon: Percent,
   },
@@ -144,6 +145,82 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
 
   const series = traffic?.series ?? [];
   const prevSeries = traffic?.prevSeries ?? [];
+
+  // Target values for selected metric & period
+  const targetData = useMemo(() => {
+    const currVals = series.map((pt) => getMetricValue(pt, activeMetric));
+    const prevVals = series.map((_, i) => getMetricValue(prevSeries[i], activeMetric));
+    const peak = Math.max(0, ...currVals, ...prevVals);
+    const hasAnyTraffic = peak > 0;
+    const rawMax = peak > 0 ? peak * 1.18 : activeMetric === 'ctr' ? 4 : 10;
+    const maxVal =
+      activeMetric === 'ctr' ? Math.max(1, Number(rawMax.toFixed(1))) : Math.max(4, Math.ceil(rawMax));
+    return { currVals, prevVals, maxVal, hasAnyTraffic };
+  }, [series, prevSeries, activeMetric]);
+
+  // Animated values for smooth morphing across period switches & metric toggles
+  const [animatedVals, setAnimatedVals] = useState<{
+    curr: number[];
+    prev: number[];
+    maxVal: number;
+  }>(() => ({
+    curr: targetData.currVals,
+    prev: targetData.prevVals,
+    maxVal: targetData.maxVal,
+  }));
+
+  const animatedRef = useRef(animatedVals);
+  animatedRef.current = animatedVals;
+
+  useEffect(() => {
+    const targetCurr = targetData.currVals;
+    const targetPrev = targetData.prevVals;
+    const targetMax = targetData.maxVal;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion || animatedRef.current.curr.length === 0) {
+      setAnimatedVals({ curr: targetCurr, prev: targetPrev, maxVal: targetMax });
+      return;
+    }
+
+    const fromCurr = resampleValues(animatedRef.current.curr, targetCurr.length);
+    const fromPrev = resampleValues(animatedRef.current.prev, targetPrev.length);
+    const fromMax = animatedRef.current.maxVal || targetMax;
+
+    let rafId = 0;
+    const durationMs = 260;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / durationMs);
+      const ease = 1 - Math.pow(1 - t, 3);
+
+      const nextCurr = targetCurr.map((val, i) => fromCurr[i] + (val - fromCurr[i]) * ease);
+      const nextPrev = targetPrev.map((val, i) => fromPrev[i] + (val - fromPrev[i]) * ease);
+      const nextMax = fromMax + (targetMax - fromMax) * ease;
+
+      setAnimatedVals({ curr: nextCurr, prev: nextPrev, maxVal: nextMax });
+      if (t < 1) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [targetData]);
+
+  // Clamp hoverIndex cleanly when changing period length
+  useEffect(() => {
+    setHoverIndex((prev) => {
+      if (prev === null || series.length === 0) return null;
+      return Math.min(prev, series.length - 1);
+    });
+  }, [series.length]);
 
   const currCtr = useMemo(() => {
     if (!traffic || traffic.adImpressions <= 0) return 0;
@@ -200,40 +277,47 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
 
   const chartGeometry = useMemo(() => {
     const count = series.length;
+    const displayMax = animatedVals.maxVal > 0 ? animatedVals.maxVal : targetData.maxVal;
     if (count === 0) {
       return {
-        maxVal: activeMetric === 'ctr' ? 5 : 10,
-        currPts: [] as Array<{ x: number; y: number; val: number; date: string }>,
+        maxVal: displayMax,
+        currPts: [] as Array<{ x: number; y: number; val: number; date: string; raw?: TrafficDayPoint }>,
         prevPts: [] as Array<{ x: number; y: number; val: number; date: string }>,
         currPath: '',
         areaPath: '',
         prevPath: '',
-        hasAnyTraffic: false,
         xTickIndices: [] as number[],
       };
     }
 
-    const currVals = series.map((pt) => getMetricValue(pt, activeMetric));
-    const prevVals = series.map((_, i) => getMetricValue(prevSeries[i], activeMetric));
-    const peak = Math.max(0, ...currVals, ...prevVals);
-    const hasAnyTraffic = peak > 0;
-    const rawMax = peak > 0 ? peak * 1.18 : activeMetric === 'ctr' ? 4 : 10;
-    const maxVal = activeMetric === 'ctr' ? Math.max(1, Number(rawMax.toFixed(1))) : Math.max(4, Math.ceil(rawMax));
-
     const toX = (i: number) => (count === 1 ? padLeft + plotW / 2 : padLeft + (i / (count - 1)) * plotW);
-    const toY = (val: number) => baselineY - (val / maxVal) * plotH;
+    const toY = (val: number) => baselineY - (Math.max(0, val) / displayMax) * plotH;
+
+    const currAnim =
+      animatedVals.curr.length === count
+        ? animatedVals.curr
+        : animatedVals.curr.length > 0
+          ? resampleValues(animatedVals.curr, count)
+          : targetData.currVals;
+    const prevAnim =
+      animatedVals.prev.length === count
+        ? animatedVals.prev
+        : animatedVals.prev.length > 0
+          ? resampleValues(animatedVals.prev, count)
+          : targetData.prevVals;
 
     const currPts = series.map((pt, i) => ({
       x: toX(i),
-      y: toY(currVals[i]),
-      val: currVals[i],
+      y: toY(currAnim[i] ?? 0),
+      val: targetData.currVals[i] ?? 0,
       date: pt.date,
+      raw: pt,
     }));
 
     const prevPts = series.map((_, i) => ({
       x: toX(i),
-      y: toY(prevVals[i]),
-      val: prevVals[i],
+      y: toY(prevAnim[i] ?? 0),
+      val: targetData.prevVals[i] ?? 0,
       date: prevSeries[i]?.date ?? '',
     }));
 
@@ -255,16 +339,15 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
     }
 
     return {
-      maxVal,
+      maxVal: displayMax,
       currPts,
       prevPts,
       currPath,
       areaPath,
       prevPath,
-      hasAnyTraffic,
       xTickIndices: Array.from(tickSet).sort((a, b) => a - b),
     };
-  }, [series, prevSeries, activeMetric, plotW, plotH, baselineY]);
+  }, [series, prevSeries, animatedVals, targetData, plotW, plotH, baselineY]);
 
   const handlePointerMove = (clientX: number) => {
     const svg = svgRef.current;
@@ -275,12 +358,26 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
     const clampedX = Math.max(padLeft, Math.min(width - padRight, svgX));
     const ratio = plotW > 0 ? (clampedX - padLeft) / plotW : 0;
     const idx = Math.round(ratio * (chartGeometry.currPts.length - 1));
-    setHoverIndex(Math.max(0, Math.min(chartGeometry.currPts.length - 1, idx)));
+    const safeIdx = Math.max(0, Math.min(chartGeometry.currPts.length - 1, idx));
+    setHoverIndex((prev) => (prev === safeIdx ? prev : safeIdx));
   };
 
   const activeMeta = METRIC_META[activeMetric];
-  const hoveredCurr = hoverIndex !== null ? chartGeometry.currPts[hoverIndex] : null;
-  const hoveredPrev = hoverIndex !== null ? chartGeometry.prevPts[hoverIndex] : null;
+  const safeHoverIdx =
+    hoverIndex !== null && hoverIndex < chartGeometry.currPts.length ? hoverIndex : null;
+  const hoveredCurr = safeHoverIdx !== null ? chartGeometry.currPts[safeHoverIdx] : null;
+  const hoveredPrev = safeHoverIdx !== null ? chartGeometry.prevPts[safeHoverIdx] : null;
+
+  // Smooth horizontal tooltip anchor [0%..100%] -> eliminates side-flip snapping
+  const tooltipAnchor = useMemo(() => {
+    if (!hoveredCurr) return { leftPct: 50, shiftPct: 50 };
+    const leftPct = (hoveredCurr.x / width) * 100;
+    const ratio = plotW > 0 ? Math.max(0, Math.min(1, (hoveredCurr.x - padLeft) / plotW)) : 0.5;
+    return {
+      leftPct: Number(leftPct.toFixed(2)),
+      shiftPct: Number((ratio * 100).toFixed(2)),
+    };
+  }, [hoveredCurr, plotW]);
 
   const formatMetricReadout = (val: number) =>
     activeMetric === 'ctr' ? `${val}%` : `${val.toLocaleString('id-ID')} ${activeMeta.unitSuffix}`;
@@ -290,6 +387,13 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
     return `${formatDateShort(series[0].date)} – ${formatDateFull(series[series.length - 1].date)}`;
   }, [series, days]);
 
+  const emptyNoteText = useMemo(() => {
+    if (activeMetric === 'views') {
+      return 'Pembacaan artikel harian mulai tercatat per hari ini (WIB) — buka artikel untuk mulai melihat grafik Views Artikel.';
+    }
+    return `Belum ada data ${activeMeta.label.toLowerCase()} pada rentang ${days} hari ini.`;
+  }, [activeMetric, activeMeta.label, days]);
+
   return (
     <div className="bg-white rounded-2xl border border-[#EAECF0] p-6 shadow-xs flex flex-col">
       {/* Header */}
@@ -297,7 +401,12 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
         <div>
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#667085] mb-1">
             <BarChart3 className="w-3.5 h-3.5 text-[#101828]" />
-            Performa &amp; Trafik Portal
+            <span>Performa &amp; Trafik Portal</span>
+            {loading && traffic && (
+              <span className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#F2F4F7] text-[#475467] normal-case tracking-normal text-[10px] font-medium">
+                Menyegarkan…
+              </span>
+            )}
           </div>
           <h3 className="text-[16px] font-bold text-[#101828] leading-snug">
             Grafik Kunjungan &amp; Interaksi Iklan
@@ -319,7 +428,7 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
         </div>
       </div>
 
-      {/* 4 Selectable Metric Pills */}
+      {/* 4 Selectable Metric Pills (label placed cleanly on top so never clipped) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
         {metricCards.map((item) => {
           const meta = METRIC_META[item.key];
@@ -330,20 +439,23 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
               key={item.key}
               type="button"
               onClick={() => setActiveMetric(item.key)}
-              className={`text-left rounded-xl p-3 border transition-all ${
+              className={`text-left rounded-xl p-3 border transition-all cursor-pointer ${
                 isActive
                   ? 'border-[#101828] bg-[#F9FAFB] shadow-xs'
                   : 'border-[#EAECF0] bg-white hover:border-[#D0D5DD] hover:bg-[#F9FAFB]/60'
               }`}
             >
-              <div className="flex items-center justify-between gap-1.5 mb-1.5">
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#667085] truncate">
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  {meta.label}
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#667085] mb-1.5 whitespace-nowrap">
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{meta.label}</span>
+              </div>
+              <div className="flex items-baseline justify-between gap-1.5 flex-wrap">
+                <span className="text-[18px] font-bold text-[#101828] tracking-tight leading-none tabular-nums">
+                  {loading && !traffic ? '—' : item.valueText}
                 </span>
                 {item.delta && (
                   <span
-                    className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded-md leading-none ${
+                    className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded-md leading-none tabular-nums shrink-0 ${
                       item.delta.positive
                         ? 'bg-[#ECFDF5] text-[#047857]'
                         : 'bg-[#FEF2F2] text-[#B91C1C]'
@@ -352,9 +464,6 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
                     {item.delta.label}
                   </span>
                 )}
-              </div>
-              <div className="text-[18px] font-bold text-[#101828] tracking-tight leading-none">
-                {loading && !traffic ? '—' : item.valueText}
               </div>
             </button>
           );
@@ -372,7 +481,7 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
             <svg
               ref={svgRef}
               viewBox={`0 0 ${width} ${height}`}
-              className="w-full h-[224px] select-none overflow-visible touch-none"
+              className="w-full h-[224px] select-none overflow-visible touch-none cursor-crosshair"
               onMouseMove={(e) => handlePointerMove(e.clientX)}
               onMouseLeave={() => setHoverIndex(null)}
               onTouchStart={(e) => {
@@ -481,13 +590,19 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
                 );
               })}
 
-              {/* Hover Crosshair + Active Dots */}
+              {/* GPU-composited Smooth Hover Crosshair + Dots */}
               {hoveredCurr && (
-                <g>
+                <g
+                  style={{
+                    transform: `translateX(${hoveredCurr.x.toFixed(2)}px)`,
+                    transition: 'transform 95ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    pointerEvents: 'none',
+                  }}
+                >
                   <line
-                    x1={hoveredCurr.x}
+                    x1={0}
                     y1={padTop}
-                    x2={hoveredCurr.x}
+                    x2={0}
                     y2={baselineY}
                     stroke="#D0D5DD"
                     strokeWidth="1.25"
@@ -495,60 +610,71 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
                   />
                   {hoveredPrev && (
                     <circle
-                      cx={hoveredPrev.x}
-                      cy={hoveredPrev.y}
+                      cx={0}
+                      cy={0}
                       r="4"
                       fill="#FFFFFF"
                       stroke="#98A2B3"
                       strokeWidth="2"
+                      style={{
+                        transform: `translateY(${hoveredPrev.y.toFixed(2)}px)`,
+                        transition: 'transform 110ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      }}
                     />
                   )}
                   <circle
-                    cx={hoveredCurr.x}
-                    cy={hoveredCurr.y}
+                    cx={0}
+                    cy={0}
                     r="5.5"
                     fill={activeMeta.stroke}
                     stroke="#FFFFFF"
                     strokeWidth="2.5"
+                    style={{
+                      transform: `translateY(${hoveredCurr.y.toFixed(2)}px)`,
+                      transition: 'transform 110ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
                   />
                 </g>
               )}
             </svg>
 
-            {/* Floating Hover Tooltip */}
-            {hoveredCurr && hoverIndex !== null && (
+            {/* Continuous Smooth Floating Hover Tooltip */}
+            {hoveredCurr && safeHoverIdx !== null && (
               <div
-                className="pointer-events-none absolute top-2 z-10 rounded-xl bg-[#101828] text-white px-3 py-2 shadow-lg text-[11.5px] min-w-[168px]"
+                className="pointer-events-none absolute top-1.5 z-10 rounded-xl bg-[#101828] text-white px-3.5 py-2.5 shadow-xl text-[11.5px] min-w-[186px] border border-white/10"
                 style={{
-                  left:
-                    hoveredCurr.x > width * 0.62
-                      ? undefined
-                      : `${Math.min(72, Math.max(8, (hoveredCurr.x / width) * 100))}%`,
-                  right:
-                    hoveredCurr.x > width * 0.62
-                      ? `${Math.max(4, ((width - hoveredCurr.x) / width) * 100)}%`
-                      : undefined,
+                  left: `${tooltipAnchor.leftPct}%`,
+                  transform: `translate3d(-${tooltipAnchor.shiftPct}%, 0, 0)`,
+                  transition:
+                    'left 95ms cubic-bezier(0.22, 1, 0.36, 1), transform 95ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
-                <div className="font-semibold text-white/90 mb-1">
+                <div className="font-semibold text-white mb-1.5">
                   {formatDateFull(hoveredCurr.date)}
                 </div>
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center justify-between gap-4 tabular-nums">
                   <span className="text-white/70">Periode ini</span>
                   <span className="font-bold">{formatMetricReadout(hoveredCurr.val)}</span>
                 </div>
                 {hoveredPrev && (
-                  <div className="flex items-center justify-between gap-4 mt-0.5 text-white/70">
+                  <div className="flex items-center justify-between gap-4 mt-0.5 text-white/70 tabular-nums">
                     <span>{hoveredPrev.date ? formatDateShort(hoveredPrev.date) : 'Periode lalu'}</span>
                     <span className="font-semibold text-white/90">{formatMetricReadout(hoveredPrev.val)}</span>
+                  </div>
+                )}
+                {hoveredCurr.raw && (
+                  <div className="mt-1.5 pt-1.5 border-t border-white/15 grid grid-cols-3 gap-2 text-[10px] text-white/70 tabular-nums">
+                    <span>Views: <strong className="text-white">{hoveredCurr.raw.views}</strong></span>
+                    <span>Imp: <strong className="text-white">{hoveredCurr.raw.adImpressions}</strong></span>
+                    <span>Klik: <strong className="text-white">{hoveredCurr.raw.adClicks}</strong></span>
                   </div>
                 )}
               </div>
             )}
 
-            {!chartGeometry.hasAnyTraffic && (
+            {!targetData.hasAnyTraffic && (
               <div className="mt-1 text-[11.5px] text-[#667085] text-center">
-                Belum ada lonjakan trafik harian yang terekam pada rentang {days} hari ini — angka akan terisi otomatis saat pembaca membuka artikel atau melihat/mengklik iklan.
+                {emptyNoteText}
               </div>
             )}
           </>
@@ -559,7 +685,7 @@ export const AdminTrafficChartCard: React.FC<AdminTrafficChartCardProps> = ({
       <div className="mt-3 pt-3 border-t border-[#EAECF0] flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#667085]">
         <span>Dihitung otomatis per hari (WIB) dari pembukaan artikel &amp; event slot iklan.</span>
         {traffic && (
-          <span className="font-semibold text-[#344054]">
+          <span className="font-semibold text-[#344054] tabular-nums">
             Akumulasi seluruh waktu: {traffic.totalViewsAll.toLocaleString('id-ID')} views
           </span>
         )}
