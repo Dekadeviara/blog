@@ -251,7 +251,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
   };
 
   const desktopVirtualWidth = 1280;
-  const desktopScale = Math.min(1, Math.max(0.22, (containerWidth - 18) / desktopVirtualWidth));
+  const desktopScale = Math.min(1, Math.max(0.22, containerWidth / desktopVirtualWidth));
 
   const previewBrowserMeta = (() => {
     const suffix = draft.brand.titleSuffix || `— ${draft.brand.siteName}`;
