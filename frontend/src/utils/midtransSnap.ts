@@ -62,3 +62,21 @@ export async function loadPublicMidtransSnap(): Promise<{ demoSimulationEnabled:
     return { demoSimulationEnabled: false };
   }
 }
+
+export async function openMidtransSnap(
+  snapToken: string
+): Promise<'success' | 'pending' | 'error' | 'close'> {
+  await loadPublicMidtransSnap();
+  return new Promise((resolve) => {
+    if (!window.snap?.pay) {
+      resolve('error');
+      return;
+    }
+    window.snap.pay(snapToken, {
+      onSuccess: () => resolve('success'),
+      onPending: () => resolve('pending'),
+      onError: () => resolve('error'),
+      onClose: () => resolve('close'),
+    });
+  });
+}

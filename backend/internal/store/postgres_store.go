@@ -366,6 +366,131 @@ func (ps *PostgresStore) migrate() error {
 		expires_at TIMESTAMP WITH TIME ZONE NOT NULL
 	);
 	CREATE INDEX IF NOT EXISTS idx_revoked_tokens_exp ON revoked_tokens(expires_at);
+
+	CREATE TABLE IF NOT EXISTS ad_slots (
+		id VARCHAR(64) PRIMARY KEY,
+		name VARCHAR(120) NOT NULL,
+		placement_key VARCHAR(80) NOT NULL,
+		location_desc VARCHAR(255) NOT NULL DEFAULT '',
+		device_scope VARCHAR(32) NOT NULL DEFAULT 'desktop_mobile',
+		width INTEGER NOT NULL,
+		height INTEGER NOT NULL,
+		price_multiplier_pct INTEGER NOT NULL DEFAULT 100,
+		max_active_campaigns INTEGER NOT NULL DEFAULT 3,
+		spec_version INTEGER NOT NULL DEFAULT 1,
+		enabled BOOLEAN NOT NULL DEFAULT FALSE,
+		sort_order INTEGER NOT NULL DEFAULT 0
+	);
+
+	CREATE TABLE IF NOT EXISTS ad_packages (
+		id VARCHAR(64) PRIMARY KEY,
+		name VARCHAR(120) NOT NULL,
+		target_impressions INTEGER NOT NULL,
+		base_price BIGINT NOT NULL,
+		duration_days INTEGER NOT NULL DEFAULT 30,
+		enabled BOOLEAN NOT NULL DEFAULT FALSE,
+		sort_order INTEGER NOT NULL DEFAULT 0
+	);
+
+	CREATE TABLE IF NOT EXISTS ad_campaigns (
+		id VARCHAR(64) PRIMARY KEY,
+		user_id VARCHAR(64) NOT NULL,
+		user_name VARCHAR(255) NOT NULL DEFAULT '',
+		user_email VARCHAR(255) NOT NULL DEFAULT '',
+		campaign_name VARCHAR(255) NOT NULL,
+		slot_id VARCHAR(64) NOT NULL,
+		slot_name VARCHAR(120) NOT NULL DEFAULT '',
+		placement_key VARCHAR(80) NOT NULL DEFAULT '',
+		slot_width INTEGER NOT NULL DEFAULT 300,
+		slot_height INTEGER NOT NULL DEFAULT 250,
+		spec_version INTEGER NOT NULL DEFAULT 1,
+		package_id VARCHAR(64) NOT NULL,
+		package_name VARCHAR(120) NOT NULL DEFAULT '',
+		target_impressions INTEGER NOT NULL DEFAULT 5000,
+		duration_days INTEGER NOT NULL DEFAULT 30,
+		locked_price BIGINT NOT NULL DEFAULT 0,
+		target_url TEXT NOT NULL DEFAULT '',
+		active_material_id VARCHAR(64) NOT NULL DEFAULT '',
+		active_image_url TEXT NOT NULL DEFAULT '',
+		material_version INTEGER NOT NULL DEFAULT 0,
+		material_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+		payment_status VARCHAR(32) NOT NULL DEFAULT 'unpaid',
+		campaign_status VARCHAR(32) NOT NULL DEFAULT 'draft',
+		review_note TEXT NOT NULL DEFAULT '',
+		reviewed_by VARCHAR(64) NOT NULL DEFAULT '',
+		reviewed_at TIMESTAMP WITH TIME ZONE,
+		order_id VARCHAR(128) NOT NULL DEFAULT '',
+		snap_token TEXT NOT NULL DEFAULT '',
+		paid_at TIMESTAMP WITH TIME ZONE,
+		payment_expires_at TIMESTAMP WITH TIME ZONE,
+		schedule_start TIMESTAMP WITH TIME ZONE,
+		schedule_end TIMESTAMP WITH TIME ZONE,
+		extended_once BOOLEAN NOT NULL DEFAULT FALSE,
+		valid_impressions INTEGER NOT NULL DEFAULT 0,
+		valid_clicks INTEGER NOT NULL DEFAULT 0,
+		pause_reason TEXT NOT NULL DEFAULT '',
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+		updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_ad_campaigns_user ON ad_campaigns(user_id);
+	CREATE INDEX IF NOT EXISTS idx_ad_campaigns_order ON ad_campaigns(order_id);
+	CREATE INDEX IF NOT EXISTS idx_ad_campaigns_status ON ad_campaigns(campaign_status, placement_key);
+
+	CREATE TABLE IF NOT EXISTS ad_material_versions (
+		id VARCHAR(64) PRIMARY KEY,
+		campaign_id VARCHAR(64) NOT NULL,
+		version INTEGER NOT NULL,
+		image_url TEXT NOT NULL DEFAULT '',
+		image_data TEXT NOT NULL DEFAULT '',
+		content_type VARCHAR(64) NOT NULL DEFAULT '',
+		width INTEGER NOT NULL DEFAULT 0,
+		height INTEGER NOT NULL DEFAULT 0,
+		size_bytes INTEGER NOT NULL DEFAULT 0,
+		target_url TEXT NOT NULL DEFAULT '',
+		status VARCHAR(32) NOT NULL DEFAULT 'submitted',
+		review_note TEXT NOT NULL DEFAULT '',
+		reviewed_by VARCHAR(64) NOT NULL DEFAULT '',
+		reviewed_by_name VARCHAR(255) NOT NULL DEFAULT '',
+		reviewed_at TIMESTAMP WITH TIME ZONE,
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_ad_materials_campaign ON ad_material_versions(campaign_id);
+
+	CREATE TABLE IF NOT EXISTS ad_reservations (
+		id VARCHAR(64) PRIMARY KEY,
+		campaign_id VARCHAR(64) NOT NULL,
+		slot_id VARCHAR(64) NOT NULL,
+		order_id VARCHAR(128) NOT NULL DEFAULT '',
+		status VARCHAR(32) NOT NULL DEFAULT 'held',
+		start_at TIMESTAMP WITH TIME ZONE NOT NULL,
+		end_at TIMESTAMP WITH TIME ZONE NOT NULL,
+		expires_at TIMESTAMP WITH TIME ZONE,
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_ad_reservations_slot ON ad_reservations(slot_id, status);
+
+	CREATE TABLE IF NOT EXISTS ad_valid_tokens (
+		token VARCHAR(128) PRIMARY KEY,
+		campaign_id VARCHAR(64) NOT NULL,
+		slot_id VARCHAR(64) NOT NULL,
+		article_slug VARCHAR(255) NOT NULL DEFAULT '',
+		viewer_key VARCHAR(128) NOT NULL DEFAULT '',
+		consumed BOOLEAN NOT NULL DEFAULT FALSE,
+		expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+	);
+
+	CREATE TABLE IF NOT EXISTS ad_audit_logs (
+		id VARCHAR(64) PRIMARY KEY,
+		campaign_id VARCHAR(64) NOT NULL,
+		actor_id VARCHAR(64) NOT NULL DEFAULT '',
+		actor_name VARCHAR(255) NOT NULL DEFAULT '',
+		actor_role VARCHAR(64) NOT NULL DEFAULT '',
+		action VARCHAR(64) NOT NULL,
+		note TEXT NOT NULL DEFAULT '',
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_ad_audit_campaign ON ad_audit_logs(campaign_id);
 	`
 	_, err := ps.db.Exec(query)
 	if err != nil {

@@ -617,3 +617,139 @@ export interface TrafficAnalyticsSummary {
   series: TrafficDayPoint[];
   prevSeries: TrafficDayPoint[];
 }
+
+export type AdMaterialStatus = 'draft' | 'pending_review' | 'needs_revision' | 'approved' | 'rejected';
+export type AdPaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'expired';
+export type AdCampaignStatus = 'draft' | 'scheduled' | 'active' | 'paused' | 'completed' | 'under_delivered';
+
+export interface AdCatalogSlot {
+  id: string;
+  name: string;
+  placementKey: string;
+  locationDesc: string;
+  deviceScope: 'desktop_mobile' | 'mobile' | 'desktop' | string;
+  width: number;
+  height: number;
+  priceMultiplierPct: number;
+  maxActiveCampaigns: number;
+  specVersion: number;
+  enabled: boolean;
+  sortOrder: number;
+}
+
+export interface AdCatalogPackage {
+  id: string;
+  name: string;
+  targetImpressions: number;
+  basePrice: number;
+  durationDays: number;
+  enabled: boolean;
+  sortOrder: number;
+}
+
+export interface AdCatalogResponse {
+  slots: AdCatalogSlot[];
+  packages: AdCatalogPackage[];
+  maxFileBytes: number;
+  allowedTypes: string[];
+}
+
+export interface AdMaterialVersion {
+  id: string;
+  campaignId: string;
+  version: number;
+  imageUrl: string;
+  contentType: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  targetUrl: string;
+  status: string;
+  reviewNote: string;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  createdAt: string;
+}
+
+export interface AdCampaign {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  campaignName: string;
+  slotId: string;
+  slotName: string;
+  placementKey: string;
+  slotWidth: number;
+  slotHeight: number;
+  specVersion: number;
+  packageId: string;
+  packageName: string;
+  targetImpressions: number;
+  durationDays: number;
+  lockedPrice: number;
+  targetUrl: string;
+  activeMaterialId: string;
+  activeImageUrl: string;
+  materialVersion: number;
+  materialStatus: AdMaterialStatus;
+  paymentStatus: AdPaymentStatus;
+  campaignStatus: AdCampaignStatus;
+  reviewNote: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  orderId?: string;
+  snapToken?: string;
+  paidAt?: string;
+  paymentExpiresAt?: string;
+  scheduleStart?: string;
+  scheduleEnd?: string;
+  extendedOnce: boolean;
+  validImpressions: number;
+  validClicks: number;
+  pauseReason?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdAuditLog {
+  id: string;
+  campaignId: string;
+  actorId: string;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface AdReservation {
+  id: string;
+  campaignId: string;
+  slotId: string;
+  orderId: string;
+  status: 'held' | 'confirmed' | 'released' | 'expired' | string;
+  startAt: string;
+  endAt: string;
+  expiresAt?: string;
+  createdAt: string;
+}
+
+export interface AdCampaignDetail {
+  campaign: AdCampaign;
+  materials: AdMaterialVersion[];
+  auditLogs?: AdAuditLog[];
+}
+
+export interface AdServedCampaign {
+  campaignId: string;
+  campaignName: string;
+  slotId: string;
+  placementKey: string;
+  width: number;
+  height: number;
+  imageUrl: string;
+  targetUrl: string;
+  impressionToken: string;
+}

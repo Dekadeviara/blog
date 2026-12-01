@@ -376,6 +376,45 @@ func (h *APIHandler) applyMidtransOutcome(orderID, txStatus, fraud string) (inte
 	tx := strings.ToLower(strings.TrimSpace(txStatus))
 	fr := strings.ToLower(strings.TrimSpace(fraud))
 
+	if strings.HasPrefix(strings.ToUpper(oid), "ADC-") {
+		payStatus := model.AdPaymentPending
+		switch tx {
+		case "settlement":
+			payStatus = model.AdPaymentPaid
+		case "capture":
+			if fr != "challenge" {
+				payStatus = model.AdPaymentPaid
+			}
+		case "pending":
+			payStatus = model.AdPaymentPending
+		case "deny", "cancel", "failure", "failed":
+			payStatus = model.AdPaymentFailed
+		case "expire":
+			payStatus = model.AdPaymentExpired
+		default:
+			return h.store.GetAdCampaignByOrderID(oid)
+		}
+		updatedCamp, cErr := h.store.ApplyAdCampaignPayment(oid, payStatus)
+		if cErr == nil && updatedCamp != nil && payStatus == model.AdPaymentPaid {
+			h.notifyUserAsync(
+				updatedCamp.UserID,
+				"ad_campaign_paid",
+				"Pembayaran Iklan Lunas!",
+				fmt.Sprintf("Kampanye \"%s\" (%s) sudah lunas dan siap tayang sesuai jadwal.", updatedCamp.CampaignName, updatedCamp.SlotName),
+				"/dashboard?tab=ads",
+			)
+			h.notifyUsersByPermission(
+				"ads:manage",
+				updatedCamp.UserID,
+				"ad_campaign_paid",
+				"Pembayaran Iklan Masuk",
+				fmt.Sprintf("%s melunasi kampanye \"%s\" (Rp %d).", updatedCamp.UserName, updatedCamp.CampaignName, updatedCamp.LockedPrice),
+				"/admin/iklan",
+			)
+		}
+		return updatedCamp, cErr
+	}
+
 	if strings.HasPrefix(strings.ToUpper(oid), "MEM-") {
 		payStatus := "unpaid"
 		switch tx {
@@ -514,6 +553,10 @@ func (h *APIHandler) SyncPaymentStatus(w http.ResponseWriter, r *http.Request) {
 	if caller != nil {
 		if isAdminRole(caller.Role) || h.hasPermission(caller.Role, "ads:manage") {
 			canForceClientFail = true
+		} else if strings.HasPrefix(strings.ToUpper(orderID), "ADC-") {
+			if camp, err := h.store.GetAdCampaignByOrderID(orderID); err == nil && camp != nil && camp.UserID == caller.ID {
+				canForceClientFail = true
+			}
 		} else if strings.HasPrefix(strings.ToUpper(orderID), "MEM-") {
 			if mo, err := h.store.GetMembershipOrderByID(orderID); err == nil && mo != nil && mo.UserID == caller.ID {
 				canForceClientFail = true

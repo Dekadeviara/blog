@@ -5,6 +5,7 @@ import { ArticleComments } from './ArticleComments';
 import { AdBannerSlot, pickAdForSlot } from './AdSlots';
 import { InArticleAd } from './InArticleAd';
 import { SidebarAd } from './SidebarAd';
+import { CampaignAdSlot } from './CampaignAdSlot';
 import { MeteredPaywallModal } from './MeteredPaywallModal';
 import { SeriesNavigation } from './SeriesNavigation';
 import { PaidSeriesPaywall } from './PaidSeriesPaywall';
@@ -478,6 +479,10 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                   articleSlug={article.slug}
                   onAdLoaded={(adId) => setInArticleAdState({ resolved: true, adId })}
                 />
+                <CampaignAdSlot
+                  placementKey="article_in_content"
+                  articleSlug={article.slug}
+                />
               </React.Fragment>
             );
           }
@@ -689,6 +694,13 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
               articleSlug={article.slug}
               className="mb-6 sm:mb-7"
             />
+            {!isAdFree && (
+              <CampaignAdSlot
+                placementKey="article_top"
+                articleSlug={article.slug}
+                className="hidden md:flex mb-6"
+              />
+            )}
 
             {/* Formatted Article Content */}
             <div className="article-body break-words">
@@ -773,6 +785,20 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                 category={article.category}
                 articleSlug={article.slug}
               />
+              {!isAdFree && (
+                <>
+                  <CampaignAdSlot
+                    placementKey="article_sidebar_premium"
+                    articleSlug={article.slug}
+                    className="hidden lg:flex"
+                  />
+                  <CampaignAdSlot
+                    placementKey="article_sidebar_top"
+                    articleSlug={article.slug}
+                    className="hidden lg:flex"
+                  />
+                </>
+              )}
 
               {/* 1. Share on Social Media */}
               <div>

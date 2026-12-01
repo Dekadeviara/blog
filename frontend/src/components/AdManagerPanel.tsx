@@ -35,6 +35,7 @@ import { DesktopAdPositioner, type AspectRatioOption } from './DesktopAdPosition
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 import { fetchLinkPreview, isValidHttpUrl } from '../utils/linkPreview';
+import { AdminAdCampaignsSection } from './AdminAdCampaignsSection';
 
 interface AdManagerPanelProps {
   token: string;
@@ -145,6 +146,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
   onOpenMidtransSettings,
 }) => {
   const [mode, setMode] = useState<'list' | 'form'>('list');
+  const [panelView, setPanelView] = useState<'campaigns' | 'legacy'>('campaigns');
   const [editingAd, setEditingAd] = useState<AdBanner | null>(null);
   const [form, setForm] = useState<AdFormState>(DEFAULT_AD_FORM);
   const [submitting, setSubmitting] = useState(false);
@@ -957,6 +959,39 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
 
   return (
     <div className="space-y-5">
+      <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-[#EAECF0] bg-white p-1.5">
+        <button
+          type="button"
+          onClick={() => setPanelView('campaigns')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+            panelView === 'campaigns'
+              ? 'bg-[#0C111D] text-white'
+              : 'text-[#475467] hover:bg-[#F9FAFB]'
+          }`}
+        >
+          Antrean Review &amp; Kampanye Iklan
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelView('legacy')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+            panelView === 'legacy'
+              ? 'bg-[#0C111D] text-white'
+              : 'text-[#475467] hover:bg-[#F9FAFB]'
+          }`}
+        >
+          Banner Manual &amp; Sponsor Lama ({totalAdsCount})
+        </button>
+      </div>
+
+      {panelView === 'campaigns' ? (
+        <AdminAdCampaignsSection
+          token={token}
+          onToast={onToast}
+          onAdsChanged={onAdsChanged}
+        />
+      ) : (
+        <>
       {/* Top KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-5">
@@ -1572,6 +1607,8 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
           />
         );
       })()}
+        </>
+      )}
     </div>
   );
 };

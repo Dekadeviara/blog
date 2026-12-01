@@ -6,6 +6,7 @@ import { ApplyAdModal } from './ApplyAdModal';
 import { AdReportModal } from './AdReportModal';
 import { CreatorRevenueCard } from './CreatorRevenueCard';
 import { NotificationBell } from './NotificationBell';
+import { AdPurchaseWorkspace } from './AdPurchaseWorkspace';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import {
   LayoutDashboard,
@@ -1325,75 +1326,30 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
           )}
 
           {activeTab === 'ads' && (
-            <div className="space-y-5">
-              <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm sm:text-base font-bold text-[#101828]">
-                    Kampanye Iklan Sponsor Saya ({sponsorAds.length})
-                  </h2>
-                  <p className="text-xs text-[#667085]">
-                    Semua pengajuan iklan yang dibuat saat akun Anda login otomatis tersimpan dan terpantau di sini.
-                  </p>
-                </div>
-                <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
-                  <div className="grid grid-cols-2 sm:flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setReportToken('')}
-                      className="min-h-[40px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] whitespace-nowrap cursor-pointer"
-                    >
-                      <Search className="w-3.5 h-3.5 shrink-0" />
-                      <span>Lacak Token</span>
-                    </button>
+            <div className="space-y-6">
+              <AdPurchaseWorkspace token={token} currentUser={currentUser} />
+
+              {sponsorAds.length > 0 && (
+                <div className="space-y-3.5 pt-2 border-t border-[#EAECF0]">
+                  <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs sm:text-sm font-bold text-[#101828]">
+                        Riwayat Iklan Sponsor Sebelumnya ({sponsorAds.length})
+                      </h3>
+                      <p className="text-[11px] text-[#667085]">
+                        Kampanye dari sistem sponsor lama tetap berjalan normal hingga masa/kuotanya selesai.
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={fetchMySponsorAds}
-                      className="min-h-[40px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
+                      className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer self-start sm:self-auto"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${loadingAds ? 'animate-spin' : ''}`} />
                       <span>Refresh</span>
                     </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setApplyAdOpen(true)}
-                    className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Pasang Iklan Sponsor</span>
-                  </button>
-                </div>
-              </div>
-
-              {sponsorAds.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-[#EAECF0] p-8 sm:p-10 text-center space-y-3">
-                  <p className="text-sm font-bold text-[#101828]">
-                    Belum ada pengajuan iklan atas akun Anda
-                  </p>
-                  <p className="text-xs text-[#667085] max-w-md mx-auto">
-                    Klik tombol di bawah untuk membuat iklan sponsor baru, atau gunakan &ldquo;Lacak Token / Order ID&rdquo; bila sebelumnya Anda mengajukan tanpa login.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setApplyAdOpen(true)}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Ajukan Iklan Pertama</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReportToken('')}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
-                    >
-                      <BarChart3 className="w-4 h-4" />
-                      <span>Cek Pakai Token / Order ID</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3.5">
+                  <div className="space-y-3.5">
                   {sponsorAds.map((sp) => {
                     const ctr =
                       sp.impressions > 0 ? ((sp.clicks / sp.impressions) * 100).toFixed(2) : '0.00';
@@ -1510,6 +1466,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               )}
             </div>

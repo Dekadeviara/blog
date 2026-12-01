@@ -118,6 +118,28 @@ type Store interface {
 	ResetRateLimit(key string) error
 	RevokeToken(tokenKey string, expiresAt time.Time) error
 	IsTokenRevoked(tokenKey string) (bool, error)
+
+	GetAdCatalog(includeDisabled bool) (*model.AdCatalogResponse, error)
+	UpdateAdCatalog(slots []model.AdCatalogSlot, packages []model.AdCatalogPackage) (*model.AdCatalogResponse, error)
+	CreateAdCampaignDraft(c model.AdCampaign) (*model.AdCampaign, error)
+	UpdateAdCampaignDraft(id string, c model.AdCampaign) (*model.AdCampaign, error)
+	GetAdCampaignByID(id string) (*model.AdCampaign, error)
+	GetAdCampaignByOrderID(orderID string) (*model.AdCampaign, error)
+	GetAdCampaignDetail(id string) (*model.AdCampaignDetail, error)
+	ListAdCampaignsByUser(userID string) ([]model.AdCampaign, error)
+	ListAllAdCampaigns() ([]model.AdCampaign, []model.AdAuditLog, []model.AdReservation, error)
+	AddAdMaterialVersion(m model.AdMaterialVersion, updateCampaign bool) (*model.AdMaterialVersion, error)
+	GetAdMaterialByID(id string) (*model.AdMaterialVersion, error)
+	SubmitAdCampaignForReview(id, actorID, actorName, actorRole string) (*model.AdCampaign, error)
+	ReviewAdCampaign(id, decision, note, adminID, adminName, adminRole string) (*model.AdCampaign, error)
+	CreateAdCampaignCheckout(id, orderID, snapToken string, scheduleStart, scheduleEnd, payExpires time.Time, actorID, actorName, actorRole string) (*model.AdCampaign, error)
+	ApplyAdCampaignPayment(orderID, paymentStatus string) (*model.AdCampaign, error)
+	AdminUpdateAdCampaign(id string, req model.AdCampaignAdminActionRequest, adminID, adminName, adminRole string) (*model.AdCampaign, error)
+	ExtendAdCampaignOnce(id, userID, userName, userRole string) (*model.AdCampaign, error)
+	ListServableAdCampaigns(placementKey string) ([]model.AdCampaign, error)
+	IssueAdValidToken(token model.AdValidToken) error
+	ConsumeAdValidImpression(token, campaignID string) (*model.AdCampaign, bool, error)
+	RecordAdValidClick(campaignID string) (*model.AdCampaign, error)
 }
 
 type userRecord struct {

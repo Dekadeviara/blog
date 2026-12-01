@@ -22,6 +22,7 @@ import {
   BottomStickyAd,
   pickAdForSlot,
 } from './components/AdSlots';
+import { CampaignAdSlot } from './components/CampaignAdSlot';
 import { Footer } from './components/Footer';
 import { InfoPage, INFO_PAGES } from './components/InfoPage';
 import { ProfilePage } from './components/ProfilePage';
@@ -903,7 +904,7 @@ function AppContent({
         onGoHome={handleGoHome}
         onNavigate={navigate}
         onOpenPaywallSettings={() => setPaywallModalOpen(true)}
-        onOpenApplyAd={() => setApplyAdOpen(true)}
+        onOpenApplyAd={() => navigate(!currentUser || !authToken ? '/login' : '/dashboard/iklan')}
         onOpenAdminAdManager={() => setAdminAdManagerOpen(true)}
       />
 
@@ -1357,20 +1358,50 @@ function AppContent({
                 )}
               </>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 sm:gap-y-14 mb-10 sm:mb-12">
-                {paginatedArticles.map((art) => (
-                  <ArticleCard
-                    key={art.id}
-                    article={art}
-                    seriesCount={
-                      !searchQuery.trim() && art.seriesSlug
-                        ? seriesCountMap.get(art.seriesSlug.toLowerCase())
-                        : undefined
-                    }
-                    onSelectArticle={handleSelectArticle}
+              <>
+                {currentUser?.subscriptionTier !== 'premium' && (
+                  <CampaignAdSlot
+                    placementKey="landing_below_hero"
+                    className="hidden md:flex mb-8"
                   />
-                ))}
-              </div>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 sm:gap-y-14 mb-8 sm:mb-12">
+                  {paginatedArticles.slice(0, 2).map((art) => (
+                    <ArticleCard
+                      key={art.id}
+                      article={art}
+                      seriesCount={
+                        !searchQuery.trim() && art.seriesSlug
+                          ? seriesCountMap.get(art.seriesSlug.toLowerCase())
+                          : undefined
+                      }
+                      onSelectArticle={handleSelectArticle}
+                    />
+                  ))}
+                </div>
+                {currentUser?.subscriptionTier !== 'premium' && paginatedArticles.length > 2 && (
+                  <CampaignAdSlot
+                    placementKey="landing_mobile_feed"
+                    className="md:hidden mb-8"
+                  />
+                )}
+                {paginatedArticles.length > 2 && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 sm:gap-y-14 mb-10 sm:mb-12">
+                    {paginatedArticles.slice(2).map((art) => (
+                      <ArticleCard
+                        key={art.id}
+                        article={art}
+                        seriesCount={
+                          !searchQuery.trim() && art.seriesSlug
+                            ? seriesCountMap.get(art.seriesSlug.toLowerCase())
+                            : undefined
+                        }
+                        onSelectArticle={handleSelectArticle}
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
 
             {/* Beranda Pagination 1 2 3 */}
@@ -1583,7 +1614,7 @@ function AppContent({
         onSelectCategory={handleNavCategory}
         onSelectPopular={handleSelectPopular}
         onOpenCreate={handleOpenCreate}
-        onOpenApplyAd={() => setApplyAdOpen(true)}
+        onOpenApplyAd={() => navigate(!currentUser || !authToken ? '/login' : '/dashboard/iklan')}
         onOpenAdReport={() => {
           setAdReportToken('');
           setAdReportOpen(true);
