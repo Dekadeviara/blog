@@ -18,6 +18,7 @@ import {
   Save,
   AlertCircle,
   RotateCcw,
+  RefreshCw,
   Percent,
 } from 'lucide-react';
 import type { SponsorAd, MembershipOrder, MembershipPlan, SponsorAdPackage, User } from '../types';
@@ -1401,7 +1402,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
 
           {/* Transaction Ledger */}
           <section className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
-            <div className="p-4 sm:p-5 border-b border-[#EAECF0] space-y-3">
+            <div className="p-4 sm:p-5 border-b border-[#EAECF0] space-y-3.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm sm:text-base font-bold text-[#101828]">
@@ -1412,75 +1413,79 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
                     Gabungan transaksi Iklan Sponsor dan Upgrade Member Premium lengkap dengan Order ID, identitas pembayar, nominal, dan status.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={filteredTransactions.length === 0}
-                  onClick={handleExportCSV}
-                  className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer disabled:opacity-50 shrink-0"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Export CSV ({filteredTransactions.length})</span>
-                </button>
-              </div>
-
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      { id: 'all', label: `Semua Sumber` },
-                      { id: 'sponsor', label: `Iklan Sponsor` },
-                      { id: 'member', label: `Member Premium` },
-                    ] as const
-                  ).map((src) => (
-                    <button
-                      key={src.id}
-                      type="button"
-                      onClick={() => setSourceFilter(src.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
-                        sourceFilter === src.id
-                          ? 'bg-[#0C111D] text-white border-[#0C111D]'
-                          : 'bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F9FAFB]'
-                      }`}
-                    >
-                      {src.label}
-                    </button>
-                  ))}
-
-                  <span className="h-5 w-px bg-[#EAECF0] mx-1 hidden sm:inline-block" />
-
-                  {(
-                    [
-                      { id: 'all', label: `Semua (${allTransactions.length})` },
-                      { id: 'paid', label: `Lunas (${metrics.paidRows.length})` },
-                      { id: 'unpaid', label: `Belum Lunas (${metrics.unpaidRows.length})` },
-                      { id: 'rejected', label: `Ditolak/Gagal (${metrics.rejectedRows.length})` },
-                    ] as const
-                  ).map((chip) => (
-                    <button
-                      key={chip.id}
-                      type="button"
-                      onClick={() => setPaymentFilter(chip.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
-                        paymentFilter === chip.id
-                          ? 'bg-[#344054] text-white border-[#344054]'
-                          : 'bg-[#F9FAFB] text-[#475467] border-[#EAECF0] hover:bg-white'
-                      }`}
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     disabled={syncingMidtrans}
                     onClick={() => void handleSyncMidtrans(false)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#D0D5DD] bg-white text-[#344054] hover:bg-[#F9FAFB] cursor-pointer disabled:opacity-60 transition-colors"
+                    className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer disabled:opacity-60 transition-colors"
                   >
-                    {syncingMidtrans ? 'Menyinkronkan...' : 'Sinkronkan Midtrans'}
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingMidtrans ? 'animate-spin' : ''}`} />
+                    <span>{syncingMidtrans ? 'Menyinkronkan...' : 'Sinkronkan Midtrans'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={filteredTransactions.length === 0}
+                    onClick={handleExportCSV}
+                    className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export CSV ({filteredTransactions.length})</span>
                   </button>
                 </div>
+              </div>
 
-                <div className="relative w-full lg:w-72">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-3 border-t border-[#F2F4F7]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F2F4F7]">
+                    {(
+                      [
+                        { id: 'all', label: 'Semua Sumber' },
+                        { id: 'sponsor', label: 'Iklan Sponsor' },
+                        { id: 'member', label: 'Member Premium' },
+                      ] as const
+                    ).map((src) => (
+                      <button
+                        key={src.id}
+                        type="button"
+                        onClick={() => setSourceFilter(src.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                          sourceFilter === src.id
+                            ? 'bg-[#0C111D] text-white shadow-2xs'
+                            : 'text-[#475467] hover:text-[#101828]'
+                        }`}
+                      >
+                        {src.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F9FAFB] border border-[#EAECF0]">
+                    {(
+                      [
+                        { id: 'all', label: `Semua (${allTransactions.length})` },
+                        { id: 'paid', label: `Lunas (${metrics.paidRows.length})` },
+                        { id: 'unpaid', label: `Belum Lunas (${metrics.unpaidRows.length})` },
+                        { id: 'rejected', label: `Ditolak/Gagal (${metrics.rejectedRows.length})` },
+                      ] as const
+                    ).map((chip) => (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => setPaymentFilter(chip.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                          paymentFilter === chip.id
+                            ? 'bg-[#344054] text-white shadow-2xs'
+                            : 'text-[#475467] hover:text-[#101828] hover:bg-white'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="relative w-full xl:w-72 shrink-0">
                   <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
