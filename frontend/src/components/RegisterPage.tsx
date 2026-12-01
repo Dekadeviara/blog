@@ -132,7 +132,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                 type="text"
                 name="register_full_name"
                 autoComplete="name"
-                placeholder="Ahmad Rizky Pratama"
+                placeholder="Enter your full name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
@@ -149,7 +149,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                 type="email"
                 name="register_email_new"
                 autoComplete="off"
-                placeholder="nama@email.com"
+                placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
