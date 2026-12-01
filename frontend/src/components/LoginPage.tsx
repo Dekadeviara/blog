@@ -318,7 +318,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full min-h-[42px] px-3 py-2 text-base sm:text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828] focus:ring-1 focus:ring-[#101828] transition-all text-[#101828] placeholder-[#98A2B3] cursor-text"
+                className="w-full min-h-[40px] px-3 py-2 text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828] focus:ring-1 focus:ring-[#101828] transition-all text-[#101828] placeholder-[#98A2B3] placeholder:text-xs sm:placeholder:text-sm cursor-text"
               />
             </div>
 
@@ -341,7 +341,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="w-full min-h-[42px] pl-3 pr-10 py-2 text-base sm:text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828] focus:ring-1 focus:ring-[#101828] transition-all text-[#101828] placeholder-[#98A2B3] cursor-text"
+                  className="w-full min-h-[40px] pl-3 pr-10 py-2 text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828] focus:ring-1 focus:ring-[#101828] transition-all text-[#101828] placeholder-[#98A2B3] placeholder:text-xs sm:placeholder:text-sm cursor-text"
                 />
                 <button
                   type="button"
