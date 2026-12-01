@@ -312,6 +312,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Inline delete confirmation IDs
   const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
   const [confirmDeleteArticleId, setConfirmDeleteArticleId] = useState<string | null>(null);
+  const [confirmDeleteSeriesGroup, setConfirmDeleteSeriesGroup] = useState<AdminSeriesGroup | null>(null);
   const [confirmDeleteSubId, setConfirmDeleteSubId] = useState<string | null>(null);
 
   // User modal (Create / Edit)
@@ -1004,6 +1005,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       onArticlesChanged();
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Gagal menghapus artikel');
+    }
+  };
+
+  const handleDeleteSeries = async (group: AdminSeriesGroup) => {
+    try {
+      for (const part of group.parts) {
+        const res = await fetch(`/api/admin/articles/${part.id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) {
+          const json = await res.json().catch(() => ({}));
+          throw new Error(json.error || `Gagal menghapus part "${part.title}"`);
+        }
+      }
+      setConfirmDeleteSeriesGroup(null);
+      showToast(`Series "${group.seriesTitle}" beserta ${group.parts.length} part berhasil dihapus.`);
+      await loadDashboardData();
+      onArticlesChanged();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghapus series');
     }
   };
 
@@ -3270,14 +3292,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     </div>
                                   </div>
 
-                                  <button
-                                    type="button"
-                                    onClick={() => openCreateSeriesPartEditor(group)}
-                                    className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer shrink-0 self-start"
-                                  >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>Tambah Part</span>
-                                  </button>
+                                  <div className="flex items-center gap-2 shrink-0 self-start">
+                                    <button
+                                      type="button"
+                                      onClick={() => openCreateSeriesPartEditor(group)}
+                                      className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                      <span>Tambah Part</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteSeriesGroup(group)}
+                                      className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-xs font-semibold text-rose-700 cursor-pointer"
+                                      title="Hapus seluruh series ini"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Hapus Series</span>
+                                    </button>
+                                  </div>
                                 </div>
 
                                 <div className="pt-3 border-t border-[#EAECF0] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -3400,6 +3433,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       >
                                         <ExternalLink className="w-3.5 h-3.5" />
                                       </a>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteArticleId(part.id)}
+                                        className="min-h-[34px] w-[34px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 cursor-pointer"
+                                        title="Hapus chapter"
+                                        aria-label={`Hapus ${part.title}`}
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
                                     </div>
                                   </div>
                                 ))}
@@ -3962,6 +4005,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               loading={deletingCategory}
               onCancel={() => setConfirmDeleteCategoryId(null)}
               onConfirm={() => handleDeleteCategory(target.id)}
+            />
+          );
+        }
+        if (confirmDeleteSeriesGroup) {
+          return (
+            <DeleteConfirmModal
+              isOpen
+              title={`Hapus Series "${confirmDeleteSeriesGroup.seriesTitle}"?`}
+              description={
+                <>
+                  Seluruh <strong className="text-[#101828]">{confirmDeleteSeriesGroup.parts.length} chapter</strong> dalam series ini akan dihapus permanen dan tidak bisa dikembalikan.
+                </>
+              }
+              onCancel={() => setConfirmDeleteSeriesGroup(null)}
+              onConfirm={() => handleDeleteSeries(confirmDeleteSeriesGroup)}
             />
           );
         }
