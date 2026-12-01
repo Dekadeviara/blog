@@ -1375,46 +1375,64 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const navItems: Array<{
+  type NavItemEntry = {
     id: AdminTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
     highlightBadge?: boolean;
-  }> = [
-      { id: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
-      ...(canManageAds ? [{ id: 'revenue' as const, label: 'Pendapatan', icon: Wallet }] : []),
-      ...(canManageUsers ? [{ id: 'users' as const, label: 'Manajemen Akun', icon: Users }] : []),
-      ...(canManageArticles ? [{ id: 'articles' as const, label: 'Manajemen Artikel', icon: FileText }] : []),
-      ...(canManageArticles ? [{ id: 'series' as const, label: 'Manajemen Series', icon: BookOpen }] : []),
-      ...(canManageArticles
-        ? [
-          {
-            id: 'moderation' as const,
-            label: 'Konfirmasi Artikel',
-            icon: ClipboardCheck,
-            badge: pendingArticlesCount > 0 ? pendingArticlesCount : undefined,
-            highlightBadge: pendingArticlesCount > 0,
-          },
-        ]
-        : []),
-      ...(canManageCategories ? [{ id: 'categories' as const, label: 'Kategori', icon: Tag }] : []),
-      ...(canCreateArticles ? [{ id: 'write' as const, label: 'Tulis Artikel', icon: PenSquare }] : []),
-      ...(canManageAds
-        ? [
-          {
-            id: 'ads' as const,
-            label: 'Iklan & Promo',
-            icon: Megaphone,
-            badge: pendingSponsorCount > 0 ? pendingSponsorCount : undefined,
-            highlightBadge: pendingSponsorCount > 0,
-          },
-        ]
-        : []),
-      ...(canManageSubscribers ? [{ id: 'subscribers' as const, label: 'Newsletter', icon: Mail }] : []),
-      { id: 'cms', label: 'CMS & Tampilan', icon: Palette },
-      { id: 'rbac', label: 'Hak Akses (RBAC)', icon: ShieldCheck },
-    ];
+  };
+
+  const rawNavGroups: Array<{ title: string; items: NavItemEntry[] }> = [
+    {
+      title: 'Ikhtisar',
+      items: [
+        { id: 'overview' as const, label: 'Ringkasan', icon: LayoutDashboard },
+        ...(canManageAds ? [{ id: 'revenue' as const, label: 'Pendapatan', icon: Wallet }] : []),
+      ],
+    },
+    {
+      title: 'Konten & Monetisasi',
+      items: [
+        ...(canManageArticles ? [{ id: 'articles' as const, label: 'Manajemen Artikel', icon: FileText }] : []),
+        ...(canManageArticles
+          ? [
+              {
+                id: 'moderation' as const,
+                label: 'Konfirmasi Artikel',
+                icon: ClipboardCheck,
+                badge: pendingArticlesCount > 0 ? pendingArticlesCount : undefined,
+                highlightBadge: pendingArticlesCount > 0,
+              },
+            ]
+          : []),
+        ...(canManageArticles ? [{ id: 'series' as const, label: 'Manajemen Series', icon: BookOpen }] : []),
+        ...(canManageCategories ? [{ id: 'categories' as const, label: 'Kategori', icon: Tag }] : []),
+        ...(canCreateArticles ? [{ id: 'write' as const, label: 'Tulis Artikel', icon: PenSquare }] : []),
+        ...(canManageAds
+          ? [
+              {
+                id: 'ads' as const,
+                label: 'Iklan & Promo',
+                icon: Megaphone,
+                badge: pendingSponsorCount > 0 ? pendingSponsorCount : undefined,
+                highlightBadge: pendingSponsorCount > 0,
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      title: 'Pengelolaan',
+      items: [
+        ...(canManageUsers ? [{ id: 'users' as const, label: 'Manajemen Akun', icon: Users }] : []),
+        ...(canManageSubscribers ? [{ id: 'subscribers' as const, label: 'Newsletter', icon: Mail }] : []),
+        { id: 'cms' as const, label: 'CMS & Tampilan', icon: Palette },
+        { id: 'rbac' as const, label: 'Hak Akses (RBAC)', icon: ShieldCheck },
+      ],
+    },
+  ];
+  const navGroups = rawNavGroups.filter((group) => group.items.length > 0);
 
   const renderSidebarContent = (isMobileDrawer: boolean, isCollapsed = false) => (
     <div className="flex flex-col h-full">
@@ -1478,71 +1496,87 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Navigation Links */}
       <nav aria-label="Navigasi Admin" className="flex-1 overflow-y-auto scrollbar-none px-3 py-3 space-y-3">
-        <div>
+        {navGroups.map((group, groupIdx) => (
           <div
-            className={`px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#667085] overflow-hidden whitespace-nowrap transition-all duration-200 ${isCollapsed ? 'h-0 opacity-0 mb-0' : 'h-4 opacity-100 mb-2'
-              }`}
+            key={group.title}
+            className={
+              groupIdx > 0
+                ? isCollapsed
+                  ? 'pt-2 border-t border-[#EAECF0]'
+                  : 'pt-1.5'
+                : undefined
+            }
           >
-            Menu Utama
-          </div>
-          <ul className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => switchTab(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    title={
-                      isCollapsed
-                        ? typeof item.badge === 'number'
-                          ? `${item.label} (${item.badge})`
-                          : item.label
-                        : undefined
-                    }
-                    className={`w-full min-h-[44px] flex items-center justify-between px-2.5 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer ${isActive
-                      ? 'bg-[#101828] text-white shadow-xs'
-                      : 'text-[#475467] hover:text-[#101828] hover:bg-[#F2F4F7]'
+            <div
+              className={`px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#667085] overflow-hidden whitespace-nowrap transition-all duration-200 ${
+                isCollapsed ? 'h-0 opacity-0 mb-0' : 'h-4 opacity-100 mb-2'
+              }`}
+            >
+              {group.title}
+            </div>
+            <ul className="space-y-1">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => switchTab(item.id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      title={
+                        isCollapsed
+                          ? typeof item.badge === 'number'
+                            ? `${item.label} (${item.badge})`
+                            : item.label
+                          : undefined
+                      }
+                      className={`w-full min-h-[42px] flex items-center justify-between px-2.5 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer ${
+                        isActive
+                          ? 'bg-[#101828] text-white shadow-xs'
+                          : 'text-[#475467] hover:text-[#101828] hover:bg-[#F2F4F7]'
                       }`}
-                  >
-                    <span className="flex items-center min-w-0">
-                      <span className="w-7 h-7 flex items-center justify-center shrink-0">
-                        <Icon className="w-[18px] h-[18px]" />
-                      </span>
-                      <span
-                        className={`truncate whitespace-nowrap overflow-hidden transition-all duration-200 ease-out ${isCollapsed
-                          ? 'opacity-0 max-w-0 ml-0'
-                          : 'opacity-100 max-w-[140px] ml-2'
+                    >
+                      <span className="flex items-center min-w-0">
+                        <span className="w-7 h-7 flex items-center justify-center shrink-0">
+                          <Icon className="w-[18px] h-[18px]" />
+                        </span>
+                        <span
+                          className={`truncate whitespace-nowrap overflow-hidden transition-all duration-200 ease-out ${
+                            isCollapsed
+                              ? 'opacity-0 max-w-0 ml-0'
+                              : 'opacity-100 max-w-[140px] ml-2'
                           }`}
-                      >
-                        {item.label}
+                        >
+                          {item.label}
+                        </span>
                       </span>
-                    </span>
-                    {typeof item.badge === 'number' && item.badge > 0 && (
-                      <span
-                        className={`text-xs font-semibold rounded-full shrink-0 overflow-hidden transition-all duration-200 ${isCollapsed
-                          ? 'opacity-0 max-w-0 px-0 py-0'
-                          : 'opacity-100 max-w-[40px] px-2 py-0.5'
-                          } ${isActive
-                            ? 'bg-white/15 text-white'
-                            : item.highlightBadge
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-[#F2F4F7] text-[#344054]'
+                      {typeof item.badge === 'number' && item.badge > 0 && (
+                        <span
+                          className={`text-xs font-semibold rounded-full shrink-0 overflow-hidden transition-all duration-200 ${
+                            isCollapsed
+                              ? 'opacity-0 max-w-0 px-0 py-0'
+                              : 'opacity-100 max-w-[40px] px-2 py-0.5'
+                          } ${
+                            isActive
+                              ? 'bg-white/15 text-white'
+                              : item.highlightBadge
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-[#F2F4F7] text-[#344054]'
                           }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
 
-        <div className={isCollapsed ? 'pt-2 border-t border-[#EAECF0]' : 'pt-1'}>
+        <div className={isCollapsed ? 'pt-2 border-t border-[#EAECF0]' : 'pt-1.5'}>
           <div
             className={`px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#667085] overflow-hidden whitespace-nowrap transition-all duration-200 ${isCollapsed ? 'h-0 opacity-0 mb-0' : 'h-4 opacity-100 mb-2'
               }`}
