@@ -96,7 +96,7 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
                 alt={cms.brand.siteName}
                 className={`${
                   cms.brand.logoMode === 'wide'
-                    ? 'h-7 w-auto max-w-[150px]'
+                    ? 'h-9 sm:h-10 w-auto max-w-[210px]'
                     : 'h-6 w-auto max-w-[100px]'
                 } object-contain group-hover:scale-105 transition-transform drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]`}
               />

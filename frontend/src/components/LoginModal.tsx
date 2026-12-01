@@ -93,7 +93,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 alt={cms.brand.siteName}
                 className={
                   cms.brand.logoMode === 'wide'
-                    ? 'h-7 w-auto max-w-[150px] object-contain'
+                    ? 'h-9 sm:h-10 w-auto max-w-[210px] object-contain'
                     : 'h-7 w-auto max-w-[100px] object-contain'
                 }
               />

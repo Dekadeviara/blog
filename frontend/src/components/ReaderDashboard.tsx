@@ -428,7 +428,11 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
         >
           <span
             className={`flex items-center justify-center shrink-0 ${
-              isCollapsed ? 'w-8 h-8' : 'h-9 min-w-[32px]'
+              isCollapsed
+                ? 'w-8 h-8'
+                : cms.brand.logoMode === 'wide'
+                  ? 'h-11 min-w-[32px]'
+                  : 'h-9 min-w-[32px]'
             }`}
           >
             {(isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl) ? (
@@ -439,7 +443,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                   isCollapsed
                     ? 'w-8 h-8 object-contain'
                     : cms.brand.logoMode === 'wide'
-                      ? 'h-9 w-auto max-w-[175px] object-contain'
+                      ? 'h-11 w-auto max-w-[196px] object-contain'
                       : 'h-8 w-auto max-w-[120px] object-contain'
                 }
               />

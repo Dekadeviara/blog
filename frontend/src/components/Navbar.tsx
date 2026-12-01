@@ -263,7 +263,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <div
               className={`relative flex items-center justify-center flex-shrink-0 ${
-                isCollapsed ? 'w-8 h-8' : 'h-8 min-w-[32px]'
+                isCollapsed
+                  ? 'w-8 h-8'
+                  : cms.brand.logoMode === 'wide'
+                    ? 'h-10 sm:h-12 min-w-[32px]'
+                    : 'h-8 min-w-[32px]'
               }`}
             >
               {(isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl) ? (
@@ -274,7 +278,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     isCollapsed
                       ? 'w-full h-full group-hover:rotate-12 group-hover:scale-105'
                       : cms.brand.logoMode === 'wide'
-                        ? 'h-8 w-auto max-w-[165px] hover:scale-105'
+                        ? 'h-10 sm:h-12 w-auto max-w-[205px] sm:max-w-[250px] hover:scale-105'
                         : 'h-8 w-auto max-w-[120px] hover:scale-105'
                   }`}
                 />
@@ -1043,7 +1047,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     alt={cms.brand.siteName}
                     className={
                       cms.brand.logoMode === 'wide'
-                        ? 'h-7 w-auto max-w-[150px] object-contain'
+                        ? 'h-10 w-auto max-w-[210px] object-contain'
                         : 'h-6 w-auto max-w-[100px] object-contain'
                     }
                   />

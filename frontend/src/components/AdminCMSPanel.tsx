@@ -980,7 +980,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                         <img
                           src={draft.brand.logoUrl || '/adt-icon-192.png'}
                           alt={draft.brand.siteName}
-                          className="h-9 w-auto max-w-[180px] object-contain shrink-0"
+                          className="h-11 w-auto max-w-[196px] object-contain shrink-0"
                         />
                       ) : (
                         <>
