@@ -87,8 +87,8 @@ export const InArticleAd: React.FC<InArticleAdProps> = ({
 
       <a
         href={ad.targetUrl}
-        target={ad.openNewTab !== false ? '_blank' : '_self'}
-        rel={ad.openNewTab !== false ? 'noopener noreferrer' : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
         onClick={trackClick}
         className="group flex flex-col sm:flex-row items-stretch cursor-pointer"
       >

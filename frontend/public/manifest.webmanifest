@@ -1,0 +1,23 @@
+{
+  "name": "ADT Blog",
+  "short_name": "ADT Blog",
+  "description": "Publikasi, wawasan bisnis, dan inovasi teknologi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0c111d",
+  "icons": [
+    {
+      "src": "/polindra.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/polindra.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

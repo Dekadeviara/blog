@@ -28,6 +28,9 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
     enabled: true,
     creatorSharePct: 60,
     minWithdraw: 50000,
+    withdrawFee: 2500,
+    payoutStartDay: 1,
+    payoutEndDay: 5,
     excludeAdminFromPool: true,
   });
   const [preview, setPreview] = useState<RevenueShareMonthPreview | null>(null);
@@ -202,7 +205,7 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
           <div>
             <label className="block text-xs font-semibold text-[#344054] mb-1">
               Bagian untuk Penulis (%)
@@ -259,6 +262,25 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
             />
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-[#344054] mb-1">
+              Biaya Admin Penarikan ({formatRp(settings.withdrawFee ?? 2500)})
+            </label>
+            <input
+              type="number"
+              min={0}
+              step={500}
+              value={settings.withdrawFee ?? 2500}
+              onChange={(e) =>
+                setSettings((s) => ({
+                  ...s,
+                  withdrawFee: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+              className="w-full min-h-[40px] px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+            />
+          </div>
+
           <div className="flex justify-end">
             <button
               type="submit"
@@ -270,6 +292,9 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
             </button>
           </div>
         </div>
+        <p className="text-[11px] text-[#667085]">
+          Jadwal pencairan rutin: setiap tanggal <strong>{settings.payoutStartDay || 1}–{settings.payoutEndDay || 5}</strong> setiap bulan. Biaya admin langsung memotong dana bersih yang diterima penulis.
+        </p>
       </form>
 
       {/* 2. Ringkasan Pool Bulanan */}
@@ -387,9 +412,30 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
 
       {/* 3. Pengajuan Penarikan Penulis */}
       <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 space-y-3">
-        <h3 className="text-sm sm:text-base font-bold text-[#101828]">
-          Pengajuan Penarikan Dana Penulis ({payouts.length})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm sm:text-base font-bold text-[#101828]">
+            Pengajuan Penarikan Dana Penulis ({payouts.length})
+          </h3>
+          {(() => {
+            const d = new Date().getDate();
+            const start = settings.payoutStartDay || 1;
+            const end = settings.payoutEndDay || 5;
+            const inWindow = d >= start && d <= end;
+            return (
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                  inWindow
+                    ? 'bg-[#ECFDF3] text-[#027A48] border-[#ABEFC6]'
+                    : 'bg-[#F9FAFB] text-[#475467] border-[#EAECF0]'
+                }`}
+              >
+                {inWindow
+                  ? `Hari ini masuk periode pencairan (Tgl ${start}–${end})`
+                  : `Jadwal pencairan rutin: Tgl ${start}–${end} setiap bulan`}
+              </span>
+            );
+          })()}
+        </div>
         {payouts.length === 0 ? (
           <p className="text-xs text-[#667085]">Belum ada pengajuan penarikan dana dari penulis.</p>
         ) : (
@@ -399,7 +445,7 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
                 <tr>
                   <th className="px-4 py-2.5">Penulis</th>
                   <th className="px-4 py-2.5">Rekening / E-Wallet</th>
-                  <th className="px-4 py-2.5 text-right">Nominal</th>
+                  <th className="px-4 py-2.5 text-right">Net Ditransfer</th>
                   <th className="px-4 py-2.5">Status</th>
                   <th className="px-4 py-2.5 text-right">Aksi</th>
                 </tr>
@@ -407,11 +453,18 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
               <tbody className="divide-y divide-[#EAECF0]">
                 {payouts.map((p) => {
                   const busy = processingPayoutId === p.id;
+                  const fee = p.adminFee ?? 0;
+                  const net = p.netAmount ?? Math.max(0, p.amount - fee);
                   return (
                     <tr key={p.id}>
                       <td className="px-4 py-2.5">
                         <div className="font-semibold text-[#101828]">{p.userName}</div>
                         <div className="text-[11px] text-[#667085]">{p.userEmail}</div>
+                        {p.scheduledFor && (
+                          <div className="text-[11px] text-[#475467] mt-0.5">
+                            Jadwal cair: <strong>{p.scheduledFor}</strong>
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-2.5 text-[#344054]">
                         <div className="font-semibold">{p.bankName}</div>
@@ -419,8 +472,12 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
                           {p.accountNo} • a.n. {p.accountName}
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-right font-bold text-[#101828]">
-                        {formatRp(p.amount)}
+                      <td className="px-4 py-2.5 text-right">
+                        <div className="font-bold text-[#027A48]">{formatRp(net)}</div>
+                        <div className="text-[11px] text-[#667085]">
+                          Ajuan {formatRp(p.amount)}
+                          {fee > 0 ? ` − Adm ${formatRp(fee)}` : ''}
+                        </div>
                       </td>
                       <td className="px-4 py-2.5">
                         <span

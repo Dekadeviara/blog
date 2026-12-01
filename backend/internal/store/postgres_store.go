@@ -320,6 +320,32 @@ func (ps *PostgresStore) migrate() error {
 	CREATE INDEX IF NOT EXISTS idx_ad_banners_active_weight ON ad_banners(is_active, weight, max_impressions);
 	CREATE INDEX IF NOT EXISTS idx_articles_status ON articles(status);
 	CREATE INDEX IF NOT EXISTS idx_articles_series_slug ON articles(series_slug, series_order);
+
+	CREATE TABLE IF NOT EXISTS article_comments (
+		id VARCHAR(64) PRIMARY KEY,
+		article_id VARCHAR(64) NOT NULL,
+		slug VARCHAR(255) NOT NULL,
+		parent_id VARCHAR(64) NOT NULL DEFAULT '',
+		user_id VARCHAR(64) NOT NULL,
+		user_name VARCHAR(150) NOT NULL,
+		user_avatar TEXT NOT NULL DEFAULT '',
+		user_role VARCHAR(50) NOT NULL DEFAULT 'pembaca',
+		content TEXT NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_article_comments_slug ON article_comments(slug, created_at);
+
+	CREATE TABLE IF NOT EXISTS notifications (
+		id VARCHAR(64) PRIMARY KEY,
+		user_id VARCHAR(64) NOT NULL,
+		type VARCHAR(64) NOT NULL DEFAULT '',
+		title VARCHAR(255) NOT NULL,
+		message TEXT NOT NULL DEFAULT '',
+		link TEXT NOT NULL DEFAULT '',
+		is_read BOOLEAN NOT NULL DEFAULT FALSE,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at DESC);
 	`
 	_, err := ps.db.Exec(query)
 	if err != nil {
@@ -2498,24 +2524,9 @@ func (ps *PostgresStore) CreateCreatorPayout(user model.User, amount int64, bank
 	orders, _ := ps.ListMembershipOrders()
 	users, _ := ps.ListUsers()
 	summary := buildCreatorSummary(state, orders, users, user.ID)
-	if amount < summary.Settings.MinWithdraw {
-		return nil, fmt.Errorf("minimal penarikan Rp %d", summary.Settings.MinWithdraw)
-	}
-	if amount > summary.AvailableBalance {
-		return nil, errors.New("saldo siap tarik tidak mencukupi")
-	}
-
-	payout := model.CreatorPayout{
-		ID:          fmt.Sprintf("pay-%d", time.Now().UnixNano()),
-		UserID:      user.ID,
-		UserName:    user.Name,
-		UserEmail:   user.Email,
-		Amount:      amount,
-		BankName:    strings.TrimSpace(bankName),
-		AccountNo:   strings.TrimSpace(accountNo),
-		AccountName: strings.TrimSpace(accountName),
-		Status:      "pending",
-		CreatedAt:   time.Now().UTC(),
+	payout, err := buildNewCreatorPayout(user, summary, amount, bankName, accountNo, accountName)
+	if err != nil {
+		return nil, err
 	}
 	state.Payouts = append(state.Payouts, payout)
 	if err := ps.saveRevenueShareState(state); err != nil {
@@ -2612,4 +2623,163 @@ func (ps *PostgresStore) ResetSiteCMS(section string) (*model.SiteCMSConfig, err
 		next = def
 	}
 	return ps.UpdateSiteCMS(next)
+}
+
+func (ps *PostgresStore) ListArticleComments(slug string) ([]model.ArticleComment, error) {
+	rows, err := ps.db.Query(`
+		SELECT id, article_id, slug, parent_id, user_id, user_name, user_avatar, user_role, content, created_at
+		FROM article_comments
+		WHERE slug = $1
+		ORDER BY created_at ASC
+	`, strings.TrimSpace(slug))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]model.ArticleComment, 0)
+	for rows.Next() {
+		var c model.ArticleComment
+		if err := rows.Scan(
+			&c.ID, &c.ArticleID, &c.Slug, &c.ParentID,
+			&c.UserID, &c.UserName, &c.UserAvatar, &c.UserRole,
+			&c.Content, &c.CreatedAt,
+		); err != nil {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+func (ps *PostgresStore) CreateArticleComment(comment model.ArticleComment) (*model.ArticleComment, error) {
+	content := strings.TrimSpace(comment.Content)
+	if content == "" {
+		return nil, errors.New("komentar tidak boleh kosong")
+	}
+
+	parentID := strings.TrimSpace(comment.ParentID)
+	if parentID != "" {
+		var grandParentID string
+		err := ps.db.QueryRow(
+			`SELECT parent_id FROM article_comments WHERE id = $1 AND slug = $2`,
+			parentID, comment.Slug,
+		).Scan(&grandParentID)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, errors.New("komentar induk tidak ditemukan")
+			}
+			return nil, err
+		}
+		if grandParentID != "" {
+			parentID = grandParentID
+		}
+	}
+
+	now := time.Now().UTC()
+	created := model.ArticleComment{
+		ID:         fmt.Sprintf("cmt-%d", now.UnixNano()),
+		ArticleID:  comment.ArticleID,
+		Slug:       comment.Slug,
+		ParentID:   parentID,
+		UserID:     comment.UserID,
+		UserName:   comment.UserName,
+		UserAvatar: comment.UserAvatar,
+		UserRole:   comment.UserRole,
+		Content:    content,
+		CreatedAt:  now,
+	}
+	_, err := ps.db.Exec(`
+		INSERT INTO article_comments (id, article_id, slug, parent_id, user_id, user_name, user_avatar, user_role, content, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+	`, created.ID, created.ArticleID, created.Slug, created.ParentID,
+		created.UserID, created.UserName, created.UserAvatar, created.UserRole,
+		created.Content, created.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &created, nil
+}
+
+func (ps *PostgresStore) DeleteArticleComment(id, requesterID string, isAdmin bool) error {
+	var ownerID string
+	err := ps.db.QueryRow(`SELECT user_id FROM article_comments WHERE id = $1`, id).Scan(&ownerID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New("komentar tidak ditemukan")
+		}
+		return err
+	}
+	if !isAdmin && ownerID != requesterID {
+		return errors.New("anda tidak berhak menghapus komentar ini")
+	}
+	_, err = ps.db.Exec(`DELETE FROM article_comments WHERE id = $1 OR parent_id = $1`, id)
+	return err
+}
+
+func (ps *PostgresStore) CreateNotification(n model.Notification) error {
+	if strings.TrimSpace(n.UserID) == "" || strings.TrimSpace(n.Title) == "" {
+		return nil
+	}
+	now := time.Now().UTC()
+	id := fmt.Sprintf("ntf-%d", now.UnixNano())
+	_, err := ps.db.Exec(`
+		INSERT INTO notifications (id, user_id, type, title, message, link, is_read, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7)
+	`, id, strings.TrimSpace(n.UserID), strings.TrimSpace(n.Type),
+		strings.TrimSpace(n.Title), strings.TrimSpace(n.Message), strings.TrimSpace(n.Link), now)
+	return err
+}
+
+func (ps *PostgresStore) ListUserNotifications(userID string, limit int) ([]model.Notification, int, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	var unread int
+	_ = ps.db.QueryRow(`SELECT COUNT(*) FROM notifications WHERE user_id = $1 AND is_read = FALSE`, userID).Scan(&unread)
+
+	rows, err := ps.db.Query(`
+		SELECT id, user_id, type, title, message, link, is_read, created_at
+		FROM notifications
+		WHERE user_id = $1
+		ORDER BY created_at DESC
+		LIMIT $2
+	`, userID, limit)
+	if err != nil {
+		return nil, unread, err
+	}
+	defer rows.Close()
+
+	out := make([]model.Notification, 0)
+	for rows.Next() {
+		var n model.Notification
+		if err := rows.Scan(&n.ID, &n.UserID, &n.Type, &n.Title, &n.Message, &n.Link, &n.IsRead, &n.CreatedAt); err != nil {
+			continue
+		}
+		out = append(out, n)
+	}
+	return out, unread, nil
+}
+
+func (ps *PostgresStore) MarkNotificationRead(userID, notifID string) error {
+	res, err := ps.db.Exec(`
+		UPDATE notifications SET is_read = TRUE
+		WHERE id = $1 AND user_id = $2
+	`, notifID, userID)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return errors.New("notifikasi tidak ditemukan")
+	}
+	return nil
+}
+
+func (ps *PostgresStore) MarkAllNotificationsRead(userID string) error {
+	_, err := ps.db.Exec(`
+		UPDATE notifications SET is_read = TRUE
+		WHERE user_id = $1 AND is_read = FALSE
+	`, userID)
+	return err
 }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { Article, AdBanner, AdPlacement, User } from '../types';
 import { useSiteCMS } from '../context/SiteCMSContext';
-import { getOrCreateVisitorId } from '../utils/visitorId';
+import { ArticleComments } from './ArticleComments';
 import { AdBannerSlot, pickAdForSlot } from './AdSlots';
 import { InArticleAd } from './InArticleAd';
 import { SidebarAd } from './SidebarAd';
@@ -16,15 +16,17 @@ import {
   Check, 
   ChevronRight,
   Mail,
-  MessageCircle
+  MessageCircle,
+  MessageSquare
 } from 'lucide-react';
 
 interface ArticleDetailProps {
   article: Article;
   onBack: () => void;
-  onSelectArticle: (slug: string) => void;
+  onSelectArticle: (slug: string, options?: { fromRelated?: boolean }) => void;
   onSelectTag?: (tag: string) => void;
   allArticles: Article[];
+  readSlugs?: string[];
   activeAds?: AdBanner[];
   paywallLimit?: number;
   seriesParts?: import('../types').SeriesPartSummary[];
@@ -42,6 +44,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
   onSelectArticle,
   onSelectTag,
   allArticles,
+  readSlugs = [],
   activeAds = [],
   paywallLimit = 10,
   seriesParts = [],
@@ -57,6 +60,8 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
   const [liked, setLiked] = useState<boolean>(Boolean(article.likedByMe));
   const [likeCount, setLikeCount] = useState<number>(article.likes || 0);
   const [liking, setLiking] = useState(false);
+  const [likeAuthPrompt, setLikeAuthPrompt] = useState(false);
+  const [commentCount, setCommentCount] = useState<number>(0);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
   const isAdFree = currentUser?.subscriptionTier === 'premium';
@@ -69,6 +74,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
   useEffect(() => {
     setLiked(Boolean(article.likedByMe));
     setLikeCount(article.likes || 0);
+    setLikeAuthPrompt(false);
   }, [article.id, article.likedByMe, article.likes]);
 
   // Catat valid view untuk bagi hasil penulis setelah Member Premium membaca artikel berbayar selama 5 detik
@@ -135,6 +141,10 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
   ]);
 
   const handleToggleLike = async () => {
+    if (!authToken || !currentUser) {
+      setLikeAuthPrompt(true);
+      return;
+    }
     if (liking) return;
     const prevLiked = liked;
     const prevCount = likeCount;
@@ -144,15 +154,20 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     setLikeCount(optimisticCount);
     setLiking(true);
     try {
-      const visitorId = getOrCreateVisitorId();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (authToken) headers.Authorization = `Bearer ${authToken}`;
-      if (visitorId) headers['X-Visitor-Id'] = visitorId;
       const res = await fetch(`/api/articles/${encodeURIComponent(article.slug)}/like`, {
         method: 'POST',
-        headers,
-        body: JSON.stringify({ visitorId }),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({}),
       });
+      if (res.status === 401) {
+        setLiked(prevLiked);
+        setLikeCount(prevCount);
+        setLikeAuthPrompt(true);
+        return;
+      }
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Gagal memperbarui like');
       const nextLikes = typeof json.data?.likes === 'number' ? json.data.likes : optimisticCount;
@@ -172,24 +187,42 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     onArticleLiked?.(article.id, nextLikes, nextLiked);
   };
 
+  const getShareUrl = () => {
+    if (typeof window === 'undefined') return `/${article.slug}/`;
+    return `${window.location.origin}/${encodeURIComponent(article.slug)}/`;
+  };
+
   const copyUrl = () => {
-    navigator.clipboard.writeText(window.location.href);
+    navigator.clipboard.writeText(getShareUrl());
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const shareToWhatsApp = () => {
-    const text = encodeURIComponent(`*${article.title}*\n\nBaca artikel selengkapnya di ${cms.brand.siteName}: ${window.location.href}`);
-    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-  };
-
-  const shareToLinkedIn = () => {
-    window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`, '_blank');
-  };
-
   const shareToTwitter = () => {
-    const text = encodeURIComponent(`${article.title}`);
-    window.open(`https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent(window.location.href)}`, '_blank');
+    const url = encodeURIComponent(getShareUrl());
+    const text = encodeURIComponent(article.title);
+    window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const shareToWhatsApp = () => {
+    const text = encodeURIComponent(`*${article.title}*\n\nBaca artikel selengkapnya di ${cms.brand.siteName}: ${getShareUrl()}`);
+    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const shareToThreads = () => {
+    const text = encodeURIComponent(`${article.title}\n${getShareUrl()}`);
+    window.open(`https://www.threads.net/intent/post?text=${text}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const shareToEmail = () => {
+    const subject = encodeURIComponent(article.title);
+    const body = encodeURIComponent(`Baca artikel ini di ${cms.brand.siteName}:\n${article.title}\n\n${getShareUrl()}`);
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
+  };
+
+  const shareToFacebook = () => {
+    const url = encodeURIComponent(getShareUrl());
+    window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleNewsletterSubmit = async (e: React.FormEvent) => {
@@ -460,10 +493,24 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     });
   };
 
-  // 3 Related Articles for sidebar
-  const relatedArticles = allArticles
-    .filter(a => a.id !== article.id)
-    .slice(0, 3);
+  // 3 Related Articles for sidebar (prioritize same category & unread articles first)
+  const relatedArticles = useMemo(() => {
+    const readSet = new Set(readSlugs);
+    const candidates = allArticles.filter(
+      (a) => a.id !== article.id && a.slug !== article.slug && (!a.status || a.status === 'published')
+    );
+    return [...candidates]
+      .sort((a, b) => {
+        const aUnread = !readSet.has(a.slug) ? 1 : 0;
+        const bUnread = !readSet.has(b.slug) ? 1 : 0;
+        if (aUnread !== bUnread) return bUnread - aUnread;
+        const aSameCat = a.category === article.category ? 1 : 0;
+        const bSameCat = b.category === article.category ? 1 : 0;
+        if (aSameCat !== bSameCat) return bSameCat - aSameCat;
+        return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
+      })
+      .slice(0, 3);
+  }, [allArticles, article.id, article.slug, article.category, readSlugs]);
 
   // Primary Tags from article + fallbacks
   const primaryTags = article.tags && article.tags.length > 0
@@ -554,25 +601,70 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
 
               </div>
 
-              {/* Persistent Article Like Button */}
-              <button
-                type="button"
-                disabled={liking}
-                onClick={handleToggleLike}
-                aria-pressed={liked}
-                className={`min-h-[38px] px-3 py-1.5 inline-flex items-center gap-1.5 rounded-full border transition-colors cursor-pointer ml-auto text-xs font-semibold ${
-                  liked
-                    ? 'bg-rose-50 border-rose-200 text-rose-600'
-                    : 'bg-white border-[#EAECF0] text-[#475467] hover:border-rose-200 hover:text-rose-600'
-                }`}
-                title={liked ? 'Batalkan suka' : 'Sukai artikel ini'}
-                aria-label={liked ? 'Batalkan suka' : 'Sukai artikel ini'}
-              >
-                <Heart className={`w-4 h-4 transition-transform active:scale-125 ${liked ? 'fill-rose-500 text-rose-500' : ''}`} />
-                <span>{likeCount.toLocaleString('id-ID')}</span>
-              </button>
+              {/* Persistent Article Like & Comment Count */}
+              <div className="flex items-center gap-2 ml-auto">
+                <a
+                  href="#komentar"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    document.getElementById('komentar')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="min-h-[38px] px-3 py-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#EAECF0] bg-white text-[#475467] hover:border-[#101828] hover:text-[#101828] transition-colors cursor-pointer text-xs font-semibold"
+                  title="Lihat komentar"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>{commentCount}</span>
+                </a>
+                <button
+                  type="button"
+                  disabled={liking}
+                  onClick={handleToggleLike}
+                  aria-pressed={liked}
+                  className={`min-h-[38px] px-3 py-1.5 inline-flex items-center gap-1.5 rounded-full border transition-colors cursor-pointer text-xs font-semibold ${
+                    liked
+                      ? 'bg-rose-50 border-rose-200 text-rose-600'
+                      : 'bg-white border-[#EAECF0] text-[#475467] hover:border-rose-200 hover:text-rose-600'
+                  }`}
+                  title={!currentUser ? 'Masuk untuk menyukai artikel' : liked ? 'Batalkan suka' : 'Sukai artikel ini'}
+                  aria-label={liked ? 'Batalkan suka' : 'Sukai artikel ini'}
+                >
+                  <Heart className={`w-4 h-4 transition-transform active:scale-125 ${liked ? 'fill-rose-500 text-rose-500' : ''}`} />
+                  <span>{likeCount.toLocaleString('id-ID')}</span>
+                </button>
+              </div>
 
             </div>
+
+            {likeAuthPrompt && !currentUser && (
+              <div className="mb-5 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <span className="text-[#344054] font-medium">
+                  Silakan <strong>Masuk</strong> terlebih dahulu untuk menyukai atau mengomentari artikel ini.
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={onLoginClick}
+                    className="px-3 py-1.5 rounded-lg bg-[#0C111D] text-white font-semibold cursor-pointer"
+                  >
+                    Masuk
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onRegisterClick}
+                    className="px-3 py-1.5 rounded-lg border border-[#D0D5DD] bg-white text-[#101828] font-semibold cursor-pointer"
+                  >
+                    Daftar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLikeAuthPrompt(false)}
+                    className="px-2 py-1 text-[#667085] hover:text-[#101828] cursor-pointer"
+                  >
+                    Tutup
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Prominent Rounded Featured Cover Image */}
             <div className="rounded-2xl sm:rounded-3xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] shadow-xs mb-6 sm:mb-8 bg-gray-100 border border-[#EAECF0]/60">
@@ -637,6 +729,19 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
               />
             )}
 
+            {/* Comments & Replies (Wajib Login untuk Komen & Like) */}
+            {!article.isLocked && (
+              <ArticleComments
+                slug={article.slug}
+                articleAuthorId={article.submittedBy}
+                currentUser={currentUser}
+                authToken={authToken}
+                onLoginClick={onLoginClick}
+                onRegisterClick={onRegisterClick}
+                onCommentCountChange={setCommentCount}
+              />
+            )}
+
             {/* Ad Slot: Article Bottom */}
             {!article.isLocked && (
               <AdBannerSlot
@@ -671,20 +776,11 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                 </h3>
                 <div className="flex flex-wrap items-center gap-2.5">
                   
-                  {/* WhatsApp */}
+                  {/* X (Twitter) */}
                   <button
-                    onClick={shareToWhatsApp}
-                    title="Bagikan ke WhatsApp"
-                    aria-label="Bagikan ke WhatsApp"
-                    className="w-10 h-10 rounded-full border border-[#EAECF0] hover:border-emerald-500 hover:text-emerald-600 flex items-center justify-center text-[#475467] hover:bg-emerald-50 transition-all cursor-pointer shadow-2xs"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                  </button>
-
-                  {/* Twitter / X */}
-                  <button
+                    type="button"
                     onClick={shareToTwitter}
-                    title="Bagikan ke X (Twitter)"
+                    title="Bagikan ke X"
                     aria-label="Bagikan ke X"
                     className="w-10 h-10 rounded-full border border-[#EAECF0] hover:border-black hover:text-black flex items-center justify-center text-[#475467] hover:bg-gray-50 transition-all cursor-pointer shadow-2xs"
                   >
@@ -693,20 +789,57 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                     </svg>
                   </button>
 
-                  {/* LinkedIn */}
+                  {/* WhatsApp */}
                   <button
-                    onClick={shareToLinkedIn}
-                    title="Bagikan ke LinkedIn"
-                    aria-label="Bagikan ke LinkedIn"
-                    className="w-10 h-10 rounded-full border border-[#EAECF0] hover:border-[#0A66C2] hover:text-[#0A66C2] flex items-center justify-center text-[#475467] hover:bg-blue-50 transition-all cursor-pointer shadow-2xs"
+                    type="button"
+                    onClick={shareToWhatsApp}
+                    title="Bagikan ke WhatsApp"
+                    aria-label="Bagikan ke WhatsApp"
+                    className="w-10 h-10 rounded-full border border-[#EAECF0] hover:border-emerald-500 hover:text-emerald-600 flex items-center justify-center text-[#475467] hover:bg-emerald-50 transition-all cursor-pointer shadow-2xs"
                   >
-                    <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                      <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 8.76c-.97 0-1.75-.79-1.75-1.76s.78-1.76 1.75-1.76 1.75.79 1.75 1.76-.78 1.76-1.75 1.76m1.39 9.74v-8.37H5.07v8.37h2.78z" />
+                    <MessageCircle className="w-4 h-4" />
+                  </button>
+
+                  {/* Threads */}
+                  <button
+                    type="button"
+                    onClick={shareToThreads}
+                    title="Bagikan ke Threads"
+                    aria-label="Bagikan ke Threads"
+                    className="w-10 h-10 rounded-full border border-[#EAECF0] hover:border-black hover:text-black flex items-center justify-center text-[#475467] hover:bg-gray-50 transition-all cursor-pointer shadow-2xs"
+                  >
+                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.781 3.63 2.695 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32L7.734 7.847c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221Z" />
+                    </svg>
+                  </button>
+
+                  {/* Email */}
+                  <button
+                    type="button"
+                    onClick={shareToEmail}
+                    title="Bagikan via Email"
+                    aria-label="Bagikan via Email"
+                    className="w-10 h-10 rounded-full border border-[#EAECF0] hover:border-amber-500 hover:text-amber-600 flex items-center justify-center text-[#475467] hover:bg-amber-50 transition-all cursor-pointer shadow-2xs"
+                  >
+                    <Mail className="w-4 h-4" />
+                  </button>
+
+                  {/* Facebook */}
+                  <button
+                    type="button"
+                    onClick={shareToFacebook}
+                    title="Bagikan ke Facebook"
+                    aria-label="Bagikan ke Facebook"
+                    className="w-10 h-10 rounded-full border border-[#EAECF0] hover:border-[#1877F2] hover:text-[#1877F2] flex items-center justify-center text-[#475467] hover:bg-blue-50 transition-all cursor-pointer shadow-2xs"
+                  >
+                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12Z" />
                     </svg>
                   </button>
 
                   {/* Copy Link */}
                   <button
+                    type="button"
                     onClick={copyUrl}
                     title="Salin Tautan Artikel"
                     aria-label="Salin Tautan Artikel"
@@ -771,11 +904,11 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                       return (
                         <a
                           key={rel.id}
-                          href={`/article/${rel.slug}`}
+                          href={`/${rel.slug}/`}
                           onClick={(e) => {
                             if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
                               e.preventDefault();
-                              onSelectArticle(rel.slug);
+                              onSelectArticle(rel.slug, { fromRelated: true });
                             }
                           }}
                           className="group flex items-center gap-3.5 p-1 rounded-xl hover:bg-gray-50 transition-colors"

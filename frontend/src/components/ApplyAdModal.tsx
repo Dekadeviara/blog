@@ -19,7 +19,6 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import type { SponsorAd, AdPlacement, SponsorAdPackage } from '../types';
-import { AD_PLACEMENT_OPTIONS } from '../types';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 import { saveSponsorHistoryItem } from '../utils/sponsorHistory';
 import { ensureSnapScript } from '../utils/midtransSnap';
@@ -47,65 +46,106 @@ interface PackageOption {
   features: string[];
 }
 
-const SPONSOR_PLACEMENT_LABEL_MAP: Record<string, string> = {
-  all: 'Otomatis di Artikel (Tengah Bacaan + Sidebar)',
-  'in-article': 'Artikel: Tengah Isi Bacaan (In-Article)',
-  sidebar: 'Artikel: Sidebar Kanan Artikel',
-  ...Object.fromEntries(AD_PLACEMENT_OPTIONS.map((opt) => [opt.key, opt.label])),
-};
+const SPONSOR_AREA_OPTIONS: Array<{
+  key: 'article_all' | 'landing_all' | 'popup_all' | 'all';
+  label: string;
+  desc: string;
+}> = [
+  {
+    key: 'article_all',
+    label: 'Di Halaman Artikel',
+    desc: 'Rata di atas, tengah, bawah & sidebar artikel',
+  },
+  {
+    key: 'landing_all',
+    label: 'Di Halaman Beranda',
+    desc: 'Atas halaman, bawah hero & sela daftar artikel',
+  },
+  {
+    key: 'popup_all',
+    label: 'Popup / Mengambang',
+    desc: 'Popup awal beranda, sticky bawah & pojok desktop',
+  },
+  {
+    key: 'all',
+    label: 'Semua Area',
+    desc: 'Beranda + seluruh halaman Artikel + Popup/Mengambang',
+  },
+];
 
-const LANDING_PLACEMENTS = AD_PLACEMENT_OPTIONS.filter((o) => o.area === 'Landing');
-const ARTICLE_PLACEMENTS = AD_PLACEMENT_OPTIONS.filter((o) => o.area === 'Artikel');
-const GLOBAL_PLACEMENTS = AD_PLACEMENT_OPTIONS.filter((o) => o.area === 'Global Desktop');
+const SPONSOR_PLACEMENT_LABEL_MAP: Record<string, string> = {
+  article_all: 'Di Halaman Artikel',
+  landing_all: 'Di Halaman Beranda',
+  popup_all: 'Popup / Mengambang',
+  all: 'Semua Area (Beranda, Artikel & Popup)',
+  'in-article': 'Di Halaman Artikel (Tengah Bacaan)',
+  sidebar: 'Di Halaman Artikel (Sidebar)',
+};
 
 const PACKAGES: PackageOption[] = [
   {
-    id: 'starter',
-    name: 'Starter (Silver)',
-    tier: 'Silver',
+    id: 'area_artikel',
+    name: 'Iklan di Halaman Artikel',
+    tier: 'Area Artikel',
     price: 1500000,
     priceLabel: 'Rp 1.500.000',
-    quotaLabel: '5.000 Views',
-    placementLabel: 'In-Article Banner',
-    defaultPlacement: 'article_middle',
+    quotaLabel: '10.000 Views',
+    placementLabel: 'Di Halaman Artikel',
+    defaultPlacement: 'article_all',
     weightLabel: 'Bobot 1x',
     features: [
-      'Tayang di tengah artikel (setelah paragraf ke-3)',
-      'Kuota 5.000 tayangan terukur real-time',
-      'Link laporan performa live tanpa akun',
+      'Tayang merata di halaman artikel (atas, tengah bacaan, bawah, & sidebar)',
+      'Harga flat untuk seluruh posisi di artikel',
+      'Kuota 10.000 tayangan terukur real-time',
     ],
   },
   {
-    id: 'pro',
-    name: 'Pro (Gold)',
-    tier: 'Gold',
+    id: 'area_beranda',
+    name: 'Iklan di Halaman Beranda',
+    tier: 'Area Beranda',
+    price: 2500000,
+    priceLabel: 'Rp 2.500.000',
+    quotaLabel: '12.000 Views',
+    placementLabel: 'Di Halaman Beranda',
+    defaultPlacement: 'landing_all',
+    weightLabel: 'Bobot 2x',
+    features: [
+      'Tampil strategis di Beranda utama (atas, bawah hero, & sela artikel)',
+      'Prioritas rotasi 2x lebih sering',
+      'Kuota 12.000 tayangan + laporan live',
+    ],
+  },
+  {
+    id: 'area_popup',
+    name: 'Iklan Popup & Mengambang',
+    tier: 'High Impact',
     price: 3500000,
     priceLabel: 'Rp 3.500.000',
     quotaLabel: '15.000 Views',
-    placementLabel: 'In-Article + Sidebar',
-    defaultPlacement: 'all',
+    placementLabel: 'Popup / Mengambang',
+    defaultPlacement: 'popup_all',
     weightLabel: 'Bobot 3x',
-    popular: true,
     features: [
-      'Prioritas tayang 3x lebih sering dari paket Silver',
-      'Tampil di In-Article Banner & Sidebar Artikel',
+      'Popup awal beranda, sticky banner bawah, & pojok mengambang',
+      'Visibilitas tinggi dengan bobot 3x',
       'Kuota 15.000 tayangan + monitoring CTR live',
     ],
   },
   {
-    id: 'enterprise',
-    name: 'Enterprise (Platinum)',
-    tier: 'Platinum',
-    price: 7000000,
-    priceLabel: 'Rp 7.000.000',
-    quotaLabel: '30.000+ Views',
-    placementLabel: 'Seluruh Slot + Prioritas 5x',
+    id: 'area_semua',
+    name: 'Paket Semua Area',
+    tier: 'Terlengkap',
+    price: 5000000,
+    priceLabel: 'Rp 5.000.000',
+    quotaLabel: '30.000 Views',
+    placementLabel: 'Semua Area',
     defaultPlacement: 'all',
     weightLabel: 'Bobot 5x',
+    popular: true,
     features: [
-      'Dominasi slot In-Article & Sidebar seluruh artikel',
+      'Dominasi Halaman Beranda, Artikel, hingga Popup/Mengambang',
       'Prioritas rotasi tertinggi 5x lipat',
-      'Kuota 30.000+ tayangan dengan laporan instan',
+      'Kuota 30.000 tayangan dengan laporan instan',
     ],
   },
 ];
@@ -158,7 +198,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
 }) => {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [packages, setPackages] = useState<PackageOption[]>(PACKAGES);
-  const [selectedPkg, setSelectedPkg] = useState<PackageOption>(PACKAGES[1]);
+  const [selectedPkg, setSelectedPkg] = useState<PackageOption>(PACKAGES[PACKAGES.length - 1]);
 
   // Form fields
   const [sponsorName, setSponsorName] = useState('');
@@ -219,7 +259,11 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
         if (list.length > 0) {
           const mapped = list.map(toPackageOption);
           setPackages(mapped);
-          setSelectedPkg((prev) => mapped.find((m) => m.id === prev.id) || mapped[0]);
+          setSelectedPkg((prev) => {
+            const next = mapped.find((m) => m.id === prev.id) || mapped[0];
+            if (next) setPlacement(next.defaultPlacement);
+            return next;
+          });
         }
       })
       .catch(() => {});
@@ -303,8 +347,9 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
 
   const resetForm = () => {
     setStep(1);
-    setSelectedPkg(PACKAGES[1]);
-    setPlacement('all');
+    const defaultPkg = packages.find((p) => p.popular) || packages[0] || PACKAGES[0];
+    setSelectedPkg(defaultPkg);
+    setPlacement(defaultPkg.defaultPlacement || 'all');
     setImageUrl('');
     setShowUrlInput(false);
     setAutoFilledImageUrl('');
@@ -331,6 +376,14 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
   const handleChoosePackage = (pkg: PackageOption) => {
     setSelectedPkg(pkg);
     setPlacement(pkg.defaultPlacement);
+  };
+
+  const handleChooseArea = (areaKey: 'article_all' | 'landing_all' | 'popup_all' | 'all') => {
+    setPlacement(areaKey);
+    const matched = packages.find((p) => p.defaultPlacement === areaKey);
+    if (matched) {
+      setSelectedPkg(matched);
+    }
   };
 
   const handleBannerFile = async (file: File) => {
@@ -591,7 +644,13 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
 
           {/* STEP 1: PILIH PAKET */}
           {step === 1 && !paidSuccess && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2.5 sm:pt-1">
+            <div
+              className={`grid grid-cols-1 gap-4 pt-2.5 sm:pt-1 ${
+                packages.length >= 4
+                  ? 'sm:grid-cols-2 lg:grid-cols-4'
+                  : 'md:grid-cols-3'
+              }`}
+            >
               {packages.map((pkg) => {
                 const isSelected = selectedPkg.id === pkg.id;
                 return (
@@ -765,7 +824,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-3.5">
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <label className="block text-xs font-semibold text-[#344054]">
@@ -809,39 +868,47 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                       )}
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#344054] mb-1">
-                        Posisi Tayang Iklan
+                      <label className="block text-xs font-semibold text-[#344054] mb-1.5">
+                        Pilih Area Tayang Iklan
                       </label>
-                      <select
-                        value={placement}
-                        onChange={(e) =>
-                          setPlacement(e.target.value as 'all' | AdPlacement)
-                        }
-                        className={`${INPUT_CLASS} cursor-pointer`}
-                      >
-                        <option value="all">Otomatis di Artikel (Tengah Bacaan + Sidebar)</option>
-                        <optgroup label="Halaman Artikel">
-                          {ARTICLE_PLACEMENTS.map((opt) => (
-                            <option key={opt.key} value={opt.key}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="Popup & Halaman Depan (Custom)">
-                          {LANDING_PLACEMENTS.map((opt) => (
-                            <option key={opt.key} value={opt.key}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="Global Desktop">
-                          {GLOBAL_PLACEMENTS.map((opt) => (
-                            <option key={opt.key} value={opt.key}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      </select>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {SPONSOR_AREA_OPTIONS.map((area) => {
+                          const active = placement === area.key;
+                          const matchedPkg = packages.find((p) => p.defaultPlacement === area.key);
+                          return (
+                            <button
+                              key={area.key}
+                              type="button"
+                              onClick={() => handleChooseArea(area.key)}
+                              className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#0C111D] text-white border-[#0C111D]'
+                                  : 'bg-[#F9FAFB] text-[#101828] border-[#EAECF0] hover:border-[#D0D5DD]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold">{area.label}</span>
+                                {matchedPkg && (
+                                  <span
+                                    className={`text-[11px] font-semibold ${
+                                      active ? 'text-white/90' : 'text-[#475467]'
+                                    }`}
+                                  >
+                                    {matchedPkg.priceLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <p
+                                className={`text-[10px] mt-0.5 leading-snug ${
+                                  active ? 'text-white/75' : 'text-[#667085]'
+                                }`}
+                              >
+                                {area.desc}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 </div>

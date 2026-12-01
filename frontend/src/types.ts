@@ -212,6 +212,9 @@ export interface AdminStats {
 }
 
 export type AdPlacement =
+  | 'article_all'
+  | 'landing_all'
+  | 'popup_all'
   | 'landing_popup'
   | 'landing_top_leaderboard'
   | 'landing_below_hero'
@@ -415,6 +418,9 @@ export interface RevenueShareSettings {
   enabled: boolean;
   creatorSharePct: number;
   minWithdraw: number;
+  withdrawFee?: number;
+  payoutStartDay?: number;
+  payoutEndDay?: number;
   excludeAdminFromPool?: boolean;
 }
 
@@ -445,6 +451,9 @@ export interface CreatorPayout {
   userName: string;
   userEmail: string;
   amount: number;
+  adminFee?: number;
+  netAmount?: number;
+  scheduledFor?: string;
   bankName: string;
   accountNo: string;
   accountName: string;
@@ -562,4 +571,28 @@ export interface SiteCMSConfig {
   auth: SiteCMSAuth;
   footer: SiteCMSFooter;
   infoPages: Record<string, CMSInfoPageData>;
+}
+
+export interface ArticleComment {
+  id: string;
+  articleId: string;
+  slug: string;
+  parentId?: string;
+  userId: string;
+  userName: string;
+  userAvatar?: string;
+  userRole?: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface UserNotification {
+  id: string;
+  userId: string;
+  type: string;
+  title: string;
+  message: string;
+  link?: string;
+  isRead: boolean;
+  createdAt: string;
 }

@@ -864,7 +864,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                     <span className="w-2 h-2 rounded-full bg-amber-400/80" />
                     <span className="w-2 h-2 rounded-full bg-emerald-400/80" />
                     <span className="ml-2 px-2.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
-                      polindrablog.id/article/contoh-artikel
+                      aplikasidagang.com/contoh-artikel/
                     </span>
                   </div>
                   <div className="inline-flex items-center gap-1 bg-slate-800/90 p-0.5 rounded-lg border border-slate-700">
@@ -1647,14 +1647,15 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-4 text-xs">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#344054] cursor-pointer select-none">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#344054] select-none">
                 <input
                   type="checkbox"
-                  checked={value.openNewTab}
-                  onChange={(e) => onChange({ openNewTab: e.target.checked })}
+                  checked={true}
+                  disabled
+                  onChange={() => onChange({ openNewTab: true })}
                   className="w-4 h-4 rounded accent-[#101828]"
                 />
-                <span>Klik link buka tab baru</span>
+                <span>Klik link selalu buka di tab baru</span>
               </label>
 
               <label className="inline-flex items-center gap-2 text-xs font-medium text-[#344054] cursor-pointer select-none">

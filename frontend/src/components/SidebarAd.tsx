@@ -93,8 +93,8 @@ export const SidebarAd: React.FC<SidebarAdProps> = ({
 
       <a
         href={ad.targetUrl}
-        target={ad.openNewTab !== false ? '_blank' : '_self'}
-        rel={ad.openNewTab !== false ? 'noopener noreferrer' : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
         onClick={trackClick}
         className="group block cursor-pointer"
       >

@@ -283,25 +283,35 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *APIHandler) ToggleArticleLike(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": "Silakan masuk ke akun untuk menyukai artikel: " + msg})
+		return
+	}
 	slug := strings.TrimSpace(r.PathValue("slug"))
 	if slug == "" {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Slug artikel wajib diisi"})
 		return
 	}
-	var body struct {
-		VisitorID string `json:"visitorId"`
-	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
-	actorKey := h.resolveLikeActorKey(r, body.VisitorID)
-	if actorKey == "" {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Identitas pengunjung tidak tersedia"})
-		return
-	}
+	actorKey := "user:" + user.ID
 
 	likes, liked, err := h.store.ToggleArticleLike(slug, actorKey)
 	if err != nil {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
+	}
+
+	if liked {
+		if art, aErr := h.store.GetArticleBySlug(slug); aErr == nil && art != nil &&
+			art.SubmittedBy != "" && art.SubmittedBy != user.ID {
+			h.notifyUserAsync(
+				art.SubmittedBy,
+				"article_like",
+				fmt.Sprintf("%s menyukai artikel Anda", user.Name),
+				fmt.Sprintf("\"%s\"", art.Title),
+				fmt.Sprintf("/%s/", art.Slug),
+			)
+		}
 	}
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -362,6 +372,15 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 
 	if created != nil && created.Status == "published" {
 		h.notifySubscribersNewArticle(r.Context(), created)
+	} else if created != nil && created.Status == "pending" {
+		h.notifyUsersByPermission(
+			"articles:manage",
+			user.ID,
+			"article_pending",
+			"Artikel Baru Menunggu Review",
+			fmt.Sprintf("%s mengajukan artikel \"%s\" untuk ditinjau.", user.Name, created.Title),
+			"/admin/moderasi",
+		)
 	}
 
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
@@ -442,6 +461,16 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 	}
 	if cleared, reviewErr := h.store.ReviewArticle(existing.ID, nextStatus, ""); reviewErr == nil {
 		updated = cleared
+	}
+	if nextStatus == "pending" && updated != nil {
+		h.notifyUsersByPermission(
+			"articles:manage",
+			user.ID,
+			"article_pending",
+			"Revisi Artikel Menunggu Review",
+			fmt.Sprintf("%s mengirim artikel \"%s\" untuk ditinjau.", user.Name, updated.Title),
+			"/admin/moderasi",
+		)
 	}
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -1152,6 +1181,10 @@ func (h *APIHandler) AdminReviewArticle(w http.ResponseWriter, r *http.Request) 
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Status review tidak valid"})
 		return
 	}
+	if req.Status == "rejected" && strings.TrimSpace(req.ReviewNote) == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Alasan penolakan wajib diisi saat menolak artikel"})
+		return
+	}
 	updated, err := h.store.ReviewArticle(id, req.Status, req.ReviewNote)
 	if err != nil {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
@@ -1159,6 +1192,23 @@ func (h *APIHandler) AdminReviewArticle(w http.ResponseWriter, r *http.Request) 
 	}
 	if req.Status == "published" && updated != nil {
 		h.notifySubscribersNewArticle(r.Context(), updated)
+		if updated.SubmittedBy != "" {
+			h.notifyUserAsync(
+				updated.SubmittedBy,
+				"article_approved",
+				"Artikel Disetujui & Tayang!",
+				fmt.Sprintf("Artikel \"%s\" telah disetujui dan tayang ke publik.", updated.Title),
+				fmt.Sprintf("/%s/", updated.Slug),
+			)
+		}
+	} else if req.Status == "rejected" && updated != nil && updated.SubmittedBy != "" {
+		h.notifyUserAsync(
+			updated.SubmittedBy,
+			"article_rejected",
+			"Artikel Perlu Revisi",
+			fmt.Sprintf("\"%s\" ditolak. Alasan: %s", updated.Title, updated.ReviewNote),
+			"/dashboard/artikel",
+		)
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -1340,7 +1390,7 @@ func (h *APIHandler) notifySubscribersNewArticle(ctx context.Context, art *model
 		return
 	}
 	siteURL := service.GetSiteBaseURL()
-	articleURL := fmt.Sprintf("%s/article/%s", siteURL, url.PathEscape(art.Slug))
+	articleURL := fmt.Sprintf("%s/%s/", siteURL, url.PathEscape(art.Slug))
 	msgs := make([]service.EmailMessage, 0, len(subs))
 	for _, s := range subs {
 		email := strings.TrimSpace(s.Email)

@@ -5,6 +5,7 @@ import { ArticleEditor, ARTICLE_CATEGORY_OPTIONS } from './ArticleEditor';
 import { ApplyAdModal } from './ApplyAdModal';
 import { AdReportModal } from './AdReportModal';
 import { CreatorRevenueCard } from './CreatorRevenueCard';
+import { NotificationBell } from './NotificationBell';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import {
   LayoutDashboard,
@@ -101,7 +102,10 @@ const TAB_META: Record<ReaderTab, { title: string; subtitle: string }> = {
 };
 
 const READER_PLACEMENT_LABELS: Record<string, string> = {
-  all: 'Semua Slot Artikel (In-Article + Sidebar)',
+  all: 'Semua Area (Beranda, Artikel & Popup)',
+  article_all: 'Di Halaman Artikel',
+  landing_all: 'Di Halaman Beranda',
+  popup_all: 'Popup / Mengambang',
   'in-article': 'In-Article Banner',
   sidebar: 'Sidebar Artikel',
   ...Object.fromEntries(AD_PLACEMENT_OPTIONS.map((o) => [o.key, o.label])),
@@ -722,6 +726,21 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <NotificationBell
+              authToken={token}
+              onNavigate={(path) => {
+                if (path.startsWith('/dashboard/artikel')) {
+                  selectTab('articles');
+                  return;
+                }
+                if (path.startsWith('/dashboard/iklan')) {
+                  selectTab('ads');
+                  return;
+                }
+                onNavigate(path);
+              }}
+              buttonClassName="relative min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl border border-[#D0D5DD] bg-white text-[#344054] hover:text-[#101828] hover:bg-[#F9FAFB] transition-colors cursor-pointer"
+            />
             <button
               type="button"
               onClick={fetchMyArticles}
@@ -979,7 +998,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                                 {(!art.status || art.status === 'published') && (
                                   <button
                                     type="button"
-                                    onClick={() => onNavigate(`/article/${art.slug}`)}
+                                    onClick={() => onNavigate(`/${art.slug}/`)}
                                     className="p-1.5 rounded-lg border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-[#344054] cursor-pointer"
                                     title="Buka artikel"
                                   >
@@ -1196,7 +1215,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                             {st === 'published' && (
                               <button
                                 type="button"
-                                onClick={() => onNavigate(`/article/${item.slug}`)}
+                                onClick={() => onNavigate(`/${item.slug}/`)}
                                 className="flex-1 md:flex-none min-h-[40px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />

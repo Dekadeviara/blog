@@ -285,6 +285,9 @@ type RevenueShareSettings struct {
 	Enabled              bool  `json:"enabled"`
 	CreatorSharePct      int   `json:"creatorSharePct"` // 0..95 (e.g. 60 = 60% penulis, 40% platform; bisa diubah ke 40%, 70%, dll)
 	MinWithdraw          int64 `json:"minWithdraw"`
+	WithdrawFee          int64 `json:"withdrawFee"`          // Potongan biaya admin per penarikan (default Rp 2.500)
+	PayoutStartDay       int   `json:"payoutStartDay"`       // Tanggal awal pencairan bulanan (default 1)
+	PayoutEndDay         int   `json:"payoutEndDay"`         // Tanggal akhir pencairan bulanan (default 5)
 	ExcludeAdminFromPool bool  `json:"excludeAdminFromPool"`
 }
 
@@ -310,18 +313,21 @@ type MonthlySettlement struct {
 }
 
 type CreatorPayout struct {
-	ID          string     `json:"id"`
-	UserID      string     `json:"userId"`
-	UserName    string     `json:"userName"`
-	UserEmail   string     `json:"userEmail"`
-	Amount      int64      `json:"amount"`
-	BankName    string     `json:"bankName"`
-	AccountNo   string     `json:"accountNo"`
-	AccountName string     `json:"accountName"`
-	Status      string     `json:"status"` // "pending" | "paid" | "rejected"
-	Note        string     `json:"note,omitempty"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	ProcessedAt *time.Time `json:"processedAt,omitempty"`
+	ID           string     `json:"id"`
+	UserID       string     `json:"userId"`
+	UserName     string     `json:"userName"`
+	UserEmail    string     `json:"userEmail"`
+	Amount       int64      `json:"amount"`
+	AdminFee     int64      `json:"adminFee"`
+	NetAmount    int64      `json:"netAmount"`
+	ScheduledFor string     `json:"scheduledFor,omitempty"`
+	BankName     string     `json:"bankName"`
+	AccountNo    string     `json:"accountNo"`
+	AccountName  string     `json:"accountName"`
+	Status       string     `json:"status"` // "pending" | "paid" | "rejected"
+	Note         string     `json:"note,omitempty"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	ProcessedAt  *time.Time `json:"processedAt,omitempty"`
 }
 
 type RevenueShareState struct {
@@ -440,4 +446,28 @@ type SiteCMSConfig struct {
 	Auth      SiteCMSAuth                `json:"auth"`
 	Footer    SiteCMSFooter              `json:"footer"`
 	InfoPages map[string]CMSInfoPageData `json:"infoPages"`
+}
+
+type ArticleComment struct {
+	ID         string    `json:"id"`
+	ArticleID  string    `json:"articleId"`
+	Slug       string    `json:"slug"`
+	ParentID   string    `json:"parentId,omitempty"`
+	UserID     string    `json:"userId"`
+	UserName   string    `json:"userName"`
+	UserAvatar string    `json:"userAvatar,omitempty"`
+	UserRole   string    `json:"userRole,omitempty"`
+	Content    string    `json:"content"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
+type Notification struct {
+	ID        string    `json:"id"`
+	UserID    string    `json:"userId"`
+	Type      string    `json:"type"`
+	Title     string    `json:"title"`
+	Message   string    `json:"message"`
+	Link      string    `json:"link,omitempty"`
+	IsRead    bool      `json:"isRead"`
+	CreatedAt time.Time `json:"createdAt"`
 }

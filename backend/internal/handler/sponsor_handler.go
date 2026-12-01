@@ -25,7 +25,8 @@ type sponsorPackageSpec struct {
 func normalizeSponsorPlacement(raw string, fallback string) string {
 	pl := strings.ToLower(strings.TrimSpace(raw))
 	switch pl {
-	case "all", "both", "in-article", "sidebar",
+	case "all", "both", "article_all", "landing_all", "popup_all",
+		"in-article", "sidebar",
 		"landing_popup", "landing_top_leaderboard", "landing_below_hero", "landing_between_grid",
 		"article_top", "article_middle", "article_bottom",
 		"article_sidebar_top", "article_sidebar_middle", "article_sidebar_bottom",
@@ -40,29 +41,37 @@ func resolveSponsorPackage(raw string, requestedPlacement string) sponsorPackage
 	norm := strings.ToLower(strings.TrimSpace(raw))
 
 	switch {
-	case strings.Contains(norm, "enterprise") || strings.Contains(norm, "platinum"):
+	case strings.Contains(norm, "semua") || strings.Contains(norm, "enterprise") || strings.Contains(norm, "platinum"):
 		return sponsorPackageSpec{
-			Name:           "Enterprise (Platinum)",
-			Price:          7000000,
+			Name:           "Paket Semua Area",
+			Price:          5000000,
 			Weight:         5,
 			MaxImpressions: 30000,
 			Placement:      normalizeSponsorPlacement(requestedPlacement, "all"),
 		}
-	case strings.Contains(norm, "pro") || strings.Contains(norm, "gold"):
+	case strings.Contains(norm, "popup") || strings.Contains(norm, "mengambang"):
 		return sponsorPackageSpec{
-			Name:           "Pro (Gold)",
+			Name:           "Iklan Popup & Mengambang",
 			Price:          3500000,
 			Weight:         3,
 			MaxImpressions: 15000,
-			Placement:      normalizeSponsorPlacement(requestedPlacement, "all"),
+			Placement:      normalizeSponsorPlacement(requestedPlacement, "popup_all"),
+		}
+	case strings.Contains(norm, "beranda") || strings.Contains(norm, "landing") || strings.Contains(norm, "pro") || strings.Contains(norm, "gold"):
+		return sponsorPackageSpec{
+			Name:           "Iklan di Beranda",
+			Price:          2500000,
+			Weight:         2,
+			MaxImpressions: 12000,
+			Placement:      normalizeSponsorPlacement(requestedPlacement, "landing_all"),
 		}
 	default:
 		return sponsorPackageSpec{
-			Name:           "Starter (Silver)",
+			Name:           "Iklan di Artikel",
 			Price:          1500000,
 			Weight:         1,
-			MaxImpressions: 5000,
-			Placement:      normalizeSponsorPlacement(requestedPlacement, "article_middle"),
+			MaxImpressions: 10000,
+			Placement:      normalizeSponsorPlacement(requestedPlacement, "article_all"),
 		}
 	}
 }
@@ -241,6 +250,26 @@ func (h *APIHandler) ApplySponsorAd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if created != nil {
+		h.notifyUsersByPermission(
+			"ads:manage",
+			submittedBy,
+			"sponsor_applied",
+			"Pengajuan Iklan Sponsor Baru",
+			fmt.Sprintf("%s mengajukan iklan \"%s\" (%s).", created.SponsorName, created.Title, created.PackageName),
+			"/admin/iklan",
+		)
+		if submittedBy != "" {
+			h.notifyUserAsync(
+				submittedBy,
+				"sponsor_applied",
+				"Order Iklan Sponsor Dibuat",
+				fmt.Sprintf("Kampanye \"%s\" siap dibayar untuk langsung aktif.", created.Title),
+				"/dashboard/iklan",
+			)
+		}
+	}
+
 	resp := map[string]interface{}{
 		"success":     true,
 		"data":        created,
@@ -272,6 +301,25 @@ func (h *APIHandler) SimulatePaySponsorAd(w http.ResponseWriter, r *http.Request
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
+	if updated != nil {
+		if updated.SubmittedBy != "" {
+			h.notifyUserAsync(
+				updated.SubmittedBy,
+				"sponsor_paid",
+				"Iklan Sponsor Aktif!",
+				fmt.Sprintf("Pembayaran \"%s\" lunas dan iklan Anda mulai tayang.", updated.Title),
+				"/dashboard/iklan",
+			)
+		}
+		h.notifyUsersByPermission(
+			"ads:manage",
+			"",
+			"sponsor_paid",
+			"Pembayaran Iklan Sponsor Lunas",
+			fmt.Sprintf("Iklan \"%s\" dari %s sudah dibayar & aktif.", updated.Title, updated.SponsorName),
+			"/admin/keuangan",
+		)
+	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    updated,
@@ -299,24 +347,64 @@ func (h *APIHandler) applyMidtransOutcome(orderID, txStatus, fraud string) (inte
 			return h.store.GetMembershipOrderByID(oid)
 		}
 		updatedOrder, _, err := h.store.UpdateMembershipOrderPayment(oid, payStatus)
+		if err == nil && updatedOrder != nil && payStatus == "paid" {
+			h.notifyUserAsync(
+				updatedOrder.UserID,
+				"membership_paid",
+				"Membership Premium Aktif!",
+				fmt.Sprintf("Paket %s berhasil diaktifkan. Selamat menikmati akses penuh.", updatedOrder.PlanName),
+				"/profile",
+			)
+			h.notifyUsersByPermission(
+				"ads:manage",
+				updatedOrder.UserID,
+				"membership_paid",
+				"Pembayaran Membership Baru",
+				fmt.Sprintf("%s berlangganan %s.", updatedOrder.UserName, updatedOrder.PlanName),
+				"/admin/keuangan",
+			)
+		}
 		return updatedOrder, err
 	}
 
+	var sp *model.SponsorAd
+	var err error
 	switch tx {
 	case "settlement":
-		return h.store.UpdateSponsorAdPayment(oid, "paid", "active")
+		sp, err = h.store.UpdateSponsorAdPayment(oid, "paid", "active")
 	case "capture":
 		if fr != "challenge" {
-			return h.store.UpdateSponsorAdPayment(oid, "paid", "active")
+			sp, err = h.store.UpdateSponsorAdPayment(oid, "paid", "active")
+		} else {
+			sp, err = h.store.UpdateSponsorAdPayment(oid, "unpaid", "pending")
 		}
-		return h.store.UpdateSponsorAdPayment(oid, "unpaid", "pending")
 	case "pending":
-		return h.store.UpdateSponsorAdPayment(oid, "unpaid", "pending")
+		sp, err = h.store.UpdateSponsorAdPayment(oid, "unpaid", "pending")
 	case "deny", "cancel", "expire", "failure", "failed":
-		return h.store.UpdateSponsorAdPayment(oid, "failed", "rejected")
+		sp, err = h.store.UpdateSponsorAdPayment(oid, "failed", "rejected")
 	default:
 		return h.store.GetSponsorAdByOrderID(oid)
 	}
+	if err == nil && sp != nil && sp.PaymentStatus == "paid" {
+		if sp.SubmittedBy != "" {
+			h.notifyUserAsync(
+				sp.SubmittedBy,
+				"sponsor_paid",
+				"Iklan Sponsor Aktif!",
+				fmt.Sprintf("Pembayaran \"%s\" lunas dan iklan Anda mulai tayang.", sp.Title),
+				"/dashboard/iklan",
+			)
+		}
+		h.notifyUsersByPermission(
+			"ads:manage",
+			"",
+			"sponsor_paid",
+			"Pembayaran Iklan Sponsor Lunas",
+			fmt.Sprintf("Iklan \"%s\" dari %s sudah dibayar & aktif.", sp.Title, sp.SponsorName),
+			"/admin/keuangan",
+		)
+	}
+	return sp, err
 }
 
 // MidtransWebhook memproses notifikasi server-to-server Midtrans dan mengaktifkan iklan otomatis saat lunas.
@@ -573,6 +661,25 @@ func (h *APIHandler) AdminUpdateSponsorAdStatus(w http.ResponseWriter, r *http.R
 	if err != nil {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
+	}
+	if updated != nil && updated.SubmittedBy != "" {
+		if updated.Status == "active" {
+			h.notifyUserAsync(
+				updated.SubmittedBy,
+				"sponsor_approved",
+				"Iklan Sponsor Diaktifkan",
+				fmt.Sprintf("Kampanye iklan \"%s\" sekarang aktif tayang.", updated.Title),
+				"/dashboard/iklan",
+			)
+		} else if updated.Status == "rejected" {
+			h.notifyUserAsync(
+				updated.SubmittedBy,
+				"sponsor_rejected",
+				"Iklan Sponsor Ditolak",
+				fmt.Sprintf("Kampanye iklan \"%s\" ditolak atau dinonaktifkan oleh Admin.", updated.Title),
+				"/dashboard/iklan",
+			)
+		}
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

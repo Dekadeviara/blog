@@ -117,9 +117,13 @@ const DEFAULT_AD_FORM: AdFormState = {
   isActive: true,
 };
 
-const PLACEMENT_LABEL_MAP: Record<string, string> = Object.fromEntries(
-  AD_PLACEMENT_OPTIONS.map((opt) => [opt.key, opt.label])
-);
+const PLACEMENT_LABEL_MAP: Record<string, string> = {
+  article_all: 'Di Halaman Artikel',
+  landing_all: 'Di Halaman Beranda',
+  popup_all: 'Popup / Mengambang',
+  all: 'Semua Area (Beranda, Artikel & Popup)',
+  ...Object.fromEntries(AD_PLACEMENT_OPTIONS.map((opt) => [opt.key, opt.label])),
+};
 
 function formatCTR(clicks: number, impressions: number): string {
   if (!impressions) return '0.0%';

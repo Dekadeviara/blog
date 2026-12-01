@@ -135,6 +135,15 @@ func (h *APIHandler) SimulatePayMembershipOrder(w http.ResponseWriter, r *http.R
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	if order != nil {
+		h.notifyUserAsync(
+			order.UserID,
+			"membership_paid",
+			"Membership Premium Aktif!",
+			fmt.Sprintf("Paket %s berhasil diaktifkan.", order.PlanName),
+			"/profile",
+		)
+	}
 
 	resp := map[string]interface{}{
 		"success": true,
@@ -237,6 +246,15 @@ func (h *APIHandler) AdminConfirmMembershipOrder(w http.ResponseWriter, r *http.
 	if err != nil {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
+	}
+	if order != nil {
+		h.notifyUserAsync(
+			order.UserID,
+			"membership_paid",
+			"Membership Premium Dikonfirmasi!",
+			fmt.Sprintf("Admin telah mengonfirmasi paket %s Anda.", order.PlanName),
+			"/profile",
+		)
 	}
 	resp := map[string]interface{}{
 		"success": true,

@@ -18,6 +18,9 @@ func DefaultRevenueShareSettings() model.RevenueShareSettings {
 		Enabled:              true,
 		CreatorSharePct:      60,
 		MinWithdraw:          50000,
+		WithdrawFee:          2500,
+		PayoutStartDay:       1,
+		PayoutEndDay:         5,
 		ExcludeAdminFromPool: true,
 	}
 }
@@ -33,7 +36,80 @@ func NormalizeRevenueShareSettings(in model.RevenueShareSettings) model.RevenueS
 	if out.MinWithdraw < 10000 {
 		out.MinWithdraw = 10000
 	}
+	// Migrate legacy records created before withdrawFee & payout window existed
+	if out.PayoutStartDay == 0 && out.PayoutEndDay == 0 {
+		if out.WithdrawFee == 0 {
+			out.WithdrawFee = 2500
+		}
+		out.PayoutStartDay = 1
+		out.PayoutEndDay = 5
+	}
+	if out.WithdrawFee < 0 {
+		out.WithdrawFee = 0
+	}
+	if out.PayoutStartDay < 1 || out.PayoutStartDay > 28 {
+		out.PayoutStartDay = 1
+	}
+	if out.PayoutEndDay < out.PayoutStartDay || out.PayoutEndDay > 31 {
+		out.PayoutEndDay = 5
+	}
 	return out
+}
+
+var indoMonths = [...]string{
+	"", "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+	"Juli", "Agustus", "September", "Oktober", "November", "Desember",
+}
+
+func computeNextPayoutWindow(now time.Time, startDay, endDay int) string {
+	loc := time.FixedZone("WIB", 7*3600)
+	local := now.In(loc)
+	if startDay <= 0 {
+		startDay = 1
+	}
+	if endDay < startDay {
+		endDay = 5
+	}
+	target := local
+	if local.Day() > endDay {
+		target = time.Date(local.Year(), local.Month()+1, 1, 0, 0, 0, 0, loc)
+	}
+	return fmt.Sprintf("%d–%d %s %d", startDay, endDay, indoMonths[int(target.Month())], target.Year())
+}
+
+func buildNewCreatorPayout(
+	user model.User,
+	summary model.CreatorRevenueSummary,
+	amount int64,
+	bankName, accountNo, accountName string,
+) (model.CreatorPayout, error) {
+	settings := NormalizeRevenueShareSettings(summary.Settings)
+	if amount < settings.MinWithdraw {
+		return model.CreatorPayout{}, fmt.Errorf("minimal penarikan Rp %d", settings.MinWithdraw)
+	}
+	if amount > summary.AvailableBalance {
+		return model.CreatorPayout{}, errors.New("saldo siap tarik tidak mencukupi")
+	}
+	fee := settings.WithdrawFee
+	if amount <= fee {
+		return model.CreatorPayout{}, fmt.Errorf("nominal penarikan harus lebih besar dari biaya admin Rp %d", fee)
+	}
+	now := time.Now().UTC()
+	return model.CreatorPayout{
+		ID:           fmt.Sprintf("pay-%d", now.UnixNano()),
+		UserID:       user.ID,
+		UserName:     user.Name,
+		UserEmail:    user.Email,
+		Amount:       amount,
+		AdminFee:     fee,
+		NetAmount:    amount - fee,
+		ScheduledFor: computeNextPayoutWindow(now, settings.PayoutStartDay, settings.PayoutEndDay),
+		BankName:     strings.TrimSpace(bankName),
+		AccountNo:    strings.TrimSpace(accountNo),
+		AccountName:  strings.TrimSpace(accountName),
+		Status:       "pending",
+		CreatedAt:    now,
+	}, nil
 }
 
 func defaultRevenueShareState() model.RevenueShareState {
@@ -390,24 +466,9 @@ func (fs *FileStore) CreateCreatorPayout(user model.User, amount int64, bankName
 	defer fs.mu.Unlock()
 
 	summary := buildCreatorSummary(fs.revenueShareState, fs.membershipOrders, fs.users, user.ID)
-	if amount < summary.Settings.MinWithdraw {
-		return nil, fmt.Errorf("minimal penarikan Rp %d", summary.Settings.MinWithdraw)
-	}
-	if amount > summary.AvailableBalance {
-		return nil, errors.New("saldo siap tarik tidak mencukupi")
-	}
-
-	payout := model.CreatorPayout{
-		ID:          fmt.Sprintf("pay-%d", time.Now().UnixNano()),
-		UserID:      user.ID,
-		UserName:    user.Name,
-		UserEmail:   user.Email,
-		Amount:      amount,
-		BankName:    strings.TrimSpace(bankName),
-		AccountNo:   strings.TrimSpace(accountNo),
-		AccountName: strings.TrimSpace(accountName),
-		Status:      "pending",
-		CreatedAt:   time.Now().UTC(),
+	payout, err := buildNewCreatorPayout(user, summary, amount, bankName, accountNo, accountName)
+	if err != nil {
+		return nil, err
 	}
 	fs.revenueShareState.Payouts = append(fs.revenueShareState.Payouts, payout)
 	_ = fs.persistRevenueShare()

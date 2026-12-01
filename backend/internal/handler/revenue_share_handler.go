@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -151,6 +152,25 @@ func (h *APIHandler) AdminProcessCreatorPayout(w http.ResponseWriter, r *http.Re
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
+	if updated != nil && updated.UserID != "" {
+		if updated.Status == "paid" {
+			h.notifyUserAsync(
+				updated.UserID,
+				"withdraw_paid",
+				"Withdraw Saldo Ditransfer!",
+				fmt.Sprintf("Penarikan bersih Rp %d ke %s (%s) telah selesai ditransfer.", updated.NetAmount, updated.BankName, updated.AccountNo),
+				"/dashboard/artikel",
+			)
+		} else if updated.Status == "rejected" {
+			h.notifyUserAsync(
+				updated.UserID,
+				"withdraw_rejected",
+				"Pengajuan Withdraw Ditolak",
+				fmt.Sprintf("Pengajuan withdraw Rp %d ditolak dan saldo dikembalikan. %s", updated.Amount, updated.Note),
+				"/dashboard/artikel",
+			)
+		}
+	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    updated,
@@ -199,6 +219,14 @@ func (h *APIHandler) RequestCreatorWithdraw(w http.ResponseWriter, r *http.Reque
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
+	h.notifyUsersByPermission(
+		"ads:manage",
+		user.ID,
+		"withdraw_requested",
+		"Pengajuan Withdraw Baru",
+		fmt.Sprintf("%s mengajukan withdraw Rp %d (net Rp %d • jadwal %s).", user.Name, payout.Amount, payout.NetAmount, payout.ScheduledFor),
+		"/admin/keuangan",
+	)
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"data":    payout,

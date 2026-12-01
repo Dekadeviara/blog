@@ -114,52 +114,68 @@ const DEFAULT_MEMBERSHIP_PLANS: MembershipPlan[] = [
 
 const DEFAULT_AD_PACKAGES: SponsorAdPackage[] = [
   {
-    id: 'starter',
-    name: 'Starter (Silver)',
-    badge: 'Hemat',
+    id: 'area_artikel',
+    name: 'Iklan di Halaman Artikel',
+    badge: 'Area Artikel',
     price: 1500000,
     weight: 1,
-    maxImpressions: 5000,
-    placementLabel: 'In-Article Banner',
-    defaultPlacement: 'article_middle',
+    maxImpressions: 10000,
+    placementLabel: 'Di Halaman Artikel',
+    defaultPlacement: 'article_all',
     features: [
-      'Tampil di tengah konten artikel',
-      'Kuota 5.000 Impressions / 30 hari',
-      'Link laporan klik & CTR real-time',
+      'Tayang merata di halaman artikel (atas, tengah bacaan, bawah, & sidebar)',
+      'Kuota 10.000 Impressions / 30 hari',
+      'Harga flat untuk seluruh posisi di artikel',
     ],
     enabled: true,
   },
   {
-    id: 'pro',
-    name: 'Pro (Gold)',
-    badge: 'Paling Populer',
+    id: 'area_beranda',
+    name: 'Iklan di Halaman Beranda',
+    badge: 'Area Beranda',
+    price: 2500000,
+    weight: 2,
+    maxImpressions: 12000,
+    placementLabel: 'Di Halaman Beranda',
+    defaultPlacement: 'landing_all',
+    features: [
+      'Tampil strategis di Beranda utama (atas, bawah hero, & antar-artikel)',
+      'Kuota 12.000 Impressions / 30 hari',
+      'Prioritas rotasi 2x lebih sering',
+    ],
+    enabled: true,
+  },
+  {
+    id: 'area_popup',
+    name: 'Iklan Popup & Mengambang',
+    badge: 'High Impact',
     price: 3500000,
     weight: 3,
     maxImpressions: 15000,
-    placementLabel: 'In-Article + Sidebar',
-    defaultPlacement: 'all',
+    placementLabel: 'Popup / Mengambang',
+    defaultPlacement: 'popup_all',
     features: [
-      'Prioritas bobot rotasi 3x lebih sering',
+      'Popup awal beranda, sticky banner bawah, & pojok mengambang',
       'Kuota 15.000 Impressions / 30 hari',
-      'Semua penempatan (In-Article & Sidebar)',
+      'Visibilitas tinggi dengan bobot 3x',
     ],
-    recommended: true,
     enabled: true,
   },
   {
-    id: 'enterprise',
-    name: 'Enterprise (Platinum)',
-    badge: 'Maksimal',
-    price: 7000000,
+    id: 'area_semua',
+    name: 'Paket Semua Area',
+    badge: 'Terlengkap',
+    price: 5000000,
     weight: 5,
     maxImpressions: 30000,
-    placementLabel: 'Seluruh Slot + Prioritas 5x',
+    placementLabel: 'Semua Area',
     defaultPlacement: 'all',
     features: [
+      'Tayang di Halaman Beranda, seluruh Artikel, & Popup/Mengambang',
       'Prioritas bobot rotasi tertinggi (5x)',
-      'Kuota 30.000 Impressions / 30 hari',
-      'Eksposur penuh di seluruh slot blog',
+      'Kuota 30.000 Impressions + laporan CTR real-time',
     ],
+    recommended: true,
     enabled: true,
   },
 ];
@@ -749,7 +765,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {adPkgDrafts.map((pkg, idx) => (
               <div
                 key={pkg.id}
@@ -906,23 +922,59 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#475467] mb-1">
-                    Label Penempatan
-                  </label>
-                  <input
-                    type="text"
-                    value={pkg.placementLabel}
-                    onChange={(e) =>
-                      setAdPkgDrafts((prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? { ...item, placementLabel: e.target.value } : item
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#475467] mb-1">
+                      Area Tayang Halaman
+                    </label>
+                    <select
+                      value={pkg.defaultPlacement}
+                      onChange={(e) => {
+                        const val = e.target.value as SponsorAdPackage['defaultPlacement'];
+                        const areaLabelMap: Record<string, string> = {
+                          article_all: 'Di Halaman Artikel',
+                          landing_all: 'Di Halaman Beranda',
+                          popup_all: 'Popup / Mengambang',
+                          all: 'Semua Area',
+                        };
+                        setAdPkgDrafts((prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? {
+                                  ...item,
+                                  defaultPlacement: val,
+                                  placementLabel: areaLabelMap[val] || item.placementLabel,
+                                }
+                              : item
+                          )
+                        );
+                      }}
+                      className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl bg-white focus:border-[#101828] outline-none cursor-pointer"
+                    >
+                      <option value="article_all">Di Halaman Artikel</option>
+                      <option value="landing_all">Di Halaman Beranda</option>
+                      <option value="popup_all">Popup / Mengambang</option>
+                      <option value="all">Semua Area</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#475467] mb-1">
+                      Label Penempatan
+                    </label>
+                    <input
+                      type="text"
+                      value={pkg.placementLabel}
+                      onChange={(e) =>
+                        setAdPkgDrafts((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, placementLabel: e.target.value } : item
+                          )
                         )
-                      )
-                    }
-                    placeholder="cth: In-Article + Sidebar"
-                    className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
-                  />
+                      }
+                      placeholder="cth: Di Halaman Beranda"
+                      className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                    />
+                  </div>
                 </div>
 
                 <div>

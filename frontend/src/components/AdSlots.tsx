@@ -227,12 +227,7 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
     startMinuteCooldownIfConfigured();
     if (ad.openOnClose && ad.targetUrl) {
       trackAdEvent(ad.id, 'click', placement, articleSlug);
-      if (ad.openNewTab) {
-        window.open(ad.targetUrl, '_blank', 'noopener,noreferrer');
-      } else {
-        window.location.assign(ad.targetUrl);
-        return;
-      }
+      window.open(ad.targetUrl, '_blank', 'noopener,noreferrer');
     } else {
       trackAdEvent(ad.id, 'close', placement, articleSlug);
     }
@@ -309,8 +304,8 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <a
               href={ad.targetUrl}
-              target={ad.openNewTab ? '_blank' : '_self'}
-              rel={ad.openNewTab ? 'noopener noreferrer' : undefined}
+              target="_blank"
+              rel="noopener noreferrer"
               onClick={handleAdClick}
               className="min-h-[32px] inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1 rounded-full bg-[#14083F] hover:bg-[#D2115D] text-white text-xs font-semibold transition-colors cursor-pointer"
             >
@@ -332,8 +327,8 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
         {/* Tightly Fitted Clickable Image (Portrait on Mobile, Desktop Aspect on Desktop) */}
         <a
           href={ad.targetUrl}
-          target={ad.openNewTab ? '_blank' : '_self'}
-          rel={ad.openNewTab ? 'noopener noreferrer' : undefined}
+          target="_blank"
+          rel="noopener noreferrer"
           onClick={handleAdClick}
           title={`Buka ${ad.targetUrl}`}
           className="group relative flex-1 min-h-0 block overflow-hidden cursor-pointer bg-white"
@@ -477,8 +472,8 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({
     <div className={`w-full ${className}`}>
       <a
         href={ad.targetUrl}
-        target={ad.openNewTab ? '_blank' : '_self'}
-        rel={ad.openNewTab ? 'noopener noreferrer' : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
         onClick={() => trackAdEvent(ad.id, 'click', placement, articleSlug)}
         style={slotStyle}
         className={`group block w-full max-w-full md:w-[var(--ad-w)] ${alignClass} rounded-2xl overflow-hidden border border-[#EAECF0] bg-white shadow-xs hover:shadow-md transition-all cursor-pointer`}
@@ -579,8 +574,8 @@ export const DesktopFloatingAd: React.FC<DesktopFloatingAdProps> = ({ ads }) => 
 
       <a
         href={ad.targetUrl}
-        target={ad.openNewTab ? '_blank' : '_self'}
-        rel={ad.openNewTab ? 'noopener noreferrer' : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
         onClick={() => trackAdEvent(ad.id, 'click', 'desktop_floating_corner')}
         className="group block cursor-pointer"
       >
@@ -680,12 +675,7 @@ export const BottomStickyAd: React.FC<BottomStickyAdProps> = ({
     scheduleAfterDismiss();
     if (ad.openOnClose && ad.targetUrl) {
       trackAdEvent(ad.id, 'click', 'bottom_sticky', articleSlug);
-      if (ad.openNewTab) {
-        window.open(ad.targetUrl, '_blank', 'noopener,noreferrer');
-      } else {
-        window.location.assign(ad.targetUrl);
-        return;
-      }
+      window.open(ad.targetUrl, '_blank', 'noopener,noreferrer');
     } else {
       trackAdEvent(ad.id, 'close', 'bottom_sticky', articleSlug);
     }
@@ -724,8 +714,8 @@ export const BottomStickyAd: React.FC<BottomStickyAdProps> = ({
 
         <a
           href={ad.targetUrl}
-          target={ad.openNewTab ? '_blank' : '_self'}
-          rel={ad.openNewTab ? 'noopener noreferrer' : undefined}
+          target="_blank"
+          rel="noopener noreferrer"
           onClick={() => {
             scheduleAfterDismiss();
             trackAdEvent(ad.id, 'click', 'bottom_sticky', articleSlug);

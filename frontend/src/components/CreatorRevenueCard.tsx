@@ -8,6 +8,22 @@ interface CreatorRevenueCardProps {
 
 const formatRp = (n: number) => `Rp ${Math.max(0, Math.round(n || 0)).toLocaleString('id-ID')}`;
 
+const ID_MONTHS = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+function getNextPayoutSchedule(startDay = 1, endDay = 5): { label: string; isActiveWindow: boolean } {
+  const now = new Date();
+  const day = now.getDate();
+  const isActiveWindow = day >= startDay && day <= endDay;
+  const target = day > endDay ? new Date(now.getFullYear(), now.getMonth() + 1, 1) : now;
+  return {
+    label: `${startDay}–${endDay} ${ID_MONTHS[target.getMonth()]} ${target.getFullYear()}`,
+    isActiveWindow,
+  };
+}
+
 export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToken }) => {
   const [summary, setSummary] = useState<CreatorRevenueSummary | null>(null);
   const [showWithdraw, setShowWithdraw] = useState(false);
@@ -41,6 +57,13 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
 
   if (!summary || !summary.settings.enabled) return null;
 
+  const withdrawFee = summary.settings.withdrawFee ?? 2500;
+  const payoutStartDay = summary.settings.payoutStartDay || 1;
+  const payoutEndDay = summary.settings.payoutEndDay || 5;
+  const payoutSchedule = getNextPayoutSchedule(payoutStartDay, payoutEndDay);
+  const parsedAmount = Number(amount) || 0;
+  const estimatedNet = Math.max(0, parsedAmount - withdrawFee);
+
   const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -48,6 +71,10 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
     const numAmount = Number(amount);
     if (!numAmount || numAmount < summary.settings.minWithdraw) {
       setError(`Minimal penarikan adalah ${formatRp(summary.settings.minWithdraw)}.`);
+      return;
+    }
+    if (numAmount <= withdrawFee) {
+      setError(`Nominal penarikan harus lebih besar dari biaya admin (${formatRp(withdrawFee)}).`);
       return;
     }
     if (numAmount > summary.availableBalance) {
@@ -141,10 +168,29 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
           </div>
           <div className="text-[11px] text-[#027A48]/80">
             {summary.availableBalance >= summary.settings.minWithdraw
-              ? 'Siap ditarik kapan saja'
+              ? `Request kapan saja • Cair tgl ${payoutStartDay}–${payoutEndDay}`
               : `Cair setelah tutup buku • min. ${formatRp(summary.settings.minWithdraw)}`}
           </div>
         </div>
+      </div>
+
+      <div className="rounded-xl bg-[#F9FAFB] border border-[#EAECF0] px-3.5 py-2.5 text-[11px] text-[#475467] flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong>Aturan Withdraw:</strong> Ajukan kapan saja • Biaya admin{' '}
+          <strong className="text-[#101828]">{formatRp(withdrawFee)}</strong> langsung memotong dana diterima •{' '}
+          Pencairan diproses tiap <strong className="text-[#101828]">tgl {payoutStartDay}–{payoutEndDay}</strong> tiap bulan.
+        </span>
+        <span
+          className={`px-2 py-0.5 rounded-full font-semibold ${
+            payoutSchedule.isActiveWindow
+              ? 'bg-[#ECFDF3] text-[#027A48]'
+              : 'bg-white border border-[#EAECF0] text-[#344054]'
+          }`}
+        >
+          {payoutSchedule.isActiveWindow
+            ? `Sedang Periode Pencairan (${payoutSchedule.label})`
+            : `Jadwal Cair Terdekat: ${payoutSchedule.label}`}
+        </span>
       </div>
 
       {notice && (
@@ -217,6 +263,24 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
               />
             </div>
           </div>
+
+          <div className="rounded-xl bg-white border border-[#EAECF0] p-3 text-xs space-y-1.5">
+            <div className="flex items-center justify-between text-[#475467]">
+              <span>Nominal Diajukan (Saldo Terpotong)</span>
+              <span className="font-semibold text-[#101828]">{formatRp(parsedAmount)}</span>
+            </div>
+            <div className="flex items-center justify-between text-[#475467]">
+              <span>Potongan Biaya Admin Penarikan</span>
+              <span className="font-semibold text-rose-600">− {formatRp(withdrawFee)}</span>
+            </div>
+            <div className="pt-1.5 border-t border-[#EAECF0] flex items-center justify-between">
+              <span className="font-bold text-[#101828]">Dana Bersih Diterima</span>
+              <span className="font-bold text-[#027A48]">{formatRp(estimatedNet)}</span>
+            </div>
+            <div className="text-[11px] text-[#667085] pt-0.5">
+              Estimasi jadwal pencairan: <strong>{payoutSchedule.label}</strong>
+            </div>
+          </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -240,27 +304,38 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
         <div className="space-y-1.5 pt-1">
           <div className="text-xs font-semibold text-[#344054]">Riwayat Penarikan</div>
           <div className="divide-y divide-[#EAECF0] border border-[#EAECF0] rounded-xl">
-            {summary.payouts.slice(0, 5).map((p) => (
-              <div key={p.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                <div>
-                  <span className="font-semibold text-[#101828]">{formatRp(p.amount)}</span>
-                  <span className="text-[#667085] ml-2">
-                    ke {p.bankName} ({p.accountNo})
+            {summary.payouts.slice(0, 5).map((p) => {
+              const fee = p.adminFee ?? 0;
+              const net = p.netAmount ?? Math.max(0, p.amount - fee);
+              return (
+                <div key={p.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <div>
+                      <span className="font-bold text-[#101828]">Terima {formatRp(net)}</span>
+                      <span className="text-[#667085] ml-2">
+                        ke {p.bankName} ({p.accountNo})
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#667085] mt-0.5">
+                      Diajukan {formatRp(p.amount)}
+                      {fee > 0 ? ` • Potongan admin ${formatRp(fee)}` : ''}
+                      {p.scheduledFor ? ` • Jadwal cair: ${p.scheduledFor}` : ''}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
+                      p.status === 'paid'
+                        ? 'bg-[#ECFDF3] text-[#027A48] border-[#ABEFC6]'
+                        : p.status === 'rejected'
+                          ? 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]'
+                          : 'bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]'
+                    }`}
+                  >
+                    {p.status === 'paid' ? 'Ditransfer' : p.status === 'rejected' ? 'Ditolak' : 'Menunggu'}
                   </span>
                 </div>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                    p.status === 'paid'
-                      ? 'bg-[#ECFDF3] text-[#027A48] border-[#ABEFC6]'
-                      : p.status === 'rejected'
-                        ? 'bg-[#FEF3F2] text-[#B42318] border-[#FECDCA]'
-                        : 'bg-[#FFFAEB] text-[#B54708] border-[#FEDF89]'
-                  }`}
-                >
-                  {p.status === 'paid' ? 'Ditransfer' : p.status === 'rejected' ? 'Ditolak' : 'Menunggu'}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

@@ -21,7 +21,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
 
   return (
     <a 
-      href={`/article/${article.slug}`}
+      href={`/${article.slug}/`}
       onClick={(e) => {
         if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
           e.preventDefault();

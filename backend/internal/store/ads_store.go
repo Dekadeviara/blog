@@ -72,6 +72,7 @@ func normalizeAdBanner(input model.AdBanner, existing *model.AdBanner) model.AdB
 	out.ImageURL = strings.TrimSpace(out.ImageURL)
 	out.MobileImageURL = strings.TrimSpace(out.MobileImageURL)
 	out.TargetURL = strings.TrimSpace(out.TargetURL)
+	out.OpenNewTab = true
 	out.CtaText = strings.TrimSpace(out.CtaText)
 	if out.CtaText == "" {
 		out.CtaText = "Kunjungi Link"

@@ -25,12 +25,14 @@ import {
 import type { User } from '../types';
 import { isAdminRole, getRoleHomePath, hasPermission, ROLE_LABELS } from '../types';
 import { useSiteCMS } from '../context/SiteCMSContext';
+import { NotificationBell } from './NotificationBell';
 
 interface NavbarProps {
   /** 'home' | 'popular' | nama kategori aktif | key halaman lain */
   activeKey: string;
   categories: string[];
   currentUser: User | null;
+  authToken?: string;
   onLogout: () => void;
   onSearch: (q: string) => void;
   onOpenCreate: () => void;
@@ -58,6 +60,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeKey,
   categories,
   currentUser,
+  authToken = '',
   onLogout,
   onSearch,
   onOpenCreate,
@@ -581,6 +584,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <span>Dashboard</span>
                   </button>
                 )}
+                {!searchOpen && !isPreview && authToken && (
+                  <NotificationBell authToken={authToken} onNavigate={onNavigate} />
+                )}
                 {!searchOpen && (
                   <div
                     ref={accountRef}
@@ -984,6 +990,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               isCollapsed ? 'opacity-0 scale-95 duration-150 pointer-events-none' : 'opacity-100 scale-100 duration-300'
             }`}
           >
+            {currentUser && !isPreview && authToken && (
+              <NotificationBell
+                authToken={authToken}
+                onNavigate={onNavigate}
+                buttonClassName="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full text-[#101828] hover:bg-[#F9FAFB] active:bg-gray-100 transition-colors cursor-pointer"
+              />
+            )}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}

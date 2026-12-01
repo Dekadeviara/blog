@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Article, Category, User, AdBanner, HeroBannerSettings, SeriesPartSummary } from './types';
 import { hasPermission } from './types';
@@ -26,6 +26,7 @@ import { Footer } from './components/Footer';
 import { InfoPage, INFO_PAGES } from './components/InfoPage';
 import { ProfilePage } from './components/ProfilePage';
 import { ReadingQuotaBadge } from './components/ReadingQuotaBadge';
+import { ShortcutPromptBanner } from './components/ShortcutPromptBanner';
 import { AdminSettingsModal } from './components/AdminSettingsModal';
 import { ApplyAdModal } from './components/ApplyAdModal';
 import { AdReportModal } from './components/AdReportModal';
@@ -329,7 +330,9 @@ function AppContent({
     }
 
     const controller = new AbortController();
-    const lockedByQuota = !authToken && isQuotaExceededForSlug(slug);
+    const forcedByRelated = forcedQuotaLockSlugRef.current === slug;
+    const lockedByQuota =
+      !authToken && (forcedByRelated || isQuotaExceededForSlug(slug));
     const url = lockedByQuota
       ? `/api/articles/${encodeURIComponent(slug)}?quotaExceeded=1`
       : `/api/articles/${encodeURIComponent(slug)}`;
@@ -483,13 +486,24 @@ function AppContent({
     return () => clearTimeout(timer);
   }, [searchQuery, selectedCategory]);
 
-  const handleSelectArticle = (slug: string) => {
+  const forcedQuotaLockSlugRef = useRef<string | null>(null);
+
+  const handleSelectArticle = (slug: string, options?: { fromRelated?: boolean }) => {
     setPopularActive(false);
     setSelectedArticleSlug(slug);
     setDirectArticle(null);
     setArticleFetchError(null);
     setArticleLoading(true);
-    navigate(`/article/${slug}`);
+    if (
+      options?.fromRelated &&
+      !authToken &&
+      isQuotaExceededForSlug(slug, undefined, undefined, { ignoreAlreadyRead: true })
+    ) {
+      forcedQuotaLockSlugRef.current = slug;
+    } else {
+      forcedQuotaLockSlugRef.current = null;
+    }
+    navigate(`/${slug}/`);
   };
 
   const handleGoHome = () => {
@@ -521,7 +535,7 @@ function AppContent({
     setBannerArticles((prev) => [newArt, ...prev]);
     setSelectedArticleSlug(newArt.slug);
     setDirectArticle(newArt);
-    navigate(`/article/${newArt.slug}`);
+    navigate(`/${newArt.slug}/`);
   };
 
   const [setPasswordModalOpen, setSetPasswordModalOpen] = useState(false);
@@ -859,6 +873,7 @@ function AppContent({
         activeKey={activeKey}
         categories={navCategories}
         currentUser={currentUser}
+        authToken={authToken}
         onLogout={handleLogout}
         onSearch={(q) => {
           setPopularActive(false);
@@ -1108,7 +1123,14 @@ function AppContent({
                 setDirectArticle(null);
                 navigate('/');
               }}
-              allArticles={articles}
+              allArticles={
+                articles.length >= 4
+                  ? articles
+                  : bannerArticles.length > 0
+                    ? bannerArticles
+                    : articles
+              }
+              readSlugs={readSlugs}
               activeAds={visibleAds}
               paywallLimit={freeLimit}
               seriesParts={seriesParts}
@@ -1436,6 +1458,13 @@ function AppContent({
                 onLogin={() => navigate('/login')}
               />
             )}
+          <ShortcutPromptBanner
+            visibleOnRoute={currentRoute === '/' && !activeArticleSlug}
+            liftForBottomBar={
+              Boolean(pickAdForSlot(visibleAds, 'bottom_sticky')) ||
+              (!currentUser && paywallEnabled && settingsLoaded && usedCount > 0)
+            }
+          />
         </>
       )}
 

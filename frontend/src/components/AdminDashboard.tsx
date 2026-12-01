@@ -28,6 +28,7 @@ import { AdminRevenuePanel } from './AdminRevenuePanel';
 import { AdReportModal } from './AdReportModal';
 import { AdminSettingsModal } from './AdminSettingsModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
+import { NotificationBell } from './NotificationBell';
 import {
   LayoutDashboard,
   Wallet,
@@ -302,8 +303,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [articleSearch, setArticleSearch] = useState('');
   const [articleCategoryFilter, setArticleCategoryFilter] = useState('all');
   const [articleStatusFilter, setArticleStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [articlePeriodFilter, setArticlePeriodFilter] = useState<
+    'all' | 'today' | '7d' | 'this_month' | 'last_month' | '3m'
+  >('all');
+  const [articleAccessFilter, setArticleAccessFilter] = useState<'all' | 'free' | 'paid'>('all');
+  const [articleSortBy, setArticleSortBy] = useState<
+    'newest' | 'oldest' | 'most_viewed' | 'most_liked' | 'title_asc'
+  >('newest');
   const [moderationStatusFilter, setModerationStatusFilter] = useState<'pending' | 'rejected' | 'all'>('pending');
   const [moderationSearch, setModerationSearch] = useState('');
+  const [moderationPeriodFilter, setModerationPeriodFilter] = useState<
+    'all' | 'today' | '7d' | 'this_month' | 'last_month' | '3m'
+  >('all');
+  const [moderationSortBy, setModerationSortBy] = useState<'newest' | 'oldest'>('newest');
   const [previewModerationId, setPreviewModerationId] = useState<string | null>(null);
   const [rejectingArticleId, setRejectingArticleId] = useState<string | null>(null);
   const [rejectNote, setRejectNote] = useState('');
@@ -687,35 +699,93 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return matchSearch && matchRole;
   });
 
+  const matchesPeriodFilter = (dateStr: string, period: string) => {
+    if (period === 'all') return true;
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return true;
+    const now = new Date();
+    if (period === 'today') {
+      return (
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
+    }
+    if (period === '7d') {
+      const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      return d.getTime() >= cutoff.getTime();
+    }
+    if (period === 'this_month') {
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }
+    if (period === 'last_month') {
+      const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      return d.getFullYear() === prev.getFullYear() && d.getMonth() === prev.getMonth();
+    }
+    if (period === '3m') {
+      const cutoff = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+      return d.getTime() >= cutoff.getTime();
+    }
+    return true;
+  };
+
   const editorialArticles = articles.filter(
     (a) =>
       a.status !== 'pending' &&
       a.status !== 'rejected' &&
       !(a.seriesSlug && a.seriesSlug.trim())
   );
-  const filteredArticles = editorialArticles.filter((a) => {
-    const st = a.status || 'published';
-    const matchSearch =
-      !articleSearch ||
-      a.title.toLowerCase().includes(articleSearch.toLowerCase()) ||
-      a.author.name.toLowerCase().includes(articleSearch.toLowerCase());
-    const matchCat = articleCategoryFilter === 'all' || a.category === articleCategoryFilter;
-    const matchStatus = articleStatusFilter === 'all' || st === articleStatusFilter;
-    return matchSearch && matchCat && matchStatus;
-  });
+  const filteredArticles = editorialArticles
+    .filter((a) => {
+      const st = a.status || 'published';
+      const matchSearch =
+        !articleSearch ||
+        a.title.toLowerCase().includes(articleSearch.toLowerCase()) ||
+        a.author.name.toLowerCase().includes(articleSearch.toLowerCase());
+      const matchCat = articleCategoryFilter === 'all' || a.category === articleCategoryFilter;
+      const matchStatus = articleStatusFilter === 'all' || st === articleStatusFilter;
+      const matchPeriod = matchesPeriodFilter(a.publishedAt, articlePeriodFilter);
+      const matchAccess =
+        articleAccessFilter === 'all' ||
+        (articleAccessFilter === 'paid' ? Boolean(a.isPaid) : !a.isPaid);
+      return matchSearch && matchCat && matchStatus && matchPeriod && matchAccess;
+    })
+    .sort((a, b) => {
+      const ta = new Date(a.publishedAt).getTime() || 0;
+      const tb = new Date(b.publishedAt).getTime() || 0;
+      switch (articleSortBy) {
+        case 'oldest':
+          return ta - tb;
+        case 'most_viewed':
+          return (b.views || 0) - (a.views || 0);
+        case 'most_liked':
+          return (b.likes || 0) - (a.likes || 0);
+        case 'title_asc':
+          return a.title.localeCompare(b.title, 'id-ID');
+        default:
+          return tb - ta;
+      }
+    });
 
   const moderationArticles = articles.filter(
     (a) => a.status === 'pending' || a.status === 'rejected'
   );
-  const filteredModerationArticles = moderationArticles.filter((a) => {
-    const st = a.status || 'pending';
-    const matchSearch =
-      !moderationSearch ||
-      a.title.toLowerCase().includes(moderationSearch.toLowerCase()) ||
-      a.author.name.toLowerCase().includes(moderationSearch.toLowerCase());
-    const matchStatus = moderationStatusFilter === 'all' || st === moderationStatusFilter;
-    return matchSearch && matchStatus;
-  });
+  const filteredModerationArticles = moderationArticles
+    .filter((a) => {
+      const st = a.status || 'pending';
+      const matchSearch =
+        !moderationSearch ||
+        a.title.toLowerCase().includes(moderationSearch.toLowerCase()) ||
+        a.author.name.toLowerCase().includes(moderationSearch.toLowerCase());
+      const matchStatus = moderationStatusFilter === 'all' || st === moderationStatusFilter;
+      const matchPeriod = matchesPeriodFilter(a.publishedAt, moderationPeriodFilter);
+      return matchSearch && matchStatus && matchPeriod;
+    })
+    .sort((a, b) => {
+      const ta = new Date(a.publishedAt).getTime() || 0;
+      const tb = new Date(b.publishedAt).getTime() || 0;
+      return moderationSortBy === 'oldest' ? ta - tb : tb - ta;
+    });
 
   const draftArticlesCount = editorialArticles.filter((a) => a.status === 'draft').length;
   const pendingArticlesCount = articles.filter((a) => a.status === 'pending').length;
@@ -1029,16 +1099,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const REJECT_REASON_PRESETS = [
+    'Perlu perbaikan tata bahasa & typo',
+    'Materi kurang mendalam / perlu sumber',
+    'Topik duplikat / sudah ada',
+    'Tidak sesuai pedoman konten',
+  ];
+
   const handleReviewArticle = async (
     id: string,
     status: 'published' | 'rejected',
     reviewNote = ''
   ) => {
+    const trimmedNote = reviewNote.trim();
+    if (status === 'rejected' && !trimmedNote) {
+      showToast('Alasan penolakan wajib diisi sebelum menolak artikel.');
+      return;
+    }
     try {
       const res = await fetch(`/api/admin/articles/${id}/review`, {
         method: 'PUT',
         headers: authHeaders(),
-        body: JSON.stringify({ status, reviewNote }),
+        body: JSON.stringify({ status, reviewNote: trimmedNote }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Gagal memproses moderasi artikel');
@@ -1530,6 +1612,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>Buat Chapter Series</span>
               </button>
             )}
+
+            <NotificationBell
+              authToken={token}
+              onNavigate={(path) => {
+                if (path.startsWith('/admin/moderasi')) {
+                  switchTab('moderation');
+                  return;
+                }
+                if (path.startsWith('/admin/keuangan')) {
+                  switchTab('revenue');
+                  return;
+                }
+                if (path.startsWith('/admin/iklan')) {
+                  switchTab('ads');
+                  return;
+                }
+                onNavigate(path);
+              }}
+              buttonClassName="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-[#EAECF0] bg-white text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB] transition-colors cursor-pointer"
+            />
 
             <button
               type="button"
@@ -2570,41 +2672,112 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </button>
                     </div>
 
-                    <div className="p-4 sm:p-5 border-b border-[#EAECF0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-                        <div className="relative flex-1 max-w-sm">
-                          <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
-                          <input
-                            type="text"
-                            placeholder="Cari judul atau penulis..."
-                            value={articleSearch}
-                            onChange={(e) => setArticleSearch(e.target.value)}
-                            className="w-full min-h-[42px] pl-9 pr-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#101828] focus:bg-white rounded-xl outline-none"
-                          />
+                    <div className="p-4 sm:p-5 border-b border-[#EAECF0] space-y-3">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                          <div className="relative flex-1 min-w-[200px] max-w-sm">
+                            <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              placeholder="Cari judul atau penulis..."
+                              value={articleSearch}
+                              onChange={(e) => setArticleSearch(e.target.value)}
+                              className="w-full min-h-[40px] pl-9 pr-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#101828] focus:bg-white rounded-xl outline-none"
+                            />
+                          </div>
+                          <select
+                            value={articleCategoryFilter}
+                            onChange={(e) => setArticleCategoryFilter(e.target.value)}
+                            aria-label="Filter kategori artikel"
+                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
+                          >
+                            <option value="all">Semua Kategori</option>
+                            {categoryNames.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={articlePeriodFilter}
+                            onChange={(e) =>
+                              setArticlePeriodFilter(
+                                e.target.value as 'all' | 'today' | '7d' | 'this_month' | 'last_month' | '3m'
+                              )
+                            }
+                            aria-label="Filter periode tanggal artikel"
+                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
+                          >
+                            <option value="all">Semua Waktu</option>
+                            <option value="today">Hari Ini</option>
+                            <option value="7d">7 Hari Terakhir</option>
+                            <option value="this_month">Bulan Ini</option>
+                            <option value="last_month">Bulan Kemarin</option>
+                            <option value="3m">3 Bulan Terakhir</option>
+                          </select>
+                          <select
+                            value={articleAccessFilter}
+                            onChange={(e) =>
+                              setArticleAccessFilter(e.target.value as 'all' | 'free' | 'paid')
+                            }
+                            aria-label="Filter tipe akses artikel"
+                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
+                          >
+                            <option value="all">Semua Akses</option>
+                            <option value="free">Gratis</option>
+                            <option value="paid">Berbayar</option>
+                          </select>
+                          <select
+                            value={articleSortBy}
+                            onChange={(e) =>
+                              setArticleSortBy(
+                                e.target.value as 'newest' | 'oldest' | 'most_viewed' | 'most_liked' | 'title_asc'
+                              )
+                            }
+                            aria-label="Urutkan artikel"
+                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
+                          >
+                            <option value="newest">Terbaru</option>
+                            <option value="oldest">Terlama</option>
+                            <option value="most_viewed">Views Terbanyak</option>
+                            <option value="most_liked">Likes Terbanyak</option>
+                            <option value="title_asc">Judul A–Z</option>
+                          </select>
                         </div>
-                        <select
-                          value={articleCategoryFilter}
-                          onChange={(e) => setArticleCategoryFilter(e.target.value)}
-                          aria-label="Filter kategori artikel"
-                          className="min-h-[42px] px-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
-                        >
-                          <option value="all">Semua Kategori</option>
-                          {categoryNames.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
 
-                      <button
-                        type="button"
-                        onClick={openCreateArticleEditor}
-                        className="sm:hidden min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold transition-colors cursor-pointer shrink-0"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>Tulis Artikel</span>
-                      </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {(articleSearch ||
+                            articleCategoryFilter !== 'all' ||
+                            articlePeriodFilter !== 'all' ||
+                            articleAccessFilter !== 'all' ||
+                            articleSortBy !== 'newest') && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setArticleSearch('');
+                                setArticleCategoryFilter('all');
+                                setArticlePeriodFilter('all');
+                                setArticleAccessFilter('all');
+                                setArticleSortBy('newest');
+                              }}
+                              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={openCreateArticleEditor}
+                            className="sm:hidden min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold transition-colors cursor-pointer shrink-0"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>Tulis Artikel</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="text-xs text-[#667085]">
+                        Menampilkan <strong className="text-[#101828]">{filteredArticles.length}</strong> artikel
+                      </div>
                     </div>
 
                     {filteredArticles.length === 0 ? (
@@ -2613,14 +2786,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           Tidak ada artikel ditemukan
                         </p>
                         <p className="text-xs text-[#667085]">
-                          Coba ubah filter kategori atau buat artikel baru.
+                          Coba ubah filter pencarian, kategori, atau periode waktu.
                         </p>
-                        {(articleSearch || articleCategoryFilter !== 'all') && (
+                        {(articleSearch ||
+                          articleCategoryFilter !== 'all' ||
+                          articlePeriodFilter !== 'all' ||
+                          articleAccessFilter !== 'all') && (
                           <button
                             type="button"
                             onClick={() => {
                               setArticleSearch('');
                               setArticleCategoryFilter('all');
+                              setArticlePeriodFilter('all');
+                              setArticleAccessFilter('all');
+                              setArticleSortBy('newest');
                             }}
                             className="mt-2 inline-flex items-center px-3.5 py-1.5 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] hover:bg-[#F9FAFB] cursor-pointer"
                           >
@@ -2729,34 +2908,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     )}
                                   </p>
                                   {rejectingArticleId === art.id && (
-                                    <div className="mt-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                                      <input
-                                        type="text"
-                                        value={rejectNote}
-                                        onChange={(e) => setRejectNote(e.target.value)}
-                                        placeholder="Alasan penolakan (opsional)..."
-                                        className="flex-1 min-h-[36px] px-3 py-1.5 text-xs border border-[#D0D5DD] rounded-lg outline-none focus:border-[#101828]"
-                                      />
-                                      <div className="flex items-center gap-1.5">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleReviewArticle(art.id, 'rejected', rejectNote)
-                                          }
-                                          className="min-h-[36px] px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
-                                        >
-                                          Konfirmasi Tolak
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setRejectingArticleId(null);
-                                            setRejectNote('');
-                                          }}
-                                          className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] cursor-pointer"
-                                        >
-                                          Batal
-                                        </button>
+                                    <div className="mt-2.5 p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {REJECT_REASON_PRESETS.map((preset) => (
+                                          <button
+                                            key={preset}
+                                            type="button"
+                                            onClick={() => setRejectNote(preset)}
+                                            className="px-2 py-0.5 rounded-full bg-white border border-rose-200 hover:border-rose-400 text-[11px] font-medium text-rose-800 cursor-pointer"
+                                          >
+                                            {preset}
+                                          </button>
+                                        ))}
+                                      </div>
+                                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                                        <input
+                                          type="text"
+                                          value={rejectNote}
+                                          onChange={(e) => setRejectNote(e.target.value)}
+                                          placeholder="Tulis alasan penolakan artikel (wajib diisi)..."
+                                          className="flex-1 min-h-[36px] px-3 py-1.5 text-xs bg-white border border-rose-200 rounded-lg outline-none focus:border-rose-500"
+                                        />
+                                        <div className="flex items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            disabled={!rejectNote.trim()}
+                                            onClick={() =>
+                                              handleReviewArticle(art.id, 'rejected', rejectNote)
+                                            }
+                                            className="min-h-[36px] px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                                          >
+                                            Konfirmasi Tolak
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setRejectingArticleId(null);
+                                              setRejectNote('');
+                                            }}
+                                            className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#344054] cursor-pointer"
+                                          >
+                                            Batal
+                                          </button>
+                                        </div>
                                       </div>
                                     </div>
                                   )}
@@ -2791,17 +2985,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   </button>
                                 )}
 
-                                {(!art.status || art.status === 'published') && (
-                                  <button
-                                    type="button"
-                                    onClick={() => onNavigate(`/article/${art.slug}`)}
-                                    className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB] cursor-pointer"
-                                    title="Lihat Artikel"
-                                    aria-label={`Lihat artikel ${art.title}`}
-                                  >
-                                    <ExternalLink className="w-4 h-4" />
-                                  </button>
-                                )}
+                                  {(!art.status || art.status === 'published') && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onNavigate(`/${art.slug}/`)}
+                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB] cursor-pointer"
+                                      title="Lihat Artikel"
+                                      aria-label={`Lihat artikel ${art.title}`}
+                                    >
+                                      <ExternalLink className="w-4 h-4" />
+                                    </button>
+                                  )}
 
                                 <button
                                   type="button"
@@ -2868,16 +3062,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     })}
                   </div>
 
-                  <div className="p-4 sm:p-5 border-b border-[#EAECF0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="relative flex-1 max-w-sm">
-                      <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        placeholder="Cari judul atau nama pembaca..."
-                        value={moderationSearch}
-                        onChange={(e) => setModerationSearch(e.target.value)}
-                        className="w-full min-h-[42px] pl-9 pr-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#101828] focus:bg-white rounded-xl outline-none"
-                      />
+                  <div className="p-4 sm:p-5 border-b border-[#EAECF0] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                      <div className="relative flex-1 min-w-[200px] max-w-sm">
+                        <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          placeholder="Cari judul atau nama pembaca..."
+                          value={moderationSearch}
+                          onChange={(e) => setModerationSearch(e.target.value)}
+                          className="w-full min-h-[40px] pl-9 pr-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#101828] focus:bg-white rounded-xl outline-none"
+                        />
+                      </div>
+                      <select
+                        value={moderationPeriodFilter}
+                        onChange={(e) =>
+                          setModerationPeriodFilter(
+                            e.target.value as 'all' | 'today' | '7d' | 'this_month' | 'last_month' | '3m'
+                          )
+                        }
+                        aria-label="Filter periode kiriman"
+                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
+                      >
+                        <option value="all">Semua Waktu</option>
+                        <option value="today">Hari Ini</option>
+                        <option value="7d">7 Hari Terakhir</option>
+                        <option value="this_month">Bulan Ini</option>
+                        <option value="last_month">Bulan Kemarin</option>
+                        <option value="3m">3 Bulan Terakhir</option>
+                      </select>
+                      <select
+                        value={moderationSortBy}
+                        onChange={(e) => setModerationSortBy(e.target.value as 'newest' | 'oldest')}
+                        aria-label="Urutkan kiriman"
+                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
+                      >
+                        <option value="newest">Terbaru</option>
+                        <option value="oldest">Terlama</option>
+                      </select>
                     </div>
                     <span className="text-xs text-[#667085]">
                       Kiriman artikel dari Pembaca otomatis masuk ke antrean ini sebelum tampil di publik.
@@ -3002,32 +3224,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
 
                             {rejectingArticleId === art.id && (
-                              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-                                <input
-                                  type="text"
-                                  value={rejectNote}
-                                  onChange={(e) => setRejectNote(e.target.value)}
-                                  placeholder="Alasan penolakan untuk pembaca (opsional)..."
-                                  className="flex-1 min-h-[38px] px-3 py-1.5 text-xs border border-[#D0D5DD] rounded-lg outline-none focus:border-[#101828]"
-                                />
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleReviewArticle(art.id, 'rejected', rejectNote)}
-                                    className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
-                                  >
-                                    Konfirmasi Tolak
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setRejectingArticleId(null);
-                                      setRejectNote('');
-                                    }}
-                                    className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] cursor-pointer"
-                                  >
-                                    Batal
-                                  </button>
+                              <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
+                                <div className="flex flex-wrap gap-1.5">
+                                  {REJECT_REASON_PRESETS.map((preset) => (
+                                    <button
+                                      key={preset}
+                                      type="button"
+                                      onClick={() => setRejectNote(preset)}
+                                      className="px-2 py-0.5 rounded-full bg-white border border-rose-200 hover:border-rose-400 text-[11px] font-medium text-rose-800 cursor-pointer"
+                                    >
+                                      {preset}
+                                    </button>
+                                  ))}
+                                </div>
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                                  <input
+                                    type="text"
+                                    value={rejectNote}
+                                    onChange={(e) => setRejectNote(e.target.value)}
+                                    placeholder="Tulis alasan penolakan untuk penulis (wajib diisi)..."
+                                    className="flex-1 min-h-[38px] px-3 py-1.5 text-xs bg-white border border-rose-200 rounded-lg outline-none focus:border-rose-500"
+                                  />
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={!rejectNote.trim()}
+                                      onClick={() => handleReviewArticle(art.id, 'rejected', rejectNote)}
+                                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                                    >
+                                      Konfirmasi Tolak
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setRejectingArticleId(null);
+                                        setRejectNote('');
+                                      }}
+                                      className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#344054] cursor-pointer"
+                                    >
+                                      Batal
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
                             )}
@@ -3444,7 +3681,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       </button>
 
                                       <a
-                                        href={`/article/${part.slug}`}
+                                        href={`/${part.slug}/`}
                                         target="_blank"
                                         rel="noreferrer"
                                         className="min-h-[34px] w-[34px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-[#101828] hover:bg-[#F2F4F7]"

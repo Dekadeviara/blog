@@ -35,6 +35,35 @@ func isAdWithinScheduleAndQuota(ad model.AdBanner, now time.Time) bool {
 	return true
 }
 
+func expandSponsorAreaPlacements(spPlace string) []string {
+	switch strings.ToLower(strings.TrimSpace(spPlace)) {
+	case "article_all":
+		return []string{
+			"in-article", "sidebar",
+			"article_top", "article_middle", "article_bottom",
+			"article_sidebar_top", "article_sidebar_middle", "article_sidebar_bottom",
+		}
+	case "landing_all":
+		return []string{"landing_top_leaderboard", "landing_below_hero", "landing_between_grid"}
+	case "popup_all":
+		return []string{"landing_popup", "bottom_sticky", "desktop_floating_corner"}
+	case "", "all", "both":
+		return []string{
+			"landing_top_leaderboard", "landing_below_hero", "landing_between_grid",
+			"in-article", "sidebar",
+			"article_top", "article_bottom",
+			"article_sidebar_top", "article_sidebar_bottom",
+			"landing_popup", "bottom_sticky", "desktop_floating_corner",
+		}
+	case "in-article":
+		return []string{"in-article"}
+	case "sidebar":
+		return []string{"sidebar"}
+	default:
+		return []string{strings.ToLower(strings.TrimSpace(spPlace))}
+	}
+}
+
 func matchesServePlacement(placements []string, target string) (string, bool) {
 	t := strings.ToLower(strings.TrimSpace(target))
 	if t == "" {
@@ -223,19 +252,7 @@ func (h *APIHandler) ListActiveAds(w http.ResponseWriter, r *http.Request) {
 	}
 	if sponsorAds, spErr := h.store.ListSponsorAds(true); spErr == nil {
 		for _, sp := range sponsorAds {
-			spPlace := strings.ToLower(strings.TrimSpace(sp.Placement))
-			var targetPlacements []string
-			switch spPlace {
-			case "", "all", "both":
-				// Package "all" serves via rotated InArticleAd & SidebarAd slots instead of repeating across all 4 static banners
-				targetPlacements = []string{"in-article", "sidebar"}
-			case "in-article":
-				targetPlacements = []string{"in-article"}
-			case "sidebar":
-				targetPlacements = []string{"sidebar"}
-			default:
-				targetPlacements = []string{spPlace}
-			}
+			targetPlacements := expandSponsorAreaPlacements(sp.Placement)
 			banner := sponsorAdToBanner(sp, targetPlacements)
 			if !isAdWithinScheduleAndQuota(banner, now) {
 				continue
@@ -295,15 +312,8 @@ func (h *APIHandler) ServeAd(w http.ResponseWriter, r *http.Request) {
 	// Gabungkan iklan sponsor berbayar aktif (`ads` table) ke dalam engine rotasi yang sama
 	if sponsorAds, spErr := h.store.ListSponsorAds(true); spErr == nil {
 		for _, sp := range sponsorAds {
-			spPlace := strings.ToLower(strings.TrimSpace(sp.Placement))
-			resolvedP := placement
-			matched := spPlace == "all" || spPlace == "both" || spPlace == ""
-			if !matched {
-				if rp, ok := matchesServePlacement([]string{spPlace}, placement); ok {
-					matched = true
-					resolvedP = rp
-				}
-			}
+			expanded := expandSponsorAreaPlacements(sp.Placement)
+			resolvedP, matched := matchesServePlacement(expanded, placement)
 			if !matched {
 				continue
 			}

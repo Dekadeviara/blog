@@ -73,13 +73,23 @@ export function useReadingQuota(isAuthenticated: boolean) {
   }, [refreshPaywallSettings]);
 
   const isQuotaExceededForSlug = useCallback(
-    (slug: string, overrideSettings?: PaywallSettings, currentHistory?: string[]): boolean => {
+    (
+      slug: string,
+      overrideSettings?: PaywallSettings,
+      currentHistory?: string[],
+      options?: { ignoreAlreadyRead?: boolean }
+    ): boolean => {
       if (isAuthenticated) return false;
       const settings = overrideSettings || paywallSettings;
       if (!settings.enabled) return false;
       if (settings.freeLimit <= 0) return true;
-      const history = currentHistory || readSlugs;
-      if (history.includes(slug)) return false;
+      const storedHistory = loadReadHistory();
+      const history = currentHistory
+        ? currentHistory
+        : storedHistory.length >= readSlugs.length
+          ? storedHistory
+          : readSlugs;
+      if (!options?.ignoreAlreadyRead && history.includes(slug)) return false;
       return history.length >= settings.freeLimit;
     },
     [isAuthenticated, paywallSettings, readSlugs]
@@ -89,10 +99,15 @@ export function useReadingQuota(isAuthenticated: boolean) {
     (slug: string) => {
       if (!slug || isAuthenticated) return;
       if (!paywallSettings.enabled || paywallSettings.freeLimit <= 0) return;
+      const latest = loadReadHistory();
+      if (!latest.includes(slug) && latest.length < paywallSettings.freeLimit) {
+        saveReadHistory([...latest, slug]);
+      }
       setReadSlugs((prev) => {
-        if (prev.includes(slug)) return prev;
-        if (prev.length >= paywallSettings.freeLimit) return prev;
-        const next = [...prev, slug];
+        const base = latest.length >= prev.length ? latest : prev;
+        if (base.includes(slug)) return base;
+        if (base.length >= paywallSettings.freeLimit) return base;
+        const next = [...base, slug];
         saveReadHistory(next);
         return next;
       });

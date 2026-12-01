@@ -101,6 +101,15 @@ type Store interface {
 	GetSiteCMS() (*model.SiteCMSConfig, error)
 	UpdateSiteCMS(cfg model.SiteCMSConfig) (*model.SiteCMSConfig, error)
 	ResetSiteCMS(section string) (*model.SiteCMSConfig, error)
+
+	ListArticleComments(slug string) ([]model.ArticleComment, error)
+	CreateArticleComment(comment model.ArticleComment) (*model.ArticleComment, error)
+	DeleteArticleComment(id, requesterID string, isAdmin bool) error
+
+	CreateNotification(n model.Notification) error
+	ListUserNotifications(userID string, limit int) ([]model.Notification, int, error)
+	MarkNotificationRead(userID, notifID string) error
+	MarkAllNotificationsRead(userID string) error
 }
 
 type userRecord struct {
@@ -181,6 +190,8 @@ type FileStore struct {
 	articleLikesPath      string
 	revenueSharePath      string
 	siteCMSPath           string
+	commentsPath          string
+	notificationsPath     string
 	articles              []model.Article
 	users                 []model.User
 	subscribers           []model.Subscriber
@@ -190,9 +201,11 @@ type FileStore struct {
 	sponsorAds            []model.SponsorAd
 	sponsorAdPackages     []model.SponsorAdPackage
 	membershipPlans       []model.MembershipPlan
-	membershipOrders     []model.MembershipOrder
-	articleLikes         map[string]map[string]bool
-	heroSettings         model.HeroBannerSettings
+	membershipOrders      []model.MembershipOrder
+	articleLikes          map[string]map[string]bool
+	comments              []model.ArticleComment
+	notifications         []model.Notification
+	heroSettings          model.HeroBannerSettings
 	paywallSettings      model.PaywallSettings
 	midtransSettings     model.MidtransSettings
 	adRotationMode       string
@@ -293,6 +306,8 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		articleLikesPath:     filepath.Join(dir, "article_likes.json"),
 		revenueSharePath:     filepath.Join(dir, "revenue_share.json"),
 		siteCMSPath:          filepath.Join(dir, "site_cms.json"),
+		commentsPath:         filepath.Join(dir, "article_comments.json"),
+		notificationsPath:    filepath.Join(dir, "notifications.json"),
 		articles:             []model.Article{},
 		users:                []model.User{},
 		subscribers:          []model.Subscriber{},
@@ -304,6 +319,8 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		membershipPlans:      DefaultMembershipPlans(),
 		membershipOrders:     []model.MembershipOrder{},
 		articleLikes:         make(map[string]map[string]bool),
+		comments:             []model.ArticleComment{},
+		notifications:        []model.Notification{},
 		heroSettings:         defaultHeroSettings(),
 		paywallSettings:      defaultPaywallSettings(),
 		midtransSettings:     defaultMidtransSettings(),
@@ -489,6 +506,14 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		if err := json.Unmarshal(data, &loaded); err == nil {
 			fs.siteCMS = NormalizeSiteCMSConfig(loaded)
 		}
+	}
+
+	if data, err := os.ReadFile(fs.commentsPath); err == nil {
+		_ = json.Unmarshal(data, &fs.comments)
+	}
+
+	if data, err := os.ReadFile(fs.notificationsPath); err == nil {
+		_ = json.Unmarshal(data, &fs.notifications)
 	}
 
 	return fs, nil
