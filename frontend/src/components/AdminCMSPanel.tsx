@@ -954,7 +954,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
               {/* Live Browser Tab Pill */}
               <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-white border border-[#EAECF0] max-w-[260px] min-w-0 shadow-2xs">
                 <img
-                  src={draft.brand.faviconUrl || '/polindra.png'}
+                  src={draft.brand.faviconUrl || '/adt-icon-192.png'}
                   alt="Favicon"
                   className="w-3.5 h-3.5 object-contain shrink-0"
                 />
@@ -978,14 +978,14 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                     <div className="h-[68px] px-4 border-b border-[#EAECF0] flex items-center gap-2.5">
                       {draft.brand.logoMode === 'wide' ? (
                         <img
-                          src={draft.brand.logoUrl || '/polindra.png'}
+                          src={draft.brand.logoUrl || '/adt-icon-192.png'}
                           alt={draft.brand.siteName}
                           className="h-9 w-auto max-w-[180px] object-contain shrink-0"
                         />
                       ) : (
                         <>
                           <img
-                            src={draft.brand.logoUrl || '/polindra.png'}
+                            src={draft.brand.logoUrl || '/adt-icon-192.png'}
                             alt={draft.brand.siteName}
                             className="h-8 w-auto max-w-[120px] object-contain shrink-0"
                           />
@@ -1057,7 +1057,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
           <div className="h-14 px-4 sm:px-6 bg-white border-b border-[#EAECF0] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
-                src={draft.brand.faviconUrl || '/polindra.png'}
+                src={draft.brand.faviconUrl || '/adt-icon-192.png'}
                 alt="Favicon"
                 className="w-4 h-4 object-contain shrink-0"
               />

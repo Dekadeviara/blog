@@ -26,7 +26,10 @@ import { Footer } from './components/Footer';
 import { InfoPage, INFO_PAGES } from './components/InfoPage';
 import { ProfilePage } from './components/ProfilePage';
 import { ReadingQuotaBadge } from './components/ReadingQuotaBadge';
-import { ShortcutPromptBanner } from './components/ShortcutPromptBanner';
+import {
+  ShortcutPromptBanner,
+  shouldSuppressShortcutPrompt,
+} from './components/ShortcutPromptBanner';
 import { AdminSettingsModal } from './components/AdminSettingsModal';
 import { ApplyAdModal } from './components/ApplyAdModal';
 import { AdReportModal } from './components/AdReportModal';
@@ -131,6 +134,7 @@ export default function App() {
       <AppContent
         siteCMS={siteCMS}
         previewRoute={previewRoute}
+        isCmsPreview={isCmsPreview}
         onCMSUpdated={(next) => {
           if (next) saveAndSetCMS(next);
           else void fetchSiteCMS();
@@ -143,10 +147,12 @@ export default function App() {
 function AppContent({
   siteCMS,
   previewRoute,
+  isCmsPreview = false,
   onCMSUpdated,
 }: {
   siteCMS: SiteCMSConfig;
   previewRoute?: string | null;
+  isCmsPreview?: boolean;
   onCMSUpdated: (next?: SiteCMSConfig) => void;
 }) {
   const [currentRoute, setCurrentRoute] = useState<string>(() => window.location.pathname);
@@ -196,6 +202,9 @@ function AppContent({
   const [applyAdOpen, setApplyAdOpen] = useState(false);
   const [adminAdManagerOpen, setAdminAdManagerOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [landingPopupVisible, setLandingPopupVisible] = useState(false);
+  const [bottomStickyAdVisible, setBottomStickyAdVisible] = useState(false);
+  const [shortcutTurnDone, setShortcutTurnDone] = useState(false);
   const [adReportOpen, setAdReportOpen] = useState(
     () => typeof window !== 'undefined' && window.location.pathname.startsWith('/sponsor/report')
   );
@@ -1437,43 +1446,65 @@ function AppContent({
         )}
       </main>
 
-      {!(currentRoute === '/write' || currentRoute.startsWith('/write')) && (
-        <>
-          {!activeArticleSlug && infoPageSlug === null && <LandingPopupAd ads={visibleAds} />}
-          {activeArticleSlug && activeArticle && (
-            <ArticleFloatingAd
-              ads={visibleAds}
-              category={activeArticle.category}
-              articleSlug={activeArticle.slug}
-            />
-          )}
-          <DesktopFloatingAd ads={visibleAds} />
-          <BottomStickyAd
-            ads={visibleAds}
-            category={activeArticle?.category}
-            articleSlug={activeArticle?.slug}
-          />
-          {!currentUser &&
+      {!(currentRoute === '/write' || currentRoute.startsWith('/write')) &&
+        (() => {
+          const isHomeFeedView =
+            currentRoute === '/' && !activeArticleSlug && infoPageSlug === null && !isCmsPreview;
+          const shortcutEligibleOnHome =
+            isHomeFeedView && !shortcutTurnDone && !shouldSuppressShortcutPrompt();
+          const hasBlockingModalOnPublic =
+            landingPopupVisible ||
+            paywallModalOpen ||
+            applyAdOpen ||
+            upgradeModalOpen ||
+            adReportOpen;
+          const showReadingQuotaBadge =
+            !currentUser &&
             paywallEnabled &&
             settingsLoaded &&
-            (activeArticleSlug ? Boolean(activeArticle && !activeArticle.isLocked) : usedCount > 0) && (
-              <ReadingQuotaBadge
-                usedCount={usedCount}
-                remaining={remainingQuota}
-                freeLimit={freeLimit}
-                onRegister={() => navigate('/register')}
-                onLogin={() => navigate('/login')}
+            !hasBlockingModalOnPublic &&
+            !shortcutEligibleOnHome &&
+            (activeArticleSlug ? Boolean(activeArticle && !activeArticle.isLocked) : usedCount > 0);
+
+          return (
+            <>
+              {!activeArticleSlug && infoPageSlug === null && (
+                <LandingPopupAd ads={visibleAds} onVisibilityChange={setLandingPopupVisible} />
+              )}
+              {activeArticleSlug && activeArticle && (
+                <ArticleFloatingAd
+                  ads={visibleAds}
+                  category={activeArticle.category}
+                  articleSlug={activeArticle.slug}
+                />
+              )}
+              <DesktopFloatingAd ads={visibleAds} />
+              <BottomStickyAd
+                ads={visibleAds}
+                category={activeArticle?.category}
+                articleSlug={activeArticle?.slug}
+                onVisibilityChange={setBottomStickyAdVisible}
               />
-            )}
-          <ShortcutPromptBanner
-            visibleOnRoute={currentRoute === '/' && !activeArticleSlug}
-            liftForBottomBar={
-              Boolean(pickAdForSlot(visibleAds, 'bottom_sticky')) ||
-              (!currentUser && paywallEnabled && settingsLoaded && usedCount > 0)
-            }
-          />
-        </>
-      )}
+              {showReadingQuotaBadge && (
+                <ReadingQuotaBadge
+                  key={activeArticleSlug || 'home'}
+                  usedCount={usedCount}
+                  remaining={remainingQuota}
+                  freeLimit={freeLimit}
+                  liftForBottomBar={bottomStickyAdVisible}
+                  onRegister={() => navigate('/register')}
+                  onLogin={() => navigate('/login')}
+                />
+              )}
+              <ShortcutPromptBanner
+                visibleOnRoute={isHomeFeedView}
+                blockedByModal={hasBlockingModalOnPublic}
+                liftForBottomBar={bottomStickyAdVisible}
+                onTurnFinished={() => setShortcutTurnDone(true)}
+              />
+            </>
+          );
+        })()}
 
       <AdminSettingsModal
         isOpen={paywallModalOpen}

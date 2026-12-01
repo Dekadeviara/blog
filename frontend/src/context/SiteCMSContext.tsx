@@ -5,9 +5,9 @@ export const DEFAULT_SITE_CMS: SiteCMSConfig = {
   brand: {
     siteName: 'ADT Blog',
     siteTagline: 'Publikasi & Inovasi',
-    logoUrl: '/polindra.png',
+    logoUrl: '/adt-icon-192.png',
     logoMode: 'icon_text',
-    faviconUrl: '/polindra.png',
+    faviconUrl: '/adt-icon-192.png',
     sidebarTitle: 'ADT Blog',
     titleSuffix: '— ADT Blog',
     copyrightText: 'Copyright © 2026 ADT Blog. All rights reserved.',

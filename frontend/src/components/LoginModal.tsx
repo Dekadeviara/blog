@@ -61,7 +61,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           {/* Top Badge: Brand Pill */}
           <div className="relative z-10 p-6 sm:p-8 flex items-center justify-between">
             <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/30 backdrop-blur-md border border-white/20 text-white text-xs font-semibold shadow-xs">
-              <img src={cms.brand.faviconUrl || cms.brand.logoUrl || '/polindra.png'} alt="Logo" className="w-4 h-4 object-contain" />
+              <img src={cms.brand.faviconUrl || cms.brand.logoUrl || '/adt-icon-192.png'} alt="Logo" className="w-4 h-4 object-contain" />
               <span>{cms.brand.siteName}</span>
             </div>
           </div>
@@ -89,7 +89,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2.5">
               <img
-                src={cms.brand.logoUrl || '/polindra.png'}
+                src={cms.brand.logoUrl || '/adt-icon-192.png'}
                 alt={cms.brand.siteName}
                 className={
                   cms.brand.logoMode === 'wide'

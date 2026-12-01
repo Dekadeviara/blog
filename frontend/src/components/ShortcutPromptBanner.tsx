@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Bookmark, Smartphone, Share, X, Check } from 'lucide-react';
 import { useSiteCMS } from '../context/SiteCMSContext';
 
@@ -9,10 +9,13 @@ interface BeforeInstallPromptEvent extends Event {
 
 interface ShortcutPromptBannerProps {
   visibleOnRoute: boolean;
+  blockedByModal?: boolean;
   liftForBottomBar?: boolean;
+  onTurnFinished?: () => void;
 }
 
 const STORAGE_KEY = 'adt_shortcut_prompt_v1';
+const SESSION_SEEN_KEY = 'adt_shortcut_prompt_session_v1';
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 
 function isStandaloneMode(): boolean {
@@ -33,10 +36,20 @@ function isMacOS(): boolean {
   return /mac/i.test(window.navigator.platform || window.navigator.userAgent);
 }
 
-function shouldSuppressPrompt(): boolean {
+function markSessionSeen(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(SESSION_SEEN_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function shouldSuppressShortcutPrompt(): boolean {
   if (typeof window === 'undefined') return true;
   if (isStandaloneMode()) return true;
   try {
+    if (window.sessionStorage.getItem(SESSION_SEEN_KEY) === '1') return true;
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return false;
     if (raw === 'done') return true;
@@ -50,12 +63,17 @@ function shouldSuppressPrompt(): boolean {
 
 export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
   visibleOnRoute,
+  blockedByModal = false,
   liftForBottomBar = false,
+  onTurnFinished,
 }) => {
   const cms = useSiteCMS();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [open, setOpen] = useState(false);
   const [installedNotice, setInstalledNotice] = useState(false);
+  const wasOpenRef = useRef(false);
+  const onTurnFinishedRef = useRef(onTurnFinished);
+  onTurnFinishedRef.current = onTurnFinished;
 
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {
@@ -65,12 +83,17 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
     const handleAppInstalled = () => {
       setDeferredPrompt(null);
       setInstalledNotice(true);
+      markSessionSeen();
       try {
         window.localStorage.setItem(STORAGE_KEY, 'done');
       } catch {
         // ignore
       }
-      window.setTimeout(() => setOpen(false), 1800);
+      window.setTimeout(() => {
+        wasOpenRef.current = false;
+        setOpen(false);
+        onTurnFinishedRef.current?.();
+      }, 1800);
     };
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     window.addEventListener('appinstalled', handleAppInstalled);
@@ -81,17 +104,32 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!visibleOnRoute || shouldSuppressPrompt()) {
+    if (!visibleOnRoute) {
+      if (wasOpenRef.current) {
+        // Auto-close when the user navigates into an article/page and avoid re-prompting in this session
+        markSessionSeen();
+        wasOpenRef.current = false;
+        setOpen(false);
+        onTurnFinishedRef.current?.();
+      } else {
+        setOpen(false);
+      }
+      return;
+    }
+
+    if (blockedByModal || shouldSuppressShortcutPrompt()) {
       setOpen(false);
       return;
     }
+
     const timer = window.setTimeout(() => {
-      if (!shouldSuppressPrompt()) {
+      if (!shouldSuppressShortcutPrompt()) {
+        wasOpenRef.current = true;
         setOpen(true);
       }
     }, 1800);
     return () => window.clearTimeout(timer);
-  }, [visibleOnRoute]);
+  }, [visibleOnRoute, blockedByModal]);
 
   if (!visibleOnRoute || !open) return null;
 
@@ -100,21 +138,27 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
   const shortcutKey = mac ? '⌘ + D' : 'Ctrl + D';
 
   const handleDismissSnooze = () => {
+    markSessionSeen();
+    wasOpenRef.current = false;
     try {
       window.localStorage.setItem(STORAGE_KEY, String(Date.now() + SNOOZE_MS));
     } catch {
       // ignore
     }
     setOpen(false);
+    onTurnFinishedRef.current?.();
   };
 
   const handleMarkDone = () => {
+    markSessionSeen();
+    wasOpenRef.current = false;
     try {
       window.localStorage.setItem(STORAGE_KEY, 'done');
     } catch {
       // ignore
     }
     setOpen(false);
+    onTurnFinishedRef.current?.();
   };
 
   const handleInstallClick = async () => {
@@ -137,7 +181,7 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
       role="region"
       aria-label="Pintasan dan Bookmark"
       className={`fixed left-3 right-3 sm:left-4 sm:right-auto sm:max-w-sm z-40 pointer-events-auto animate-in fade-in slide-in-from-bottom-3 duration-300 ${
-        liftForBottomBar ? 'bottom-20 sm:bottom-24' : 'bottom-3 sm:bottom-4'
+        liftForBottomBar ? 'bottom-20 md:bottom-28' : 'bottom-3 sm:bottom-4'
       }`}
     >
       <div className="bg-white/95 backdrop-blur-md border border-[#EAECF0] rounded-2xl shadow-[0_10px_30px_rgba(16,24,40,0.12)] p-3.5 sm:p-4 flex items-start gap-3">

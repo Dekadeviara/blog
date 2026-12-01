@@ -13,9 +13,9 @@ func DefaultSiteCMSConfig() model.SiteCMSConfig {
 		Brand: model.SiteCMSBrand{
 			SiteName:      "ADT Blog",
 			SiteTagline:   "Publikasi & Inovasi",
-			LogoURL:       "/polindra.png",
+			LogoURL:       "/adt-icon-192.png",
 			LogoMode:      "icon_text",
-			FaviconURL:    "/polindra.png",
+			FaviconURL:    "/adt-icon-192.png",
 			SidebarTitle:  "ADT Blog",
 			TitleSuffix:   "— ADT Blog",
 			CopyrightText: "Copyright © 2026 ADT Blog. All rights reserved.",

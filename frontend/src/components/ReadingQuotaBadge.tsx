@@ -5,6 +5,7 @@ interface ReadingQuotaBadgeProps {
   usedCount: number;
   remaining: number;
   freeLimit: number;
+  liftForBottomBar?: boolean;
   onRegister: () => void;
   onLogin: () => void;
 }
@@ -13,6 +14,7 @@ export const ReadingQuotaBadge: React.FC<ReadingQuotaBadgeProps> = ({
   usedCount,
   remaining,
   freeLimit,
+  liftForBottomBar = false,
   onRegister,
   onLogin,
 }) => {
@@ -27,7 +29,9 @@ export const ReadingQuotaBadge: React.FC<ReadingQuotaBadgeProps> = ({
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-auto sm:max-w-md z-40 pointer-events-auto animate-in fade-in slide-in-from-bottom-3 duration-300"
+      className={`fixed left-3 right-3 sm:left-4 sm:right-auto sm:max-w-md z-40 pointer-events-auto animate-in fade-in slide-in-from-bottom-3 duration-300 ${
+        liftForBottomBar ? 'bottom-20 md:bottom-28' : 'bottom-3 sm:bottom-4'
+      }`}
     >
       <div className="bg-white/95 backdrop-blur-md border border-[#EAECF0] rounded-xl sm:rounded-2xl shadow-[0_8px_28px_rgba(16,24,40,0.12)] px-3 py-2.5 sm:px-4 sm:py-3.5 flex items-start gap-2.5 sm:gap-3">
         {isLastFree ? (

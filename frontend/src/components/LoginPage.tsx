@@ -266,7 +266,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
               title="Kembali ke Beranda Blog"
             >
               <img 
-                src={cms.brand.logoUrl || '/polindra.png'} 
+                src={cms.brand.logoUrl || '/adt-icon-192.png'} 
                 alt={cms.brand.siteName} 
                 className={`${
                   cms.brand.logoMode === 'wide'

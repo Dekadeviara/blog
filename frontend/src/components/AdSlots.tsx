@@ -157,6 +157,7 @@ interface FloatingOverlayProps {
   placement: AdPlacement;
   articleSlug?: string;
   isPopupMode: boolean;
+  onVisibilityChange?: (visible: boolean) => void;
 }
 
 const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
@@ -164,11 +165,21 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
   placement,
   articleSlug = '',
   isPopupMode,
+  onVisibilityChange,
 }) => {
   const [visible, setVisible] = useState(false);
   const [recheckTick, setRecheckTick] = useState(0);
   const trackedRef = useRef<string>('');
   const repeatTimerRef = useRef<number | null>(null);
+  const onVisibilityChangeRef = useRef(onVisibilityChange);
+  onVisibilityChangeRef.current = onVisibilityChange;
+
+  useEffect(() => {
+    onVisibilityChangeRef.current?.(Boolean(ad && visible && isPopupMode));
+    return () => {
+      onVisibilityChangeRef.current?.(false);
+    };
+  }, [ad, visible, isPopupMode]);
 
   const scheduleRepeatWakeup = (delayMs: number) => {
     if (repeatTimerRef.current !== null) {
@@ -376,9 +387,10 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
 interface LandingPopupAdProps {
   ads: AdBanner[];
   onForceClose?: () => void;
+  onVisibilityChange?: (visible: boolean) => void;
 }
 
-export const LandingPopupAd: React.FC<LandingPopupAdProps> = ({ ads }) => {
+export const LandingPopupAd: React.FC<LandingPopupAdProps> = ({ ads, onVisibilityChange }) => {
   const popupAd =
     pickAdForSlot(ads, 'landing_popup') ||
     ads.find(
@@ -395,7 +407,14 @@ export const LandingPopupAd: React.FC<LandingPopupAdProps> = ({ ads }) => {
 
   const isStrictPopup = Boolean(popupAd?.placements.includes('landing_popup'));
 
-  return <FloatingAdOverlay ad={popupAd} placement={placement} isPopupMode={isStrictPopup} />;
+  return (
+    <FloatingAdOverlay
+      ad={popupAd}
+      placement={placement}
+      isPopupMode={isStrictPopup}
+      onVisibilityChange={onVisibilityChange}
+    />
+  );
 };
 
 interface ArticleFloatingAdProps {
@@ -621,12 +640,14 @@ interface BottomStickyAdProps {
   ads: AdBanner[];
   category?: string;
   articleSlug?: string;
+  onVisibilityChange?: (visible: boolean) => void;
 }
 
 export const BottomStickyAd: React.FC<BottomStickyAdProps> = ({
   ads,
   category,
   articleSlug = '',
+  onVisibilityChange,
 }) => {
   const ad = ads.find((item) => {
     if (!item.isActive || item.useCustomPosition) return false;
@@ -641,6 +662,15 @@ export const BottomStickyAd: React.FC<BottomStickyAdProps> = ({
   const [recheckTick, setRecheckTick] = useState(0);
   const sentRef = useRef<string>('');
   const timerRef = useRef<number | null>(null);
+  const onVisibilityChangeRef = useRef(onVisibilityChange);
+  onVisibilityChangeRef.current = onVisibilityChange;
+
+  useEffect(() => {
+    onVisibilityChangeRef.current?.(Boolean(ad && visible));
+    return () => {
+      onVisibilityChangeRef.current?.(false);
+    };
+  }, [ad, visible]);
 
   useEffect(() => {
     return () => {
