@@ -1224,7 +1224,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           className="flex items-center px-2 min-w-0 cursor-pointer text-left"
         >
           <span className="w-8 h-8 flex items-center justify-center shrink-0">
-            <img src={cms.brand.logoUrl || '/polindra.png'} alt={cms.brand.siteName} className="w-8 h-8 object-contain" />
+            {cms.brand.logoUrl ? (
+              <img src={cms.brand.logoUrl} alt={cms.brand.siteName} className="w-8 h-8 object-contain" />
+            ) : (
+              <span className="w-7 h-7 rounded-lg bg-[#F2F4F7]" />
+            )}
           </span>
           <div
             className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ease-out ${isCollapsed

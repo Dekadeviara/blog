@@ -67,7 +67,11 @@ export const Footer: React.FC<FooterProps> = ({
           <div className="col-span-2 sm:col-span-4 lg:col-span-2 space-y-4 lg:pr-8">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 flex items-center justify-center flex-shrink-0">
-                <img src={cms.brand.logoUrl || '/polindra.png'} alt={cms.brand.siteName} className="w-full h-full object-contain" />
+                {cms.brand.logoUrl ? (
+                  <img src={cms.brand.logoUrl} alt={cms.brand.siteName} className="w-full h-full object-contain" />
+                ) : (
+                  <div className="w-7 h-7 rounded-lg bg-[#F2F4F7]" />
+                )}
               </div>
               <span className="font-bold text-[18px] text-[#101828] tracking-tight">{cms.brand.siteName}</span>
             </div>

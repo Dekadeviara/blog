@@ -259,13 +259,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
           >
             <div className="relative w-8 h-8 flex items-center justify-center flex-shrink-0">
-              <img
-                src={cms.brand.logoUrl || '/polindra.png'}
-                alt={`Logo ${cms.brand.siteName}`}
-                className={`w-full h-full object-contain drop-shadow-xs transition-transform duration-300 ${
-                  isCollapsed ? 'group-hover:rotate-12 group-hover:scale-105' : 'hover:scale-105'
-                }`}
-              />
+              {cms.brand.logoUrl ? (
+                <img
+                  src={cms.brand.logoUrl}
+                  alt={`Logo ${cms.brand.siteName}`}
+                  className={`w-full h-full object-contain drop-shadow-xs transition-transform duration-300 ${
+                    isCollapsed ? 'group-hover:rotate-12 group-hover:scale-105' : 'hover:scale-105'
+                  }`}
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-lg bg-[#F2F4F7]" />
+              )}
             </div>
             <div
               className={`transition-all ease-out overflow-hidden whitespace-nowrap ${
@@ -1010,7 +1014,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 className="flex items-center gap-2 cursor-pointer"
               >
-                <img src={cms.brand.logoUrl || '/polindra.png'} alt={cms.brand.siteName} className="w-6 h-6 object-contain" />
+                {cms.brand.logoUrl ? (
+                  <img src={cms.brand.logoUrl} alt={cms.brand.siteName} className="w-6 h-6 object-contain" />
+                ) : (
+                  <div className="w-6 h-6 rounded-md bg-[#F2F4F7]" />
+                )}
                 <span className="font-bold text-sm tracking-tight text-[#101828]">
                   {cms.brand.sidebarTitle}
                 </span>

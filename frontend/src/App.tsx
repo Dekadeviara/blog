@@ -37,14 +37,44 @@ import { getOrCreateVisitorId } from './utils/visitorId';
 
 const TOKEN_STORAGE_KEY = 'polindra_auth_token';
 const USER_STORAGE_KEY = 'polindra_auth_user';
+const CMS_CACHE_KEY = 'adt_site_cms_v1';
 const ARTICLES_PER_PAGE = 6;
 
+function readInitialSiteCMS(): SiteCMSConfig {
+  try {
+    const raw = localStorage.getItem(CMS_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as SiteCMSConfig;
+      if (parsed && parsed.brand) return parsed;
+    }
+  } catch {
+    // ignore cache read error
+  }
+  return {
+    ...DEFAULT_SITE_CMS,
+    brand: {
+      ...DEFAULT_SITE_CMS.brand,
+      logoUrl: '',
+      faviconUrl: '',
+    },
+  };
+}
+
 export default function App() {
-  const [siteCMS, setSiteCMS] = useState<SiteCMSConfig>(DEFAULT_SITE_CMS);
+  const [siteCMS, setSiteCMS] = useState<SiteCMSConfig>(readInitialSiteCMS);
   const [previewRoute, setPreviewRoute] = useState<string | null>(null);
   const isCmsPreview =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('cmsPreview') === '1';
+
+  const saveAndSetCMS = useCallback((next: SiteCMSConfig) => {
+    setSiteCMS(next);
+    try {
+      localStorage.setItem(CMS_CACHE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, []);
 
   const fetchSiteCMS = useCallback(async () => {
     try {
@@ -52,13 +82,15 @@ export default function App() {
       if (res.ok) {
         const json = await res.json();
         if (json?.data) {
-          setSiteCMS(json.data);
+          saveAndSetCMS(json.data);
+          return;
         }
       }
+      setSiteCMS((prev) => (prev.brand.logoUrl ? prev : DEFAULT_SITE_CMS));
     } catch {
-      // keep default CMS fallback
+      setSiteCMS((prev) => (prev.brand.logoUrl ? prev : DEFAULT_SITE_CMS));
     }
-  }, []);
+  }, [saveAndSetCMS]);
 
   useEffect(() => {
     void fetchSiteCMS();
@@ -99,7 +131,7 @@ export default function App() {
         siteCMS={siteCMS}
         previewRoute={previewRoute}
         onCMSUpdated={(next) => {
-          if (next) setSiteCMS(next);
+          if (next) saveAndSetCMS(next);
           else void fetchSiteCMS();
         }}
       />
