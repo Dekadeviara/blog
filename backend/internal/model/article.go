@@ -471,3 +471,23 @@ type Notification struct {
 	IsRead    bool      `json:"isRead"`
 	CreatedAt time.Time `json:"createdAt"`
 }
+
+type TrafficDayPoint struct {
+	Date          string `json:"date"`
+	Views         int64  `json:"views"`
+	AdImpressions int64  `json:"adImpressions"`
+	AdClicks      int64  `json:"adClicks"`
+}
+
+type TrafficAnalyticsSummary struct {
+	Days            int               `json:"days"`
+	TotalViewsAll   int64             `json:"totalViewsAll"`
+	Views           int64             `json:"views"`
+	PrevViews       int64             `json:"prevViews"`
+	AdImpressions   int64             `json:"adImpressions"`
+	PrevImpressions int64             `json:"prevImpressions"`
+	AdClicks        int64             `json:"adClicks"`
+	PrevClicks      int64             `json:"prevClicks"`
+	Series          []TrafficDayPoint `json:"series"`
+	PrevSeries      []TrafficDayPoint `json:"prevSeries"`
+}

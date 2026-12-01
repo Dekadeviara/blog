@@ -110,6 +110,9 @@ type Store interface {
 	ListUserNotifications(userID string, limit int) ([]model.Notification, int, error)
 	MarkNotificationRead(userID, notifID string) error
 	MarkAllNotificationsRead(userID string) error
+
+	RecordTrafficHit(metric string, delta int64) error
+	GetTrafficAnalytics(days int) (*model.TrafficAnalyticsSummary, error)
 }
 
 type userRecord struct {
@@ -192,6 +195,7 @@ type FileStore struct {
 	siteCMSPath           string
 	commentsPath          string
 	notificationsPath     string
+	trafficDailyPath      string
 	articles              []model.Article
 	users                 []model.User
 	subscribers           []model.Subscriber
@@ -205,6 +209,7 @@ type FileStore struct {
 	articleLikes          map[string]map[string]bool
 	comments              []model.ArticleComment
 	notifications         []model.Notification
+	trafficDaily          map[string]*model.TrafficDayPoint
 	heroSettings          model.HeroBannerSettings
 	paywallSettings      model.PaywallSettings
 	midtransSettings     model.MidtransSettings
@@ -308,6 +313,7 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		siteCMSPath:          filepath.Join(dir, "site_cms.json"),
 		commentsPath:         filepath.Join(dir, "article_comments.json"),
 		notificationsPath:    filepath.Join(dir, "notifications.json"),
+		trafficDailyPath:     filepath.Join(dir, "traffic_daily.json"),
 		articles:             []model.Article{},
 		users:                []model.User{},
 		subscribers:          []model.Subscriber{},
@@ -321,6 +327,7 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		articleLikes:         make(map[string]map[string]bool),
 		comments:             []model.ArticleComment{},
 		notifications:        []model.Notification{},
+		trafficDaily:         make(map[string]*model.TrafficDayPoint),
 		heroSettings:         defaultHeroSettings(),
 		paywallSettings:      defaultPaywallSettings(),
 		midtransSettings:     defaultMidtransSettings(),
@@ -514,6 +521,13 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 
 	if data, err := os.ReadFile(fs.notificationsPath); err == nil {
 		_ = json.Unmarshal(data, &fs.notifications)
+	}
+
+	if data, err := os.ReadFile(fs.trafficDailyPath); err == nil {
+		var loaded map[string]*model.TrafficDayPoint
+		if err := json.Unmarshal(data, &loaded); err == nil && loaded != nil {
+			fs.trafficDaily = loaded
+		}
 	}
 
 	return fs, nil
@@ -849,6 +863,7 @@ func (fs *FileStore) IncrementViews(slug string) error {
 	for i := range fs.articles {
 		if fs.articles[i].Slug == slug {
 			fs.articles[i].Views++
+			fs.recordTrafficHitLocked("views", 1)
 			return fs.persist()
 		}
 	}

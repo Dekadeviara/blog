@@ -278,6 +278,7 @@ func (fs *FileStore) IncrementSponsorAdImpression(id string) error {
 			if fs.sponsorAds[i].MaxImpressions > 0 && fs.sponsorAds[i].Impressions >= fs.sponsorAds[i].MaxImpressions {
 				fs.sponsorAds[i].Status = "completed"
 			}
+			fs.recordTrafficHitLocked("adImpressions", 1)
 			_ = fs.persistSponsorAds()
 			return nil
 		}
@@ -292,6 +293,7 @@ func (fs *FileStore) IncrementSponsorAdClick(id string) (*model.SponsorAd, error
 	for i := range fs.sponsorAds {
 		if fs.sponsorAds[i].ID == key {
 			fs.sponsorAds[i].Clicks++
+			fs.recordTrafficHitLocked("adClicks", 1)
 			_ = fs.persistSponsorAds()
 			cp := fs.sponsorAds[i]
 			return &cp, nil

@@ -276,9 +276,11 @@ func (fs *FileStore) TrackAdEvent(id, eventType, placement, _, _ string) (*model
 			case "impression":
 				fs.ads[i].Impressions++
 				stat.Impressions++
+				fs.recordTrafficHitLocked("adImpressions", 1)
 			case "click":
 				fs.ads[i].Clicks++
 				stat.Clicks++
+				fs.recordTrafficHitLocked("adClicks", 1)
 			case "close":
 				fs.ads[i].Closes++
 				stat.Closes++
@@ -600,6 +602,12 @@ func (ps *PostgresStore) TrackAdEvent(id, eventType, placement, articleSlug, pag
 		INSERT INTO ad_events (id, ad_id, event_type, placement, article_slug, page_path, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, NOW())
 	`, evID, id, eventType, pKey, strings.TrimSpace(articleSlug), strings.TrimSpace(pagePath))
+
+	if eventType == "impression" {
+		_ = ps.RecordTrafficHit("adImpressions", 1)
+	} else if eventType == "click" {
+		_ = ps.RecordTrafficHit("adClicks", 1)
+	}
 
 	return updated, nil
 }

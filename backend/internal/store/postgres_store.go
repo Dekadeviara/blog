@@ -346,6 +346,13 @@ func (ps *PostgresStore) migrate() error {
 		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 	);
 	CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at DESC);
+
+	CREATE TABLE IF NOT EXISTS traffic_daily (
+		date VARCHAR(10) PRIMARY KEY,
+		views BIGINT NOT NULL DEFAULT 0,
+		ad_impressions BIGINT NOT NULL DEFAULT 0,
+		ad_clicks BIGINT NOT NULL DEFAULT 0
+	);
 	`
 	_, err := ps.db.Exec(query)
 	if err != nil {
@@ -985,6 +992,9 @@ func (ps *PostgresStore) GetArticleBySlug(slug string) (*model.Article, error) {
 func (ps *PostgresStore) IncrementViews(slug string) error {
 	query := "UPDATE articles SET views = views + 1 WHERE slug = $1"
 	_, err := ps.db.Exec(query, slug)
+	if err == nil {
+		_ = ps.RecordTrafficHit("views", 1)
+	}
 	return err
 }
 
@@ -2130,6 +2140,9 @@ func (ps *PostgresStore) IncrementSponsorAdImpression(id string) error {
 			status = CASE WHEN max_impressions > 0 AND impressions + 1 >= max_impressions THEN 'completed' ELSE status END
 		WHERE id = $1
 	`, strings.TrimSpace(id))
+	if err == nil {
+		_ = ps.RecordTrafficHit("adImpressions", 1)
+	}
 	return err
 }
 
@@ -2145,6 +2158,7 @@ func (ps *PostgresStore) IncrementSponsorAdClick(id string) (*model.SponsorAd, e
 	if err != nil {
 		return nil, errors.New("iklan sponsor tidak ditemukan")
 	}
+	_ = ps.RecordTrafficHit("adClicks", 1)
 	return ad, nil
 }
 
@@ -2782,4 +2796,82 @@ func (ps *PostgresStore) MarkAllNotificationsRead(userID string) error {
 		WHERE user_id = $1 AND is_read = FALSE
 	`, userID)
 	return err
+}
+
+func (ps *PostgresStore) RecordTrafficHit(metric string, delta int64) error {
+	if delta <= 0 {
+		return nil
+	}
+	col := ""
+	switch metric {
+	case "views":
+		col = "views"
+	case "adImpressions":
+		col = "ad_impressions"
+	case "adClicks":
+		col = "ad_clicks"
+	default:
+		return nil
+	}
+	key := trafficDateKey(time.Now())
+	query := fmt.Sprintf(`
+		INSERT INTO traffic_daily (date, %s)
+		VALUES ($1, $2)
+		ON CONFLICT (date) DO UPDATE SET %s = traffic_daily.%s + EXCLUDED.%s
+	`, col, col, col, col)
+	_, err := ps.db.Exec(query, key, delta)
+	return err
+}
+
+func (ps *PostgresStore) GetTrafficAnalytics(days int) (*model.TrafficAnalyticsSummary, error) {
+	d := normalizeTrafficDays(days)
+	var totalViewsAll int64
+	_ = ps.db.QueryRow(`SELECT COALESCE(SUM(views), 0) FROM articles WHERE status = 'published' OR status = ''`).Scan(&totalViewsAll)
+
+	byDate := make(map[string]model.TrafficDayPoint)
+	rows, err := ps.db.Query(`
+		SELECT date, views, ad_impressions, ad_clicks
+		FROM traffic_daily
+		WHERE date >= TO_CHAR((NOW() AT TIME ZONE 'Asia/Jakarta') - ($1::int * INTERVAL '1 day'), 'YYYY-MM-DD')
+	`, d*2+2)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var pt model.TrafficDayPoint
+			if err := rows.Scan(&pt.Date, &pt.Views, &pt.AdImpressions, &pt.AdClicks); err == nil {
+				byDate[pt.Date] = pt
+			}
+		}
+	}
+
+	// Merge historical ad_events counts for dates prior to traffic_daily table creation
+	evRows, evErr := ps.db.Query(`
+		SELECT
+			TO_CHAR(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS d,
+			COUNT(*) FILTER (WHERE event_type = 'impression') AS imps,
+			COUNT(*) FILTER (WHERE event_type = 'click') AS clks
+		FROM ad_events
+		WHERE created_at >= NOW() - ($1::int * INTERVAL '1 day')
+		GROUP BY d
+	`, d*2+2)
+	if evErr == nil {
+		defer evRows.Close()
+		for evRows.Next() {
+			var dKey string
+			var imps, clks int64
+			if err := evRows.Scan(&dKey, &imps, &clks); err == nil {
+				pt := byDate[dKey]
+				pt.Date = dKey
+				if imps > pt.AdImpressions {
+					pt.AdImpressions = imps
+				}
+				if clks > pt.AdClicks {
+					pt.AdClicks = clks
+				}
+				byDate[dKey] = pt
+			}
+		}
+	}
+
+	return buildTrafficAnalyticsFromMap(d, totalViewsAll, byDate), nil
 }

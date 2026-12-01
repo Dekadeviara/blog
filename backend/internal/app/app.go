@@ -244,6 +244,7 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("PUT /api/admin/revenue-share/settings", api.AdminUpdateRevenueShareSettings)
 	mux.HandleFunc("POST /api/admin/revenue-share/finalize", api.AdminFinalizeRevenueShare)
 	mux.HandleFunc("PUT /api/admin/revenue-share/payouts/{id}", api.AdminProcessCreatorPayout)
+	mux.HandleFunc("GET /api/admin/traffic", api.AdminGetTrafficAnalytics)
 	mux.HandleFunc("GET /api/cms", api.GetPublicCMS)
 	mux.HandleFunc("GET /api/admin/cms", api.AdminGetCMS)
 	mux.HandleFunc("PUT /api/admin/cms", api.AdminUpdateCMS)

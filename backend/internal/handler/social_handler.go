@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"blog-backend/internal/model"
@@ -235,4 +236,31 @@ func (h *APIHandler) MarkAllNotificationsRead(w http.ResponseWriter, r *http.Req
 		return
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
+}
+
+func (h *APIHandler) AdminGetTrafficAnalytics(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	if !isAdminRole(user.Role) && !h.hasPermission(user.Role, "articles:manage") && !h.hasPermission(user.Role, "ads:manage") {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Forbidden"})
+		return
+	}
+	days := 28
+	if raw := strings.TrimSpace(r.URL.Query().Get("days")); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			days = parsed
+		}
+	}
+	summary, err := h.store.GetTrafficAnalytics(days)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    summary,
+	})
 }

@@ -596,3 +596,23 @@ export interface UserNotification {
   isRead: boolean;
   createdAt: string;
 }
+
+export interface TrafficDayPoint {
+  date: string;
+  views: number;
+  adImpressions: number;
+  adClicks: number;
+}
+
+export interface TrafficAnalyticsSummary {
+  days: number;
+  totalViewsAll: number;
+  views: number;
+  prevViews: number;
+  adImpressions: number;
+  prevImpressions: number;
+  adClicks: number;
+  prevClicks: number;
+  series: TrafficDayPoint[];
+  prevSeries: TrafficDayPoint[];
+}

@@ -17,6 +17,8 @@ import type {
   MembershipOrder,
   MembershipPlan,
   SiteCMSConfig,
+  TrafficAnalyticsSummary,
+  CreatorPayout,
 } from '../types';
 import { ROLE_LABELS, isAdminRole, hasPermission } from '../types';
 import { useSiteCMS } from '../context/SiteCMSContext';
@@ -25,6 +27,7 @@ import { ArticleEditor, ARTICLE_CATEGORY_OPTIONS } from './ArticleEditor';
 import { AdManagerPanel } from './AdManagerPanel';
 import { SponsorAdManagerPanel } from './SponsorAdManagerPanel';
 import { AdminRevenuePanel } from './AdminRevenuePanel';
+import { AdminTrafficChartCard } from './AdminTrafficChartCard';
 import { AdReportModal } from './AdReportModal';
 import { AdminSettingsModal } from './AdminSettingsModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
@@ -60,6 +63,8 @@ import {
   Megaphone,
   ClipboardCheck,
   Eye,
+  Heart,
+  Clock,
   SlidersHorizontal,
   BookOpen,
   Lock,
@@ -344,6 +349,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Inline article editor target (null = create new, Article = edit existing)
   const [editingArticle, setEditingArticle] = useState<Article | null>(null);
 
+  // Overview traffic, creator payout snapshot & operational queue tab
+  const [trafficDays, setTrafficDays] = useState<7 | 28 | 90>(28);
+  const trafficDaysRef = React.useRef<7 | 28 | 90>(28);
+  const [trafficData, setTrafficData] = useState<TrafficAnalyticsSummary | null>(null);
+  const [trafficLoading, setTrafficLoading] = useState(false);
+  const [overviewPayouts, setOverviewPayouts] = useState<CreatorPayout[]>([]);
+  const [overviewQueueTab, setOverviewQueueTab] = useState<'ads' | 'review' | 'payout'>('ads');
+
   const saveHeroSettings = async () => {
     setHeroSettingsSaving(true);
     try {
@@ -402,7 +415,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           return { error: 'Server sedang sibuk memuat data. Silakan klik Coba Lagi.' };
         }
       };
-      const [statsRes, articlesRes, categoriesRes, rbacRes, usersRes, subsRes, adsRes, heroRes, paywallRes, seriesRes, memberOrdersRes, memberPlansRes] = await Promise.all([
+      const [
+        statsRes,
+        articlesRes,
+        categoriesRes,
+        rbacRes,
+        usersRes,
+        subsRes,
+        adsRes,
+        heroRes,
+        paywallRes,
+        seriesRes,
+        memberOrdersRes,
+        memberPlansRes,
+        trafficRes,
+        revShareRes,
+      ] = await Promise.all([
         fetchRetry('/api/stats'),
         canManageArticles
           ? fetchRetry('/api/admin/articles', { headers: authHeader })
@@ -427,6 +455,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         canManageAds || canManageUsers
           ? fetchRetry('/api/admin/membership/plans', { headers: authHeader })
           : Promise.resolve(null),
+        fetchRetry(`/api/admin/traffic?days=${trafficDaysRef.current}`, { headers: authHeader }),
+        canManageAds
+          ? fetchRetry('/api/admin/revenue-share', { headers: authHeader })
+          : Promise.resolve(null),
       ]);
 
       if (rbacRes.status === 401 || rbacRes.status === 403) {
@@ -442,21 +474,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         throw new Error('Server sedang sibuk memuat data panel. Silakan klik Coba Lagi.');
       }
 
-      const [statsJson, articlesJson, categoriesJson, rbacJson, usersJson, subsJson, adsJson, heroJson, paywallJson, seriesJson, memberOrdersJson, memberPlansJson] =
-        await Promise.all([
-          safeJson(statsRes),
-          safeJson(articlesRes),
-          safeJson(categoriesRes),
-          safeJson(rbacRes),
-          safeJson(usersRes),
-          safeJson(subsRes),
-          safeJson(adsRes),
-          heroRes.ok ? safeJson(heroRes) : Promise.resolve({ data: null }),
-          paywallRes.ok ? safeJson(paywallRes) : Promise.resolve(null),
-          seriesRes && seriesRes.ok ? safeJson(seriesRes) : Promise.resolve({ data: [] }),
-          memberOrdersRes && memberOrdersRes.ok ? safeJson(memberOrdersRes) : Promise.resolve({ data: [] }),
-          memberPlansRes && memberPlansRes.ok ? safeJson(memberPlansRes) : Promise.resolve({ data: [] }),
-        ]);
+      const [
+        statsJson,
+        articlesJson,
+        categoriesJson,
+        rbacJson,
+        usersJson,
+        subsJson,
+        adsJson,
+        heroJson,
+        paywallJson,
+        seriesJson,
+        memberOrdersJson,
+        memberPlansJson,
+        trafficJson,
+        revShareJson,
+      ] = await Promise.all([
+        safeJson(statsRes),
+        safeJson(articlesRes),
+        safeJson(categoriesRes),
+        safeJson(rbacRes),
+        safeJson(usersRes),
+        safeJson(subsRes),
+        safeJson(adsRes),
+        heroRes.ok ? safeJson(heroRes) : Promise.resolve({ data: null }),
+        paywallRes.ok ? safeJson(paywallRes) : Promise.resolve(null),
+        seriesRes && seriesRes.ok ? safeJson(seriesRes) : Promise.resolve({ data: [] }),
+        memberOrdersRes && memberOrdersRes.ok ? safeJson(memberOrdersRes) : Promise.resolve({ data: [] }),
+        memberPlansRes && memberPlansRes.ok ? safeJson(memberPlansRes) : Promise.resolve({ data: [] }),
+        trafficRes && trafficRes.ok ? safeJson(trafficRes) : Promise.resolve({ data: null }),
+        revShareRes && revShareRes.ok ? safeJson(revShareRes) : Promise.resolve({ data: null }),
+      ]);
 
       setStats(statsJson.data || null);
       setArticles(articlesJson.data || []);
@@ -525,12 +573,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       if (memberPlansRes && memberPlansRes.ok) {
         setMembershipPlans(memberPlansJson.data || []);
       }
+      if (trafficRes && trafficRes.ok && trafficJson?.data) {
+        setTrafficData(trafficJson.data);
+      }
+      if (canManageAds && revShareRes && revShareRes.ok && revShareJson?.data) {
+        setOverviewPayouts(revShareJson.data.payouts || []);
+      } else if (!canManageAds) {
+        setOverviewPayouts([]);
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data dashboard');
     } finally {
       setLoading(false);
     }
   }, [token, canManageUsers, canManageSubscribers, canManageArticles, canManageAds]);
+
+  const handleChangeTrafficDays = useCallback(
+    async (nextDays: 7 | 28 | 90) => {
+      setTrafficDays(nextDays);
+      trafficDaysRef.current = nextDays;
+      if (!token) return;
+      setTrafficLoading(true);
+      try {
+        const res = await fetch(`/api/admin/traffic?days=${nextDays}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.data) {
+            setTrafficData(json.data);
+          }
+        }
+      } catch {
+        // Keep current chart series on transient error
+      } finally {
+        setTrafficLoading(false);
+      }
+    },
+    [token]
+  );
 
   useEffect(() => {
     if (isAdminRole(currentUser?.role) && token) {
@@ -796,9 +877,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     (s) => !subSearch || s.email.toLowerCase().includes(subSearch.toLowerCase())
   );
 
-  const pendingSponsorCount = useMemo(
-    () => sponsorAds.filter((a) => a.status === 'pending').length,
+  const pendingSponsorList = useMemo(
+    () => sponsorAds.filter((a) => a.status === 'pending'),
     [sponsorAds]
+  );
+  const pendingSponsorCount = pendingSponsorList.length;
+  const activeSponsorCount = useMemo(
+    () => sponsorAds.filter((a) => a.status === 'active').length,
+    [sponsorAds]
+  );
+
+  const pendingReviewList = useMemo(
+    () => articles.filter((a) => a.status === 'pending'),
+    [articles]
+  );
+
+  const paidArticlesCount = useMemo(
+    () => editorialArticles.filter((a) => (!a.status || a.status === 'published') && Boolean(a.isPaid)).length,
+    [editorialArticles]
+  );
+
+  const pendingPayoutsList = useMemo(
+    () => overviewPayouts.filter((p) => p.status === 'pending'),
+    [overviewPayouts]
   );
 
   const revenueSummary = useMemo(() => {
@@ -806,17 +907,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const unpaidAds = sponsorAds.filter((a) => a.paymentStatus !== 'paid' && a.status !== 'rejected');
     const paidMembers = membershipOrders.filter((m) => m.paymentStatus === 'paid');
     const unpaidMembers = membershipOrders.filter((m) => m.paymentStatus === 'unpaid');
+    const sponsorPaidTotal = paidAds.reduce((sum, a) => sum + (a.price || 0), 0);
+    const memberPaidTotal = paidMembers.reduce((sum, m) => sum + (m.amount || 0), 0);
+    const paidPayouts = overviewPayouts.filter((p) => p.status === 'paid');
+    const payoutNet = (p: CreatorPayout) => p.netAmount ?? Math.max(0, (p.amount || 0) - (p.adminFee || 0));
+
     return {
-      paidTotal:
-        paidAds.reduce((sum, a) => sum + (a.price || 0), 0) +
-        paidMembers.reduce((sum, m) => sum + (m.amount || 0), 0),
+      sponsorPaidTotal,
+      sponsorPaidCount: paidAds.length,
+      memberPaidTotal,
+      memberPaidCount: paidMembers.length,
+      paidTotal: sponsorPaidTotal + memberPaidTotal,
       pendingTotal:
         unpaidAds.reduce((sum, a) => sum + (a.price || 0), 0) +
         unpaidMembers.reduce((sum, m) => sum + (m.amount || 0), 0),
       paidCount: paidAds.length + paidMembers.length,
       unpaidCount: unpaidAds.length + unpaidMembers.length,
+      pendingPayoutCount: pendingPayoutsList.length,
+      pendingPayoutNet: pendingPayoutsList.reduce((sum, p) => sum + payoutNet(p), 0),
+      paidPayoutCount: paidPayouts.length,
+      paidPayoutNet: paidPayouts.reduce((sum, p) => sum + payoutNet(p), 0),
     };
-  }, [sponsorAds, membershipOrders]);
+  }, [sponsorAds, membershipOrders, overviewPayouts, pendingPayoutsList]);
+
+  const resolvedQueueTab: 'ads' | 'review' | 'payout' =
+    (overviewQueueTab === 'ads' && canManageAds) ||
+    (overviewQueueTab === 'review' && canManageArticles) ||
+    (overviewQueueTab === 'payout' && canManageAds)
+      ? overviewQueueTab
+      : canManageAds
+        ? 'ads'
+        : 'review';
 
   // Access guard if not admin or super_admin
   if (!currentUser || !isAdminRole(currentUser.role)) {
@@ -1870,36 +1991,89 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
                   )}
 
-                  {/* Varied Hierarchy Metric Cards (source + context, no decorative sparklines) */}
-                  <section className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                    <div className={`${canManageAds ? 'md:col-span-6 xl:col-span-4' : 'md:col-span-6'} bg-[#101828] text-white rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="text-xs font-medium text-slate-300">
-                            Total Pembaca & Publikasi
-                          </div>
-                          <div className="mt-2 text-3xl font-bold tracking-tight">
-                            {(stats?.totalViews ?? 0).toLocaleString()}
-                          </div>
-                          <div className="mt-1 text-xs text-slate-300">
-                            pembaca di {stats ? stats.totalArticles : articles.length}{' '}
-                            artikel ({publishedArticlesCount} tayang, {stats?.categories ?? 8}{' '}
-                            kategori)
-                          </div>
-                        </div>
+                  {/* Period Filter Toolbar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-medium text-[#667085]">
+                        Menampilkan metrik trafik &amp; operasional{' '}
+                        <span className="font-semibold text-[#101828]">{trafficDays} hari terakhir</span>
+                      </p>
+                    </div>
+                    <div
+                      className="inline-flex items-center p-1 rounded-xl bg-white border border-[#EAECF0] shadow-xs"
+                      role="group"
+                      aria-label="Rentang waktu grafik trafik"
+                    >
+                      {([7, 28, 90] as const).map((d) => {
+                        const active = trafficDays === d;
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => handleChangeTrafficDays(d)}
+                            disabled={trafficLoading}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#101828] text-white'
+                                : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
+                            }`}
+                          >
+                            {d} Hari
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Row 1: 4 Primary KPI Cards */}
+                  <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    {/* KPI 1: Hero Dark Pembaca Portal */}
+                    <div className="bg-[#101828] text-white rounded-2xl p-5 flex flex-col justify-between gap-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-300">
+                          Pembaca Portal ({trafficDays} hr)
+                        </span>
                         <button
                           type="button"
                           onClick={() => switchTab('articles')}
-                          className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white transition-colors cursor-pointer shrink-0"
                         >
-                          <span>Kelola</span>
-                          <ArrowUpRight className="w-3.5 h-3.5" />
+                          <span>Artikel</span>
+                          <ArrowUpRight className="w-3 h-3" />
                         </button>
+                      </div>
+                      <div>
+                        <div className="flex items-baseline gap-2.5 flex-wrap">
+                          <span className="text-2xl sm:text-3xl font-bold tracking-tight">
+                            {(trafficData ? trafficData.views : (stats?.totalViews ?? 0)).toLocaleString('id-ID')}
+                          </span>
+                          {trafficData && (trafficData.views > 0 || trafficData.prevViews > 0) && (() => {
+                            const delta =
+                              trafficData.prevViews <= 0
+                                ? 100
+                                : Math.round(((trafficData.views - trafficData.prevViews) / trafficData.prevViews) * 100);
+                            const up = delta >= 0;
+                            return (
+                              <span
+                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                                  up ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+                                }`}
+                              >
+                                {up ? `+${delta}%` : `${delta}%`}
+                              </span>
+                            );
+                          })()}
+                        </div>
+                        <div className="mt-1.5 text-xs text-slate-300">
+                          Total {(trafficData?.totalViewsAll ?? stats?.totalViews ?? 0).toLocaleString('id-ID')} views di{' '}
+                          {publishedArticlesCount} artikel tayang
+                        </div>
                       </div>
                     </div>
 
-                    {canManageAds && (
-                      <div className="md:col-span-6 xl:col-span-4 bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3">
+                    {/* KPI 2: Pendapatan Lunas / Publikasi */}
+                    {canManageAds ? (
+                      <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-medium text-[#667085]">Pendapatan Lunas</span>
                           <button
@@ -1911,85 +2085,459 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                         </div>
                         <div>
-                          <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#101828]">
+                          <div className="text-2xl font-bold tracking-tight text-[#101828]">
                             Rp {revenueSummary.paidTotal.toLocaleString('id-ID')}
                           </div>
-                          <div className="mt-1 text-xs text-[#475467]">
+                          <div className="mt-1.5 text-xs text-[#475467]">
                             <span className="font-semibold text-[#027A48]">
                               {revenueSummary.paidCount} lunas
                             </span>
-                            {revenueSummary.unpaidCount > 0 && (
+                            {revenueSummary.unpaidCount > 0 ? (
                               <span className="text-[#B54708]">
                                 {' '}
-                                • {revenueSummary.unpaidCount} tagihan pending (Rp{' '}
+                                • {revenueSummary.unpaidCount} pending (Rp{' '}
                                 {revenueSummary.pendingTotal.toLocaleString('id-ID')})
                               </span>
+                            ) : (
+                              <span> • Tidak ada tagihan tertunda</span>
                             )}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#667085]">Status Publikasi</span>
+                          <button
+                            type="button"
+                            onClick={() => switchTab('articles')}
+                            className="text-xs font-semibold text-[#101828] hover:underline cursor-pointer"
+                          >
+                            Kelola →
+                          </button>
+                        </div>
+                        <div>
+                          <div className="text-2xl font-bold tracking-tight text-[#101828]">
+                            {publishedArticlesCount}
+                          </div>
+                          <div className="mt-1.5 text-xs text-[#475467]">
+                            {draftArticlesCount} draft • {rejectedArticlesCount} ditolak
                           </div>
                         </div>
                       </div>
                     )}
 
-                    <div className={`${canManageAds ? 'md:col-span-6 xl:col-span-2' : 'md:col-span-3'} bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[#667085]">Akun Terdaftar</span>
-                        <button
-                          type="button"
-                          onClick={() => switchTab('users')}
-                          className="text-xs font-semibold text-[#101828] hover:underline cursor-pointer"
-                        >
-                          Lihat
-                        </button>
-                      </div>
-                      <div>
-                        <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#101828]">
-                          {totalUsersCount}
+                    {/* KPI 3: Pencairan Kreator / Seri & Kategori */}
+                    {canManageAds ? (
+                      <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#667085]">Pencairan Kreator</span>
+                          <button
+                            type="button"
+                            onClick={() => switchTab('revenue')}
+                            className="text-xs font-semibold text-[#101828] hover:underline cursor-pointer"
+                          >
+                            Bagi Hasil →
+                          </button>
                         </div>
-                        <div className="mt-1 text-xs text-[#475467]">
-                          {activeUsersCount} aktif
-                          {suspendedUsersCount > 0 && (
-                            <span className="text-rose-600 font-medium">
-                              {' '}
-                              • {suspendedUsersCount} suspended
-                            </span>
-                          )}
+                        <div>
+                          <div className="text-2xl font-bold tracking-tight text-[#101828]">
+                            Rp {revenueSummary.pendingPayoutNet.toLocaleString('id-ID')}
+                          </div>
+                          <div className="mt-1.5 text-xs text-[#475467]">
+                            {revenueSummary.pendingPayoutCount > 0 ? (
+                              <span className="text-[#B54708] font-medium">
+                                {revenueSummary.pendingPayoutCount} menunggu pencairan (tgl 1–5)
+                              </span>
+                            ) : (
+                              <span>
+                                {revenueSummary.paidPayoutCount > 0
+                                  ? `${revenueSummary.paidPayoutCount} pengajuan sudah cair`
+                                  : 'Belum ada pengajuan tertunda'}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[#667085]">Kategori &amp; Seri</span>
+                          <button
+                            type="button"
+                            onClick={() => switchTab('categories')}
+                            className="text-xs font-semibold text-[#101828] hover:underline cursor-pointer"
+                          >
+                            Atur →
+                          </button>
+                        </div>
+                        <div>
+                          <div className="text-2xl font-bold tracking-tight text-[#101828]">
+                            {categories.length}
+                          </div>
+                          <div className="mt-1.5 text-xs text-[#475467]">
+                            kategori aktif • {seriesGroups.length} seri artikel
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
-                    <div className={`${canManageAds ? 'md:col-span-6 xl:col-span-2' : 'md:col-span-3'} bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3`}>
+                    {/* KPI 4: Antrean Review & Iklan */}
+                    <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-[#667085]">Newsletter</span>
+                        <span className="text-xs font-medium text-[#667085]">Perlu Tindakan</span>
                         <button
                           type="button"
-                          onClick={() => switchTab('subscribers')}
+                          onClick={() => {
+                            if (canManageAds && pendingSponsorCount > 0) {
+                              switchTab('ads', 'list');
+                            } else if (canManageArticles && pendingArticlesCount > 0) {
+                              setModerationStatusFilter('pending');
+                              switchTab('moderation');
+                            } else if (canManageAds) {
+                              switchTab('revenue');
+                            } else {
+                              switchTab('moderation');
+                            }
+                          }}
                           className="text-xs font-semibold text-[#101828] hover:underline cursor-pointer"
                         >
-                          Lihat
+                          Buka →
                         </button>
                       </div>
                       <div>
-                        <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#101828]">
-                          {stats ? stats.totalSubscribers : subscribers.length}
+                        <div className="text-2xl font-bold tracking-tight text-[#101828]">
+                          {(canManageArticles ? pendingArticlesCount : 0) +
+                            (canManageAds ? pendingSponsorCount + revenueSummary.pendingPayoutCount : 0)}
                         </div>
-                        <div className="mt-1 text-xs text-[#475467]">
-                          email terdaftar aktif
+                        <div className="mt-1.5 text-xs text-[#475467]">
+                          {canManageAds && `${pendingSponsorCount} iklan`}
+                          {canManageAds && canManageArticles && ' • '}
+                          {canManageArticles && `${pendingArticlesCount} artikel`}
+                          {canManageAds && ` • ${revenueSummary.pendingPayoutCount} withdraw`}
                         </div>
                       </div>
                     </div>
                   </section>
 
-                  {/* Operational Panels */}
+                  {/* Row 2: Traffic Chart & Financial Summary */}
                   <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-                    {/* Left: Top Articles */}
+                    <div className={canManageAds ? 'xl:col-span-8' : 'xl:col-span-12'}>
+                      <AdminTrafficChartCard
+                        traffic={trafficData}
+                        days={trafficDays}
+                        loading={trafficLoading || (loading && !trafficData)}
+                      />
+                    </div>
+
+                    {canManageAds && (
+                      <div className="xl:col-span-4 bg-white rounded-2xl border border-[#EAECF0] p-6 flex flex-col justify-between gap-5">
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-4">
+                            <div>
+                              <h2 className="text-sm font-bold text-[#101828]">Ringkasan Keuangan</h2>
+                              <p className="text-xs text-[#667085]">
+                                Komposisi pemasukan &amp; kewajiban pencairan
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => switchTab('revenue')}
+                              className="text-xs font-semibold text-[#344054] hover:text-[#101828] cursor-pointer shrink-0"
+                            >
+                              Buka Kas →
+                            </button>
+                          </div>
+
+                          <div className="text-xs text-[#667085]">Total Pemasukan Lunas</div>
+                          <div className="text-2xl font-bold tracking-tight text-[#101828] mt-1">
+                            Rp {revenueSummary.paidTotal.toLocaleString('id-ID')}
+                          </div>
+
+                          {/* Split bar: Membership vs Sponsor */}
+                          {(() => {
+                            const memberPct =
+                              revenueSummary.paidTotal > 0
+                                ? Math.round((revenueSummary.memberPaidTotal / revenueSummary.paidTotal) * 100)
+                                : 0;
+                            const sponsorPct =
+                              revenueSummary.paidTotal > 0 ? Math.max(0, 100 - memberPct) : 0;
+                            return (
+                              <div className="mt-3">
+                                <div className="h-2.5 w-full rounded-full bg-[#F2F4F7] overflow-hidden flex">
+                                  {revenueSummary.paidTotal > 0 && (
+                                    <>
+                                      <div
+                                        className="h-full bg-[#101828] transition-all"
+                                        style={{ width: `${memberPct}%` }}
+                                        title={`Membership: ${memberPct}%`}
+                                      />
+                                      <div
+                                        className="h-full bg-[#059669] transition-all"
+                                        style={{ width: `${sponsorPct}%` }}
+                                        title={`Sponsor Iklan: ${sponsorPct}%`}
+                                      />
+                                    </>
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between text-[11px] text-[#667085] mt-1.5">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full bg-[#101828]" />
+                                    Membership ({memberPct}%)
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full bg-[#059669]" />
+                                    Sponsor ({sponsorPct}%)
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </div>
+
+                        <div className="divide-y divide-[#EAECF0] text-xs border-t border-[#EAECF0] pt-1">
+                          <div className="py-2.5 flex items-center justify-between gap-2">
+                            <span className="text-[#475467]">
+                              Membership ({revenueSummary.memberPaidCount} order)
+                            </span>
+                            <span className="font-semibold text-[#101828]">
+                              Rp {revenueSummary.memberPaidTotal.toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                          <div className="py-2.5 flex items-center justify-between gap-2">
+                            <span className="text-[#475467]">
+                              Sponsor Iklan ({revenueSummary.sponsorPaidCount} slot)
+                            </span>
+                            <span className="font-semibold text-[#027A48]">
+                              Rp {revenueSummary.sponsorPaidTotal.toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                          <div className="py-2.5 flex items-center justify-between gap-2">
+                            <span className="text-[#475467]">
+                              Tagihan Tertunda ({revenueSummary.unpaidCount})
+                            </span>
+                            <span className="font-semibold text-[#B54708]">
+                              Rp {revenueSummary.pendingTotal.toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                          <div className="py-2.5 flex items-center justify-between gap-2">
+                            <span className="text-[#475467]">
+                              Withdraw Menunggu ({revenueSummary.pendingPayoutCount})
+                            </span>
+                            <span className="font-semibold text-[#101828]">
+                              Rp {revenueSummary.pendingPayoutNet.toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                          <div className="py-2.5 flex items-center justify-between gap-2">
+                            <span className="text-[#475467]">
+                              Sudah Dicairkan ({revenueSummary.paidPayoutCount})
+                            </span>
+                            <span className="font-semibold text-[#475467]">
+                              Rp {revenueSummary.paidPayoutNet.toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Row 3: Action Queue & Top Articles */}
+                  <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+                    {/* Left: Perlu Tindakan */}
+                    <div className="xl:col-span-5 bg-white rounded-2xl border border-[#EAECF0] overflow-hidden flex flex-col">
+                      <div className="px-5 py-4 border-b border-[#EAECF0]">
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                          <div>
+                            <h2 className="text-sm font-bold text-[#101828]">Antrean Perlu Tindakan</h2>
+                            <p className="text-xs text-[#667085]">
+                              Item yang menunggu persetujuan atau proses Admin
+                            </p>
+                          </div>
+                          <Clock className="w-4 h-4 text-[#667085] shrink-0" />
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {canManageAds && (
+                            <button
+                              type="button"
+                              onClick={() => setOverviewQueueTab('ads')}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                                resolvedQueueTab === 'ads'
+                                  ? 'bg-[#101828] text-white'
+                                  : 'bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
+                              }`}
+                            >
+                              <span>Iklan Masuk</span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  resolvedQueueTab === 'ads'
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-[#EAECF0] text-[#101828]'
+                                }`}
+                              >
+                                {pendingSponsorCount}
+                              </span>
+                            </button>
+                          )}
+                          {canManageArticles && (
+                            <button
+                              type="button"
+                              onClick={() => setOverviewQueueTab('review')}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                                resolvedQueueTab === 'review'
+                                  ? 'bg-[#101828] text-white'
+                                  : 'bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
+                              }`}
+                            >
+                              <span>Review Artikel</span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  resolvedQueueTab === 'review'
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-[#EAECF0] text-[#101828]'
+                                }`}
+                              >
+                                {pendingArticlesCount}
+                              </span>
+                            </button>
+                          )}
+                          {canManageAds && (
+                            <button
+                              type="button"
+                              onClick={() => setOverviewQueueTab('payout')}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                                resolvedQueueTab === 'payout'
+                                  ? 'bg-[#101828] text-white'
+                                  : 'bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
+                              }`}
+                            >
+                              <span>Pencairan</span>
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  resolvedQueueTab === 'payout'
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-[#EAECF0] text-[#101828]'
+                                }`}
+                              >
+                                {revenueSummary.pendingPayoutCount}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex-1 divide-y divide-[#EAECF0]">
+                        {resolvedQueueTab === 'ads' && canManageAds && (
+                          pendingSponsorList.length === 0 ? (
+                            <div className="p-8 text-center text-xs text-[#667085]">
+                              Tidak ada pengajuan iklan sponsor yang menunggu persetujuan.
+                            </div>
+                          ) : (
+                            pendingSponsorList.slice(0, 4).map((ad) => (
+                              <div
+                                key={ad.id}
+                                className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F9FAFB]/70"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-[#101828] truncate">
+                                    {ad.sponsorName || ad.title}
+                                  </div>
+                                  <div className="text-[11px] text-[#667085] mt-0.5 truncate">
+                                    {ad.packageName || ad.placement} • Rp {(ad.price || 0).toLocaleString('id-ID')} •{' '}
+                                    {ad.paymentStatus === 'paid' ? 'Sudah bayar' : 'Belum bayar'}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => switchTab('ads', 'list')}
+                                  className="px-3 py-1.5 rounded-lg border border-[#EAECF0] hover:border-[#101828] text-[11px] font-semibold text-[#101828] cursor-pointer shrink-0"
+                                >
+                                  Tinjau →
+                                </button>
+                              </div>
+                            ))
+                          )
+                        )}
+
+                        {resolvedQueueTab === 'review' && canManageArticles && (
+                          pendingReviewList.length === 0 ? (
+                            <div className="p-8 text-center text-xs text-[#667085]">
+                              Semua artikel kiriman kreator/pembaca sudah ditinjau.
+                            </div>
+                          ) : (
+                            pendingReviewList.slice(0, 4).map((art) => (
+                              <div
+                                key={art.id}
+                                className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F9FAFB]/70"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-[#101828] truncate">
+                                    {art.title}
+                                  </div>
+                                  <div className="text-[11px] text-[#667085] mt-0.5 truncate">
+                                    {art.author.name} • {art.category}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setModerationStatusFilter('pending');
+                                    switchTab('moderation');
+                                  }}
+                                  className="px-3 py-1.5 rounded-lg border border-[#EAECF0] hover:border-[#101828] text-[11px] font-semibold text-[#101828] cursor-pointer shrink-0"
+                                >
+                                  Review →
+                                </button>
+                              </div>
+                            ))
+                          )
+                        )}
+
+                        {resolvedQueueTab === 'payout' && canManageAds && (
+                          pendingPayoutsList.length === 0 ? (
+                            <div className="p-8 text-center text-xs text-[#667085]">
+                              Belum ada pengajuan pencairan kreator yang tertunda.
+                            </div>
+                          ) : (
+                            pendingPayoutsList.slice(0, 4).map((p) => {
+                              const net = p.netAmount ?? Math.max(0, (p.amount || 0) - (p.adminFee || 0));
+                              return (
+                                <div
+                                  key={p.id}
+                                  className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F9FAFB]/70"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-semibold text-[#101828] truncate">
+                                      {p.userName} ({p.bankName})
+                                    </div>
+                                    <div className="text-[11px] text-[#667085] mt-0.5 truncate">
+                                      Neto Rp {net.toLocaleString('id-ID')} • {p.scheduledFor ? `Jadwal ${p.scheduledFor}` : p.accountNo}
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => switchTab('revenue')}
+                                    className="px-3 py-1.5 rounded-lg border border-[#EAECF0] hover:border-[#101828] text-[11px] font-semibold text-[#101828] cursor-pointer shrink-0"
+                                  >
+                                    Proses →
+                                  </button>
+                                </div>
+                              );
+                            })
+                          )
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Right: Top Articles Table */}
                     <div className="xl:col-span-7 bg-white rounded-2xl border border-[#EAECF0] overflow-hidden flex flex-col">
                       <div className="px-5 py-4 border-b border-[#EAECF0] flex items-center justify-between gap-3">
                         <div>
                           <h2 className="text-sm font-bold text-[#101828]">
-                            Artikel Pembaca Terbanyak
+                            Artikel Terpopuler
                           </h2>
                           <p className="text-xs text-[#667085]">
-                            Diurutkan berdasarkan jumlah pembaca saat ini
+                            Berdasarkan jumlah pembaca dan interaksi suka
                           </p>
                         </div>
                         <button
@@ -2006,128 +2554,218 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           Belum ada artikel yang diterbitkan.
                         </div>
                       ) : (
-                        <div className="divide-y divide-[#EAECF0]">
-                          {topArticles.map((art) => (
-                            <div
-                              key={art.id}
-                              className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F9FAFB]/70 transition-colors"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <img
-                                  src={art.coverImage}
-                                  alt={art.title}
-                                  className="w-12 h-9 rounded-lg object-cover bg-gray-100 shrink-0"
-                                />
-                                <div className="min-w-0">
-                                  <div className="text-sm font-semibold text-[#101828] truncate">
-                                    {art.title}
-                                  </div>
-                                  <div className="text-xs text-[#667085] flex items-center gap-2 mt-0.5">
-                                    <span>{art.category}</span>
-                                    <span>•</span>
-                                    <span>{art.views.toLocaleString()} views</span>
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditArticleEditor(art)}
-                                  className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB] cursor-pointer"
-                                  title="Edit Artikel"
-                                  aria-label="Edit Artikel"
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse">
+                            <thead>
+                              <tr className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
+                                <th className="py-2.5 pl-5 pr-3">Artikel</th>
+                                <th className="py-2.5 px-3 text-right">Views</th>
+                                <th className="py-2.5 px-3 text-right hidden sm:table-cell">Suka</th>
+                                <th className="py-2.5 px-3 text-center hidden md:table-cell">Akses</th>
+                                <th className="py-2.5 pl-2 pr-5 text-right">Aksi</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#EAECF0]">
+                              {topArticles.map((art) => (
+                                <tr
+                                  key={art.id}
+                                  className="hover:bg-[#F9FAFB]/70 transition-colors"
                                 >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                                  <td className="py-3 pl-5 pr-3 max-w-[280px]">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <img
+                                        src={art.coverImage}
+                                        alt={art.title}
+                                        className="w-11 h-8 rounded-lg object-cover bg-gray-100 shrink-0"
+                                      />
+                                      <div className="min-w-0">
+                                        <div className="text-xs sm:text-sm font-semibold text-[#101828] truncate">
+                                          {art.title}
+                                        </div>
+                                        <div className="text-[11px] text-[#667085] truncate mt-0.5">
+                                          {art.category} • {art.author.name}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-3 text-right text-xs font-semibold text-[#101828] whitespace-nowrap">
+                                    {art.views.toLocaleString('id-ID')}
+                                  </td>
+                                  <td className="py-3 px-3 text-right text-xs text-[#475467] whitespace-nowrap hidden sm:table-cell">
+                                    <span className="inline-flex items-center justify-end gap-1">
+                                      <Heart className="w-3 h-3 text-rose-500" />
+                                      {(art.likes ?? 0).toLocaleString('id-ID')}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-3 text-center hidden md:table-cell">
+                                    <span
+                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                        art.isPaid
+                                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      }`}
+                                    >
+                                      {art.isPaid ? 'Premium' : 'Gratis'}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 pl-2 pr-5 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditArticleEditor(art)}
+                                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#EAECF0] text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB] cursor-pointer"
+                                      title="Edit Artikel"
+                                      aria-label="Edit Artikel"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       )}
                     </div>
+                  </section>
 
-                    {/* Right: Account Summary & Quick Actions */}
-                    <div className="xl:col-span-5 space-y-5">
-                      <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
-                        <div className="px-5 py-4 border-b border-[#EAECF0] flex items-center justify-between gap-2">
-                          <div>
-                            <h2 className="text-sm font-bold text-[#101828]">Distribusi & Akun</h2>
-                            <p className="text-xs text-[#667085]">
-                              Klik role untuk menyaring daftar akun
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRoleFilter('all');
-                              switchTab('users');
-                            }}
-                            className="text-xs font-semibold text-[#344054] hover:text-[#101828] cursor-pointer"
-                          >
-                            Kelola →
-                          </button>
+                  {/* Row 4: 4-Tile Status Portal Strip */}
+                  <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="bg-white rounded-2xl border border-[#EAECF0] px-4 py-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[11px] font-medium text-[#667085]">Artikel Tayang</div>
+                        <div className="text-lg font-bold text-[#101828] mt-0.5">{publishedArticlesCount}</div>
+                        <div className="text-[11px] text-[#667085]">{draftArticlesCount} draft tersimpan</div>
+                      </div>
+                      <FileText className="w-4 h-4 text-[#98A2B3] shrink-0" />
+                    </div>
+
+                    <div className="bg-white rounded-2xl border border-[#EAECF0] px-4 py-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[11px] font-medium text-[#667085]">Artikel Premium</div>
+                        <div className="text-lg font-bold text-[#101828] mt-0.5">{paidArticlesCount}</div>
+                        <div className="text-[11px] text-[#667085]">{seriesGroups.length} grup seri</div>
+                      </div>
+                      <Crown className="w-4 h-4 text-amber-500 shrink-0" />
+                    </div>
+
+                    {canManageAds ? (
+                      <div className="bg-white rounded-2xl border border-[#EAECF0] px-4 py-3.5 flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-[11px] font-medium text-[#667085]">Iklan Sponsor Aktif</div>
+                          <div className="text-lg font-bold text-[#101828] mt-0.5">{activeSponsorCount}</div>
+                          <div className="text-[11px] text-[#667085]">{ads.length} banner internal CMS</div>
                         </div>
-
-                        <div className="p-4 border-b border-[#EAECF0] grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-2">
-                          {(['super_admin', 'admin', 'penulis', 'pembaca'] as const).map((role) => (
-                            <button
-                              key={role}
-                              type="button"
-                              onClick={() => {
-                                setRoleFilter(role);
-                                switchTab('users');
-                              }}
-                              className="flex items-center justify-between px-3 py-2 rounded-xl border border-[#EAECF0] hover:border-[#101828] bg-[#F9FAFB] text-left transition-colors cursor-pointer"
-                            >
-                              <span className="text-xs font-medium text-[#475467]">
-                                {ROLE_LABELS[role]}
-                              </span>
-                              <span className="text-xs font-bold text-[#101828]">
-                                {roleCounts[role]}
-                              </span>
-                            </button>
-                          ))}
+                        <Megaphone className="w-4 h-4 text-[#98A2B3] shrink-0" />
+                      </div>
+                    ) : (
+                      <div className="bg-white rounded-2xl border border-[#EAECF0] px-4 py-3.5 flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-[11px] font-medium text-[#667085]">Kategori Topik</div>
+                          <div className="text-lg font-bold text-[#101828] mt-0.5">{categories.length}</div>
+                          <div className="text-[11px] text-[#667085]">topik terklasifikasi</div>
                         </div>
+                        <Tag className="w-4 h-4 text-[#98A2B3] shrink-0" />
+                      </div>
+                    )}
 
-                        <div className="divide-y divide-[#EAECF0]">
-                          {recentUsers.map((u) => (
-                            <div
-                              key={u.id}
-                              className="px-5 py-3 flex items-center justify-between gap-3"
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <img
-                                  src={
-                                    u.avatar ||
-                                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
-                                  }
-                                  alt={u.name}
-                                  className="w-8 h-8 rounded-full object-cover shrink-0"
-                                />
-                                <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-[#101828] truncate">
-                                    {u.name}
-                                  </div>
-                                  <div className="text-[11px] text-[#667085] truncate">
-                                    {u.email}
-                                  </div>
-                                </div>
-                              </div>
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${ROLE_STYLES[u.role] || ROLE_STYLES.pembaca
-                                  }`}
-                              >
-                                {ROLE_LABELS[u.role] || u.role}
-                              </span>
-                            </div>
-                          ))}
+                    <div className="bg-white rounded-2xl border border-[#EAECF0] px-4 py-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[11px] font-medium text-[#667085]">Akun &amp; Newsletter</div>
+                        <div className="text-lg font-bold text-[#101828] mt-0.5">{totalUsersCount}</div>
+                        <div className="text-[11px] text-[#667085]">
+                          {stats ? stats.totalSubscribers : subscribers.length} subscriber aktif
                         </div>
                       </div>
+                      <Mail className="w-4 h-4 text-[#98A2B3] shrink-0" />
+                    </div>
+                  </section>
 
-                      <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-5 space-y-3">
-                        <h2 className="text-sm font-bold text-[#101828]">Aksi Cepat</h2>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {/* Row 5: Account Summary & Quick Actions */}
+                  <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+                    <div className="xl:col-span-7 bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
+                      <div className="px-5 py-4 border-b border-[#EAECF0] flex items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-sm font-bold text-[#101828]">Distribusi &amp; Akun</h2>
+                          <p className="text-xs text-[#667085]">
+                            {activeUsersCount} aktif
+                            {suspendedUsersCount > 0 ? ` • ${suspendedUsersCount} suspended` : ''} — klik role untuk menyaring
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRoleFilter('all');
+                            switchTab('users');
+                          }}
+                          className="text-xs font-semibold text-[#344054] hover:text-[#101828] cursor-pointer"
+                        >
+                          Kelola →
+                        </button>
+                      </div>
+
+                      <div className="p-4 border-b border-[#EAECF0] grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {(['super_admin', 'admin', 'penulis', 'pembaca'] as const).map((role) => (
+                          <button
+                            key={role}
+                            type="button"
+                            onClick={() => {
+                              setRoleFilter(role);
+                              switchTab('users');
+                            }}
+                            className="flex items-center justify-between px-3 py-2 rounded-xl border border-[#EAECF0] hover:border-[#101828] bg-[#F9FAFB] text-left transition-colors cursor-pointer"
+                          >
+                            <span className="text-xs font-medium text-[#475467]">
+                              {ROLE_LABELS[role]}
+                            </span>
+                            <span className="text-xs font-bold text-[#101828]">
+                              {roleCounts[role]}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="divide-y divide-[#EAECF0]">
+                        {recentUsers.map((u) => (
+                          <div
+                            key={u.id}
+                            className="px-5 py-3 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <img
+                                src={
+                                  u.avatar ||
+                                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
+                                }
+                                alt={u.name}
+                                className="w-8 h-8 rounded-full object-cover shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-[#101828] truncate">
+                                  {u.name}
+                                </div>
+                                <div className="text-[11px] text-[#667085] truncate">
+                                  {u.email}
+                                </div>
+                              </div>
+                            </div>
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${ROLE_STYLES[u.role] || ROLE_STYLES.pembaca
+                                }`}
+                            >
+                              {ROLE_LABELS[u.role] || u.role}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="xl:col-span-5 bg-white rounded-2xl border border-[#EAECF0] p-5 space-y-3 flex flex-col justify-between">
+                      <div className="space-y-3">
+                        <div>
+                          <h2 className="text-sm font-bold text-[#101828]">Aksi Cepat</h2>
+                          <p className="text-xs text-[#667085]">Pintasan pengelolaan konten &amp; pelanggan</p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <button
                             type="button"
                             onClick={openCreateUserModal}
@@ -2155,6 +2793,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                         </div>
                       </div>
+
+                      {canManageAds && (
+                        <div className="pt-3 border-t border-[#EAECF0] flex items-center justify-between text-xs">
+                          <span className="text-[#667085]">Perlu kelola slot &amp; paket sponsor?</span>
+                          <button
+                            type="button"
+                            onClick={() => switchTab('ads', 'list')}
+                            className="font-semibold text-[#101828] hover:underline cursor-pointer"
+                          >
+                            Buka Iklan →
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </section>
                 </div>

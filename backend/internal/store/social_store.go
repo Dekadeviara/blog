@@ -203,3 +203,119 @@ func (fs *FileStore) MarkAllNotificationsRead(userID string) error {
 	}
 	return fs.persistNotifications()
 }
+
+func trafficDateKey(t time.Time) string {
+	loc := time.FixedZone("WIB", 7*3600)
+	return t.In(loc).Format("2006-01-02")
+}
+
+func normalizeTrafficDays(days int) int {
+	switch {
+	case days <= 7 && days > 0:
+		return 7
+	case days >= 80:
+		return 90
+	default:
+		return 28
+	}
+}
+
+func buildTrafficAnalyticsFromMap(days int, totalViewsAll int64, byDate map[string]model.TrafficDayPoint) *model.TrafficAnalyticsSummary {
+	d := normalizeTrafficDays(days)
+	loc := time.FixedZone("WIB", 7*3600)
+	today := time.Now().In(loc)
+	todayMidnight := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
+
+	series := make([]model.TrafficDayPoint, 0, d)
+	prevSeries := make([]model.TrafficDayPoint, 0, d)
+
+	var views, prevViews, imps, prevImps, clicks, prevClicks int64
+	for offset := d - 1; offset >= 0; offset-- {
+		curKey := todayMidnight.AddDate(0, 0, -offset).Format("2006-01-02")
+		curPt := byDate[curKey]
+		curPt.Date = curKey
+		series = append(series, curPt)
+		views += curPt.Views
+		imps += curPt.AdImpressions
+		clicks += curPt.AdClicks
+
+		prevKey := todayMidnight.AddDate(0, 0, -(offset + d)).Format("2006-01-02")
+		prevPt := byDate[prevKey]
+		prevPt.Date = prevKey
+		prevSeries = append(prevSeries, prevPt)
+		prevViews += prevPt.Views
+		prevImps += prevPt.AdImpressions
+		prevClicks += prevPt.AdClicks
+	}
+
+	return &model.TrafficAnalyticsSummary{
+		Days:            d,
+		TotalViewsAll:   totalViewsAll,
+		Views:           views,
+		PrevViews:       prevViews,
+		AdImpressions:   imps,
+		PrevImpressions: prevImps,
+		AdClicks:        clicks,
+		PrevClicks:      prevClicks,
+		Series:          series,
+		PrevSeries:      prevSeries,
+	}
+}
+
+func (fs *FileStore) persistTrafficDaily() error {
+	data, err := json.MarshalIndent(fs.trafficDaily, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(fs.trafficDailyPath, data, 0644)
+}
+
+func (fs *FileStore) recordTrafficHitLocked(metric string, delta int64) {
+	if delta <= 0 {
+		return
+	}
+	key := trafficDateKey(time.Now())
+	pt, ok := fs.trafficDaily[key]
+	if !ok || pt == nil {
+		pt = &model.TrafficDayPoint{Date: key}
+		fs.trafficDaily[key] = pt
+	}
+	switch metric {
+	case "views":
+		pt.Views += delta
+	case "adImpressions":
+		pt.AdImpressions += delta
+	case "adClicks":
+		pt.AdClicks += delta
+	default:
+		return
+	}
+	_ = fs.persistTrafficDaily()
+}
+
+func (fs *FileStore) RecordTrafficHit(metric string, delta int64) error {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+	fs.recordTrafficHitLocked(metric, delta)
+	return nil
+}
+
+func (fs *FileStore) GetTrafficAnalytics(days int) (*model.TrafficAnalyticsSummary, error) {
+	fs.mu.RLock()
+	defer fs.mu.RUnlock()
+
+	var totalViewsAll int64
+	for _, a := range fs.articles {
+		if a.Status == "" || a.Status == "published" {
+			totalViewsAll += int64(a.Views)
+		}
+	}
+
+	byDate := make(map[string]model.TrafficDayPoint, len(fs.trafficDaily))
+	for k, pt := range fs.trafficDaily {
+		if pt != nil {
+			byDate[k] = *pt
+		}
+	}
+	return buildTrafficAnalyticsFromMap(days, totalViewsAll, byDate), nil
+}
