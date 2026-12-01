@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Save,
   RotateCcw,
@@ -8,19 +8,33 @@ import {
   Plus,
   Trash2,
   Eye,
+  Maximize2,
+  X,
+  PanelLeft,
 } from 'lucide-react';
-import type { CMSInfoPageSection, SiteCMSConfig } from '../types';
+import type {
+  Article,
+  Category,
+  CMSInfoPageSection,
+  HeroBannerSettings,
+  SiteCMSConfig,
+} from '../types';
 import { DEFAULT_SITE_CMS, SiteCMSProvider } from '../context/SiteCMSContext';
 import { Navbar } from './Navbar';
+import { HeroBannerSlider } from './HeroBannerSlider';
+import { CategoryFilter } from './CategoryFilter';
+import { ArticleCard } from './ArticleCard';
 import { Footer } from './Footer';
 import { LoginPage } from './LoginPage';
 import { RegisterPage } from './RegisterPage';
 import { InfoPage } from './InfoPage';
-import { CategoryFilter } from './CategoryFilter';
 
 interface AdminCMSPanelProps {
   token: string;
   categories: string[];
+  articles?: Article[];
+  categoryObjects?: Category[];
+  heroSettings?: HeroBannerSettings;
   onCMSUpdated?: (next: SiteCMSConfig) => void;
   onToast: (msg: string) => void;
 }
@@ -47,6 +61,13 @@ const INFO_SLUGS = [
   'disclaimer',
 ];
 
+const DEFAULT_HERO: HeroBannerSettings = {
+  maxSlides: 5,
+  sortBy: 'latest',
+  selectionMode: 'auto_category',
+  selectedSlugs: [],
+};
+
 const inputCls =
   'w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]';
 const labelCls = 'block text-xs font-semibold text-[#344054] mb-1';
@@ -54,18 +75,29 @@ const labelCls = 'block text-xs font-semibold text-[#344054] mb-1';
 export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
   token,
   categories,
+  articles = [],
+  categoryObjects = [],
+  heroSettings = DEFAULT_HERO,
   onCMSUpdated,
   onToast,
 }) => {
   const [activeTab, setActiveTab] = useState<CMSSectionTab>('brand');
+  const [mobilePane, setMobilePane] = useState<'editor' | 'preview'>('editor');
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'mobile'>('desktop');
+  const [fullscreenPreview, setFullscreenPreview] = useState(false);
   const [authPreviewMode, setAuthPreviewMode] = useState<'login' | 'register'>('login');
+  const [landingPreviewMode, setLandingPreviewMode] = useState<'full' | 'empty' | 'newsletter'>('full');
   const [selectedInfoSlug, setSelectedInfoSlug] = useState<string>('tentang-kami');
   const [draft, setDraft] = useState<SiteCMSConfig>(DEFAULT_SITE_CMS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
+
+  const previewWrapperRef = useRef<HTMLDivElement>(null);
+  const previewInnerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(720);
+  const [contentHeight, setContentHeight] = useState(900);
 
   useEffect(() => {
     if (!token) return;
@@ -80,6 +112,33 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [token]);
+
+  // Measure preview wrapper width for true 1:1 desktop scaling
+  useEffect(() => {
+    const el = previewWrapperRef.current;
+    if (!el) return;
+    const update = () => setContainerWidth(el.clientWidth || 720);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mobilePane, previewViewport]);
+
+  // Measure scaled inner content height so wrapper doesn't clip or leave huge gaps
+  useEffect(() => {
+    const inner = previewInnerRef.current;
+    if (!inner) return;
+    const updateHeight = () => setContentHeight(inner.scrollHeight || 900);
+    updateHeight();
+    const ro = new ResizeObserver(updateHeight);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [activeTab, previewViewport, authPreviewMode, landingPreviewMode, selectedInfoSlug, draft]);
+
+  const publishedArticles = useMemo(
+    () => articles.filter((a) => !a.status || a.status === 'published').slice(0, 4),
+    [articles]
+  );
 
   const handleUploadAsset = async (
     field: 'logo' | 'favicon' | 'showcase',
@@ -184,6 +243,181 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
 
   const noop = () => {};
 
+  const virtualWidth = previewViewport === 'desktop' ? 1280 : 390;
+  const scale =
+    previewViewport === 'desktop'
+      ? Math.min(1, Math.max(0.35, (containerWidth - 4) / virtualWidth))
+      : Math.min(1, Math.max(0.75, (containerWidth - 16) / 390));
+
+  const previewBrowserMeta = (() => {
+    const suffix = draft.brand.titleSuffix || `— ${draft.brand.siteName}`;
+    if (activeTab === 'auth') {
+      return {
+        title: `${authPreviewMode === 'login' ? 'Log In' : 'Register'} ${suffix}`,
+        path: authPreviewMode === 'login' ? '/login' : '/register',
+      };
+    }
+    if (activeTab === 'infoPages') {
+      return {
+        title: `${activeInfoPage?.title || 'Halaman'} ${suffix}`,
+        path: `/halaman/${selectedInfoSlug}`,
+      };
+    }
+    return {
+      title: `${draft.brand.siteName} — ${draft.brand.siteTagline}`,
+      path: '/',
+    };
+  })();
+
+  const renderRealPagePreview = () => (
+    <SiteCMSProvider value={draft}>
+      <div className="bg-[#FDFBF7] text-[#101828] min-h-[600px] flex flex-col">
+        {activeTab === 'auth' ? (
+          authPreviewMode === 'login' ? (
+            <LoginPage onNavigate={noop} onLoginSuccess={noop} isPreview />
+          ) : (
+            <RegisterPage onNavigate={noop} onRegisterSuccess={noop} isPreview />
+          )
+        ) : (
+          <>
+            <Navbar
+              activeKey={activeTab === 'infoPages' ? 'page' : 'home'}
+              categories={categories}
+              currentUser={null}
+              onLogout={noop}
+              onSearch={noop}
+              onOpenCreate={noop}
+              onSelectCategory={noop}
+              onSelectPopular={noop}
+              onGoHome={noop}
+              searchQuery=""
+              onNavigate={noop}
+            />
+
+            {activeTab === 'brand' && (
+              <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5 flex-1">
+                <div className="p-4 rounded-2xl bg-white border border-[#EAECF0] flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={draft.brand.logoUrl || '/polindra.png'}
+                      alt={draft.brand.siteName}
+                      className="w-10 h-10 object-contain"
+                    />
+                    <div>
+                      <div className="text-xs text-[#667085] font-medium">
+                        Preview Sidebar Dashboard (Admin &amp; User)
+                      </div>
+                      <div className="text-base font-bold text-[#101828]">
+                        {draft.brand.sidebarTitle}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-xs text-[#475467]">
+                    Tab Browser: <strong className="text-[#101828]">{previewBrowserMeta.title}</strong>
+                  </div>
+                </div>
+                <HeroBannerSlider
+                  articles={publishedArticles}
+                  categories={categoryObjects}
+                  settings={heroSettings}
+                  loading={false}
+                  onSelectArticle={noop}
+                  onSelectCategory={noop}
+                />
+              </div>
+            )}
+
+            {(activeTab === 'navbar' || activeTab === 'landing' || activeTab === 'footer') && (
+              <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 flex-1">
+                {activeTab !== 'footer' && (
+                  <HeroBannerSlider
+                    articles={publishedArticles}
+                    categories={categoryObjects}
+                    settings={heroSettings}
+                    loading={false}
+                    onSelectArticle={noop}
+                    onSelectCategory={noop}
+                  />
+                )}
+
+                <CategoryFilter
+                  categories={categoryObjects}
+                  selectedCategory="View all"
+                  onSelectCategory={noop}
+                  sortBy="latest"
+                  onChangeSort={noop}
+                />
+
+                {activeTab === 'landing' && landingPreviewMode === 'empty' ? (
+                  <div className="py-14 text-center bg-white rounded-2xl border border-[#EAECF0] p-6 my-4">
+                    <p className="text-base font-semibold text-[#101828]">
+                      {draft.landing.emptyTitle}
+                    </p>
+                    <p className="text-sm text-[#475467] mt-1">{draft.landing.emptySubtitle}</p>
+                    <span className="mt-4 inline-block px-5 py-2 text-xs font-semibold text-white bg-[#0C111D] rounded-full">
+                      {draft.landing.emptyResetLabel}
+                    </span>
+                  </div>
+                ) : activeTab === 'landing' && landingPreviewMode === 'newsletter' ? (
+                  <div className="max-w-md mx-auto my-6 p-6 rounded-2xl bg-white border border-[#EAECF0] shadow-xs">
+                    <h3 className="text-xl font-bold text-[#101828] tracking-tight mb-2">
+                      {draft.landing.newsletterTitle}
+                    </h3>
+                    <p className="text-sm text-[#475467] leading-relaxed mb-4">
+                      {draft.landing.newsletterSubtitle}
+                    </p>
+                    <div className="space-y-3">
+                      <div className="px-3.5 py-2.5 text-sm border border-[#D0D5DD] rounded-xl text-[#98A2B3] bg-white">
+                        {draft.landing.newsletterPlaceholder}
+                      </div>
+                      <div className="py-2.5 text-center bg-[#0C111D] text-white text-sm font-semibold rounded-xl">
+                        {draft.landing.newsletterButton}
+                      </div>
+                    </div>
+                  </div>
+                ) : publishedArticles.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 mb-6">
+                    {publishedArticles.slice(0, activeTab === 'footer' ? 2 : 4).map((art) => (
+                      <ArticleCard key={art.id} article={art} onSelectArticle={noop} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-12 text-center bg-white rounded-2xl border border-[#EAECF0] p-6 my-4">
+                    <p className="text-base font-semibold text-[#101828]">
+                      {draft.landing.emptyTitle}
+                    </p>
+                    <p className="text-sm text-[#475467] mt-1">{draft.landing.emptySubtitle}</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'infoPages' && (
+              <div className="flex-1">
+                <InfoPage
+                  slug={selectedInfoSlug}
+                  onBack={noop}
+                  onNavigate={noop}
+                  onOpenCreate={noop}
+                />
+              </div>
+            )}
+
+            <Footer
+              categories={categories}
+              onNavigate={noop}
+              onGoHome={noop}
+              onSelectCategory={noop}
+              onSelectPopular={noop}
+              onOpenCreate={noop}
+              isLoggedIn={false}
+            />
+          </>
+        )}
+      </div>
+    </SiteCMSProvider>
+  );
+
   if (loading) {
     return (
       <div className="bg-white rounded-2xl border border-[#EAECF0] p-8 text-center text-sm text-[#667085]">
@@ -201,7 +435,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             CMS Dinamis &amp; Live Preview 1:1
           </h2>
           <p className="text-xs text-[#667085]">
-            Edit teks, logo, favicon, sidebar, auth, footer, dan halaman info secara terpisah dengan pratinjau langsung.
+            Edit teks, logo, favicon, sidebar, beranda, auth, footer, dan halaman info dengan tampilan halaman asli real-time.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -233,12 +467,20 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
           </div>
           <button
             type="button"
+            onClick={() => setFullscreenPreview(true)}
+            className="min-h-[38px] px-3 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span>Layar Penuh</span>
+          </button>
+          <button
+            type="button"
             disabled={resetting}
             onClick={() => void handleResetSection()}
-            className="min-h-[38px] px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="min-h-[38px] px-3 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Tab Ini</span>
+            <span>Reset Tab</span>
           </button>
           <button
             type="button"
@@ -252,28 +494,57 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
         </div>
       </div>
 
-      {/* Page Tabs */}
-      <div className="bg-white rounded-2xl border border-[#EAECF0] p-1.5 flex flex-wrap gap-1">
-        {SECTION_TABS.map((t) => (
+      {/* Page Tabs + Mobile Editor/Preview Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="bg-white rounded-2xl border border-[#EAECF0] p-1.5 flex flex-wrap gap-1 flex-1">
+          {SECTION_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === t.id
+                  ? 'bg-[#0C111D] text-white'
+                  : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="xl:hidden bg-white rounded-2xl border border-[#EAECF0] p-1 inline-flex self-start">
           <button
-            key={t.id}
             type="button"
-            onClick={() => setActiveTab(t.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-              activeTab === t.id
-                ? 'bg-[#0C111D] text-white'
-                : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
+            onClick={() => setMobilePane('editor')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+              mobilePane === 'editor' ? 'bg-[#0C111D] text-white' : 'text-[#475467]'
             }`}
           >
-            {t.label}
+            <PanelLeft className="w-3.5 h-3.5" />
+            <span>Editor</span>
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => setMobilePane('preview')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+              mobilePane === 'preview' ? 'bg-[#0C111D] text-white' : 'text-[#475467]'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>Live Preview 1:1</span>
+          </button>
+        </div>
       </div>
 
-      {/* Split Screen: Editor Left (5 cols) + 1:1 Live Preview Right (7 cols) */}
+      {/* Split Screen: Editor Left (5 cols) + 1:1 Browser Frame Preview Right (7 cols) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* LEFT: Form Editor */}
-        <div className="xl:col-span-5 bg-white rounded-2xl border border-[#EAECF0] p-5 space-y-4">
+        <div
+          className={`xl:col-span-5 bg-white rounded-2xl border border-[#EAECF0] p-5 space-y-4 ${
+            mobilePane === 'preview' ? 'hidden xl:block' : 'block'
+          }`}
+        >
           {activeTab === 'brand' && (
             <div className="space-y-3.5">
               <h3 className="text-sm font-bold text-[#101828]">Identitas Brand, Sidebar &amp; Favicon</h3>
@@ -408,7 +679,29 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
 
           {activeTab === 'landing' && (
             <div className="space-y-3">
-              <h3 className="text-sm font-bold text-[#101828]">Teks Halaman Beranda &amp; Newsletter</h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#101828]">Teks Halaman Beranda &amp; Newsletter</h3>
+                <div className="inline-flex rounded-lg border border-[#D0D5DD] p-0.5 bg-[#F9FAFB]">
+                  {(
+                    [
+                      ['full', 'Beranda'],
+                      ['empty', 'Kosong'],
+                      ['newsletter', 'Newsletter'],
+                    ] as const
+                  ).map(([m, lbl]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setLandingPreviewMode(m)}
+                      className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer ${
+                        landingPreviewMode === m ? 'bg-[#101828] text-white' : 'text-[#475467]'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
               {(
                 [
                   ['viewAllLabel', 'Label Tab Semua Kategori'],
@@ -464,7 +757,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                       authPreviewMode === 'login' ? 'bg-[#101828] text-white' : 'text-[#475467]'
                     }`}
                   >
-                    Preview Login
+                    Login
                   </button>
                   <button
                     type="button"
@@ -475,7 +768,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                         : 'text-[#475467]'
                     }`}
                   >
-                    Preview Register
+                    Register
                   </button>
                 </div>
               </div>
@@ -732,148 +1025,94 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
           )}
         </div>
 
-        {/* RIGHT: 1:1 Live Real-time Preview */}
-        <div className="xl:col-span-7 bg-[#F2F4F7] rounded-2xl border border-[#EAECF0] p-4 space-y-3 xl:sticky xl:top-20">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#101828]">
-              <Eye className="w-3.5 h-3.5 text-[#027A48]" />
-              <span>Live Preview 1:1 ({previewViewport === 'desktop' ? 'Desktop' : 'Mobile 390px'})</span>
-            </span>
-            <span className="text-[11px] text-[#667085]">
-              Menggunakan komponen asli aplikasi secara real-time
-            </span>
-          </div>
+        {/* RIGHT: Scaled 1:1 Real-time Browser Preview */}
+        <div
+          className={`xl:col-span-7 bg-[#F2F4F7] rounded-2xl border border-[#EAECF0] p-3 sm:p-4 space-y-3 xl:sticky xl:top-20 ${
+            mobilePane === 'editor' ? 'hidden xl:block' : 'block'
+          }`}
+        >
+          {/* Browser Chrome Bar + Live Favicon & Title */}
+          <div className="bg-white rounded-xl border border-[#D0D5DD] overflow-hidden shadow-xs">
+            <div className="px-3 py-2 bg-[#F9FAFB] border-b border-[#EAECF0] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+              </div>
 
-          <div
-            className={`mx-auto bg-white rounded-xl border border-[#D0D5DD] shadow-sm overflow-hidden transition-all ${
-              previewViewport === 'mobile' ? 'max-w-[390px]' : 'w-full'
-            }`}
-          >
-            <div className="max-h-[75vh] overflow-y-auto pointer-events-none select-none">
-              <SiteCMSProvider value={draft}>
-                {activeTab === 'brand' && (
-                  <div className="p-4 space-y-5">
-                    <div className="border border-[#EAECF0] rounded-xl overflow-hidden">
-                      <Navbar
-                        activeKey="home"
-                        categories={categories}
-                        currentUser={null}
-                        onLogout={noop}
-                        onSearch={noop}
-                        onOpenCreate={noop}
-                        onSelectCategory={noop}
-                        onSelectPopular={noop}
-                        onGoHome={noop}
-                        searchQuery=""
-                        onNavigate={noop}
-                      />
-                    </div>
-                    <div className="max-w-xs border border-[#EAECF0] rounded-xl p-3 bg-white">
-                      <div className="text-[11px] font-semibold text-[#667085] mb-2">
-                        Preview Sidebar Brand &amp; Favicon:
-                      </div>
-                      <div className="flex items-center gap-2.5 p-2 rounded-lg border border-[#EAECF0]">
-                        <img
-                          src={draft.brand.logoUrl || '/polindra.png'}
-                          alt={draft.brand.siteName}
-                          className="w-8 h-8 object-contain"
-                        />
-                        <div>
-                          <div className="text-sm font-bold text-[#101828]">
-                            {draft.brand.sidebarTitle}
-                          </div>
-                          <div className="text-[11px] text-[#667085]">Panel Admin / Dashboard</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
+              {/* Live Browser Tab Pill */}
+              <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-white border border-[#EAECF0] max-w-[260px] min-w-0 shadow-2xs">
+                <img
+                  src={draft.brand.faviconUrl || '/polindra.png'}
+                  alt="Favicon"
+                  className="w-3.5 h-3.5 object-contain shrink-0"
+                />
+                <span className="text-[11px] font-semibold text-[#101828] truncate">
+                  {previewBrowserMeta.title}
+                </span>
+              </div>
 
-                {activeTab === 'navbar' && (
-                  <Navbar
-                    activeKey="home"
-                    categories={categories}
-                    currentUser={null}
-                    onLogout={noop}
-                    onSearch={noop}
-                    onOpenCreate={noop}
-                    onSelectCategory={noop}
-                    onSelectPopular={noop}
-                    onGoHome={noop}
-                    searchQuery=""
-                    onNavigate={noop}
-                  />
-                )}
+              <div className="hidden sm:block text-[11px] font-mono text-[#667085] truncate max-w-[160px]">
+                {previewBrowserMeta.path}
+              </div>
+            </div>
 
-                {activeTab === 'landing' && (
-                  <div className="p-5 space-y-6">
-                    <CategoryFilter
-                      categories={[]}
-                      selectedCategory="View all"
-                      onSelectCategory={noop}
-                      sortBy="latest"
-                      onChangeSort={noop}
-                    />
-                    <div className="py-10 text-center bg-white rounded-2xl border border-[#EAECF0] p-6">
-                      <p className="text-base font-semibold text-[#101828]">
-                        {draft.landing.emptyTitle}
-                      </p>
-                      <p className="text-sm text-[#475467] mt-1">{draft.landing.emptySubtitle}</p>
-                      <span className="mt-4 inline-block px-5 py-2 text-xs font-semibold text-white bg-[#0C111D] rounded-full">
-                        {draft.landing.emptyResetLabel}
-                      </span>
-                    </div>
-                    <div className="p-5 rounded-2xl bg-white border border-[#EAECF0]">
-                      <h3 className="text-lg font-bold text-[#101828] mb-1">
-                        {draft.landing.newsletterTitle}
-                      </h3>
-                      <p className="text-xs text-[#475467] mb-3">
-                        {draft.landing.newsletterSubtitle}
-                      </p>
-                      <div className="space-y-2">
-                        <div className="px-3 py-2 text-xs border border-[#D0D5DD] rounded-xl text-[#98A2B3]">
-                          {draft.landing.newsletterPlaceholder}
-                        </div>
-                        <div className="py-2 text-center bg-[#0C111D] text-white text-xs font-semibold rounded-xl">
-                          {draft.landing.newsletterButton}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === 'auth' &&
-                  (authPreviewMode === 'login' ? (
-                    <LoginPage onNavigate={noop} onLoginSuccess={noop} />
-                  ) : (
-                    <RegisterPage onNavigate={noop} onRegisterSuccess={noop} />
-                  ))}
-
-                {activeTab === 'footer' && (
-                  <Footer
-                    categories={categories}
-                    onNavigate={noop}
-                    onGoHome={noop}
-                    onSelectCategory={noop}
-                    onSelectPopular={noop}
-                    onOpenCreate={noop}
-                    isLoggedIn={false}
-                  />
-                )}
-
-                {activeTab === 'infoPages' && (
-                  <InfoPage
-                    slug={selectedInfoSlug}
-                    onBack={noop}
-                    onNavigate={noop}
-                    onOpenCreate={noop}
-                  />
-                )}
-              </SiteCMSProvider>
+            <div
+              ref={previewWrapperRef}
+              className="w-full max-h-[76vh] overflow-y-auto overflow-x-hidden bg-[#FDFBF7]"
+            >
+              <div
+                className={previewViewport === 'mobile' ? 'mx-auto my-3 rounded-[28px] border-4 border-[#101828] overflow-hidden shadow-lg' : ''}
+                style={{
+                  width: Math.round(virtualWidth * scale),
+                  height: Math.round(contentHeight * scale),
+                }}
+              >
+                <div
+                  ref={previewInnerRef}
+                  className="pointer-events-none select-none"
+                  style={{
+                    width: virtualWidth,
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'top left',
+                  }}
+                >
+                  {renderRealPagePreview()}
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Fullscreen 1:1 Preview Modal */}
+      {fullscreenPreview && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex flex-col">
+          <div className="h-14 px-4 sm:px-6 bg-white border-b border-[#EAECF0] flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src={draft.brand.faviconUrl || '/polindra.png'}
+                alt="Favicon"
+                className="w-4 h-4 object-contain shrink-0"
+              />
+              <span className="text-sm font-bold text-[#101828] truncate">
+                Preview 1:1 Fullscreen — {previewBrowserMeta.title}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFullscreenPreview(false)}
+              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#0C111D] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              <span>Tutup Preview</span>
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto bg-[#FDFBF7]">
+            <div className="pointer-events-none select-none">{renderRealPagePreview()}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

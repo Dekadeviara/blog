@@ -8,9 +8,10 @@ import { useSiteCMS } from '../context/SiteCMSContext';
 interface LoginPageProps {
   onNavigate: (path: string) => void;
   onLoginSuccess: (token: string, user: User, remember?: boolean, isNewUser?: boolean) => void;
+  isPreview?: boolean;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess, isPreview = false }) => {
   const cms = useSiteCMS();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -228,13 +229,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] flex flex-col items-center justify-center p-4 sm:p-5 lg:p-6 relative">
+    <div className={`${isPreview ? 'min-h-[620px]' : 'min-h-screen'} bg-[#F9FAFB] flex flex-col items-center justify-center p-4 sm:p-5 lg:p-6 relative`}>
       
       {/* Top Left Exit Button (Flows cleanly above card on mobile, floats top-left on desktop) */}
       <button
         type="button"
         onClick={() => onNavigate('/')}
-        className="self-start mb-3 md:mb-0 md:fixed md:top-6 md:left-6 z-30 min-h-[40px] inline-flex items-center gap-2.5 px-3.5 py-1.5 sm:px-4 sm:py-2 bg-white hover:bg-gray-50 border border-[#EAECF0] rounded-full shadow-xs hover:shadow-sm text-xs sm:text-[13px] font-semibold text-[#344054] transition-all cursor-pointer group select-none"
+        className={`self-start mb-3 md:mb-0 ${isPreview ? 'md:absolute' : 'md:fixed'} md:top-6 md:left-6 z-30 min-h-[40px] inline-flex items-center gap-2.5 px-3.5 py-1.5 sm:px-4 sm:py-2 bg-white hover:bg-gray-50 border border-[#EAECF0] rounded-full shadow-xs hover:shadow-sm text-xs sm:text-[13px] font-semibold text-[#344054] transition-all cursor-pointer group select-none`}
         title="Kembali ke Beranda Blog"
       >
         <span className="w-5 h-5 rounded-full bg-[#101828] text-white flex items-center justify-center group-hover:-translate-x-0.5 transition-transform">

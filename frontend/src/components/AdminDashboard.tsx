@@ -3598,6 +3598,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <AdminCMSPanel
                   token={token}
                   categories={categoryNames}
+                  articles={articles}
+                  categoryObjects={categories}
+                  heroSettings={heroSettings}
                   onCMSUpdated={onCMSUpdated}
                   onToast={showToast}
                 />
