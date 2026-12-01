@@ -20,6 +20,7 @@ import type {
   SiteCMSConfig,
 } from '../types';
 import { DEFAULT_SITE_CMS } from '../context/SiteCMSContext';
+import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 
 interface AdminCMSPanelProps {
   token: string;
@@ -156,18 +157,15 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
     if (!file) return;
     setUploadingField(field);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const res = await fetch('/api/uploads/image', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json?.data?.url) {
-        throw new Error(json?.error || 'Gagal mengunggah gambar');
-      }
-      const url = json.data.url as string;
+      const options =
+        field === 'favicon'
+          ? { authToken: token, maxWidth: 512, maxHeight: 512, quality: 0.9 }
+          : field === 'logo'
+            ? { authToken: token, maxWidth: 1000, maxHeight: 400, quality: 0.9 }
+            : { authToken: token, maxWidth: 1440, maxHeight: 1200, quality: 0.84 };
+
+      const uploaded = await uploadImageAsWebP(file, options);
+      const url = uploaded.url;
       if (field === 'logo') {
         setDraft((prev) => ({ ...prev, brand: { ...prev.brand, logoUrl: url } }));
       } else if (field === 'favicon') {
@@ -175,7 +173,9 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
       } else {
         setDraft((prev) => ({ ...prev, auth: { ...prev.auth, showcaseImageUrl: url } }));
       }
-      onToast('Gambar berhasil diunggah ke preview. Klik Simpan ke Database untuk menerapkan.');
+      onToast(
+        `Gambar WebP (${uploaded.width}×${uploaded.height}, ${formatFileBytes(uploaded.webpSize)}) berhasil diunggah ke preview. Klik Simpan CMS untuk menerapkan.`
+      );
     } catch (err: unknown) {
       onToast(err instanceof Error ? err.message : 'Gagal upload gambar');
     } finally {

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { Article, User } from '../types';
 import { ROLE_LABELS } from '../types';
+import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 
 export const ARTICLE_CATEGORY_OPTIONS = [
   'Design',
@@ -36,89 +37,11 @@ const DEFAULT_COVER_IMAGE =
   'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1200&auto=format&fit=crop';
 
 const DRAFT_STORAGE_KEY = 'polindra_article_draft_v1';
-const MAX_IMAGE_WIDTH = 1440;
-const MAX_IMAGE_HEIGHT = 960;
-const WEBP_QUALITY = 0.82;
-
-interface WebPConversionResult {
-  blob: Blob;
-  width: number;
-  height: number;
-  originalSize: number;
-  webpSize: number;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${Math.round(kb)} KB`;
-  return `${(kb / 1024).toFixed(1)} MB`;
-}
 
 function estimateReadTime(text: string): string {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
   const mins = Math.max(1, Math.ceil(words / 200));
   return `${mins} min read`;
-}
-
-async function convertImageToWebP(file: File): Promise<WebPConversionResult> {
-  if (!file.type.startsWith('image/')) {
-    throw new Error('File harus berupa gambar (PNG, JPG, WebP, dll).');
-  }
-  if (file.size > 15 * 1024 * 1024) {
-    throw new Error('Ukuran file mentah maksimal 15 MB.');
-  }
-
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-      el.src = objectUrl;
-    });
-
-    const scale = Math.min(
-      1,
-      MAX_IMAGE_WIDTH / img.naturalWidth,
-      MAX_IMAGE_HEIGHT / img.naturalHeight
-    );
-    const width = Math.max(1, Math.round(img.naturalWidth * scale));
-    const height = Math.max(1, Math.round(img.naturalHeight * scale));
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Canvas tidak tersedia untuk konversi gambar.');
-    }
-    ctx.drawImage(img, 0, 0, width, height);
-
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (result) => {
-          if (!result) {
-            reject(new Error('Browser gagal mengonversi gambar ke WebP.'));
-            return;
-          }
-          resolve(result);
-        },
-        'image/webp',
-        WEBP_QUALITY
-      );
-    });
-
-    return {
-      blob,
-      width,
-      height,
-      originalSize: file.size,
-      webpSize: blob.size,
-    };
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
 }
 
 interface ArticleEditorProps {
@@ -291,29 +214,17 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
     setCoverUploadError('');
     setCoverMeta('');
     try {
-      const converted = await convertImageToWebP(file);
-      const formData = new FormData();
-      const baseName = file.name.replace(/\.[^.]+$/, '') || 'cover';
-      formData.append('file', converted.blob, `${baseName}.webp`);
-
-      const res = await fetch('/api/uploads/image', {
-        method: 'POST',
-        body: formData,
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || 'Gagal mengunggah gambar');
-      }
+      const uploaded = await uploadImageAsWebP(file, { authToken });
 
       setCoverLoadError(false);
-      setCoverImage(json.data.url);
+      setCoverImage(uploaded.url);
       const savedPct =
-        converted.originalSize > 0
-          ? Math.max(0, Math.round((1 - converted.webpSize / converted.originalSize) * 100))
+        uploaded.originalSize > 0
+          ? Math.max(0, Math.round((1 - uploaded.webpSize / uploaded.originalSize) * 100))
           : 0;
       const pctText = savedPct > 0 ? ` • hemat ${savedPct}%` : '';
       setCoverMeta(
-        `WebP ${converted.width}×${converted.height} • ${formatBytes(converted.webpSize)}${pctText}`
+        `WebP ${uploaded.width}×${uploaded.height} • ${formatFileBytes(uploaded.webpSize)}${pctText}`
       );
     } catch (err: unknown) {
       setCoverUploadError(err instanceof Error ? err.message : 'Gagal memproses gambar');
