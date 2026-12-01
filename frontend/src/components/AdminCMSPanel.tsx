@@ -19,15 +19,7 @@ import type {
   HeroBannerSettings,
   SiteCMSConfig,
 } from '../types';
-import { DEFAULT_SITE_CMS, SiteCMSProvider } from '../context/SiteCMSContext';
-import { Navbar } from './Navbar';
-import { HeroBannerSlider } from './HeroBannerSlider';
-import { CategoryFilter } from './CategoryFilter';
-import { ArticleCard } from './ArticleCard';
-import { Footer } from './Footer';
-import { LoginPage } from './LoginPage';
-import { RegisterPage } from './RegisterPage';
-import { InfoPage } from './InfoPage';
+import { DEFAULT_SITE_CMS } from '../context/SiteCMSContext';
 
 interface AdminCMSPanelProps {
   token: string;
@@ -61,23 +53,12 @@ const INFO_SLUGS = [
   'disclaimer',
 ];
 
-const DEFAULT_HERO: HeroBannerSettings = {
-  maxSlides: 5,
-  sortBy: 'latest',
-  selectionMode: 'auto_category',
-  selectedSlugs: [],
-};
-
 const inputCls =
   'w-full min-h-[38px] px-3 py-1.5 text-xs sm:text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]';
 const labelCls = 'block text-xs font-semibold text-[#344054] mb-1';
 
 export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
   token,
-  categories,
-  articles = [],
-  categoryObjects = [],
-  heroSettings = DEFAULT_HERO,
   onCMSUpdated,
   onToast,
 }) => {
@@ -96,9 +77,47 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
   const [uploadingField, setUploadingField] = useState<string | null>(null);
 
   const previewWrapperRef = useRef<HTMLDivElement>(null);
-  const previewInnerRef = useRef<HTMLDivElement>(null);
+  const previewIframeRef = useRef<HTMLIFrameElement>(null);
+  const fullscreenIframeRef = useRef<HTMLIFrameElement>(null);
   const [containerWidth, setContainerWidth] = useState(720);
-  const [contentHeight, setContentHeight] = useState(900);
+
+  const targetPreviewRoute = useMemo(() => {
+    if (activeTab === 'auth') {
+      return authPreviewMode === 'login' ? '/login' : '/register';
+    }
+    if (activeTab === 'infoPages') {
+      return `/halaman/${selectedInfoSlug}`;
+    }
+    return '/';
+  }, [activeTab, authPreviewMode, selectedInfoSlug]);
+
+  const sendPreviewPayload = useMemo(
+    () => () => {
+      const msg = {
+        type: 'CMS_PREVIEW_UPDATE',
+        cms: draft,
+        route: targetPreviewRoute,
+      };
+      previewIframeRef.current?.contentWindow?.postMessage(msg, window.location.origin);
+      fullscreenIframeRef.current?.contentWindow?.postMessage(msg, window.location.origin);
+    },
+    [draft, targetPreviewRoute]
+  );
+
+  useEffect(() => {
+    sendPreviewPayload();
+  }, [sendPreviewPayload]);
+
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      if (e.data?.type === 'CMS_PREVIEW_READY') {
+        sendPreviewPayload();
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [sendPreviewPayload]);
 
   useEffect(() => {
     if (!token) return;
@@ -129,27 +148,6 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
       ro.disconnect();
     };
   }, [mobilePane, previewViewport, activeTab]);
-
-  // Measure scaled inner content height so wrapper doesn't clip or leave huge gaps
-  useEffect(() => {
-    const inner = previewInnerRef.current;
-    if (!inner) return;
-    const updateHeight = () => {
-      if (inner.scrollHeight > 0) setContentHeight(inner.scrollHeight);
-    };
-    const raf = window.requestAnimationFrame(updateHeight);
-    const ro = new ResizeObserver(updateHeight);
-    ro.observe(inner);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, [activeTab, mobilePane, previewViewport, brandPreviewMode, authPreviewMode, landingPreviewMode, selectedInfoSlug, draft]);
-
-  const publishedArticles = useMemo(
-    () => articles.filter((a) => !a.status || a.status === 'published').slice(0, 4),
-    [articles]
-  );
 
   const handleUploadAsset = async (
     field: 'logo' | 'favicon' | 'showcase',
@@ -252,8 +250,6 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
     }));
   };
 
-  const noop = () => {};
-
   const desktopVirtualWidth = 1280;
   const desktopScale = Math.min(1, Math.max(0.22, (containerWidth - 18) / desktopVirtualWidth));
 
@@ -276,154 +272,6 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
       path: '/',
     };
   })();
-
-  const renderRealPagePreview = () => (
-    <SiteCMSProvider value={draft}>
-      <div className="bg-[#FDFBF7] text-[#101828] min-h-[600px] flex flex-col">
-        {activeTab === 'auth' ? (
-          authPreviewMode === 'login' ? (
-            <LoginPage onNavigate={noop} onLoginSuccess={noop} isPreview />
-          ) : (
-            <RegisterPage onNavigate={noop} onRegisterSuccess={noop} isPreview />
-          )
-        ) : (
-          <>
-            <Navbar
-              activeKey={activeTab === 'infoPages' ? 'page' : 'home'}
-              categories={categories}
-              currentUser={null}
-              onLogout={noop}
-              onSearch={noop}
-              onOpenCreate={noop}
-              onSelectCategory={noop}
-              onSelectPopular={noop}
-              onGoHome={noop}
-              searchQuery=""
-              onNavigate={noop}
-              isPreview
-            />
-
-            {activeTab === 'brand' && brandPreviewMode === 'sidebar' && (
-              <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
-                <div className="max-w-xs bg-white rounded-2xl border border-[#EAECF0] shadow-sm overflow-hidden">
-                  <div className="h-[68px] px-4 border-b border-[#EAECF0] flex items-center gap-2.5">
-                    <img
-                      src={draft.brand.logoUrl || '/polindra.png'}
-                      alt={draft.brand.siteName}
-                      className="w-8 h-8 object-contain shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[#101828] truncate">
-                        {draft.brand.sidebarTitle}
-                      </div>
-                      <div className="text-[11px] text-[#667085] truncate">
-                        Panel Super Admin / Dashboard
-                      </div>
-                    </div>
-                  </div>
-                  <div className="p-3 space-y-1 text-xs font-semibold text-[#475467]">
-                    <div className="px-3 py-2 rounded-xl bg-[#101828] text-white">Ringkasan</div>
-                    <div className="px-3 py-2 rounded-xl">Pendapatan</div>
-                    <div className="px-3 py-2 rounded-xl">Manajemen Artikel</div>
-                    <div className="px-3 py-2 rounded-xl">CMS &amp; Tampilan</div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {((activeTab === 'brand' && brandPreviewMode === 'home') ||
-              activeTab === 'navbar' ||
-              activeTab === 'landing' ||
-              activeTab === 'footer') && (
-              <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 flex-1">
-                {activeTab !== 'footer' && (
-                  <HeroBannerSlider
-                    articles={publishedArticles}
-                    categories={categoryObjects}
-                    settings={heroSettings}
-                    loading={false}
-                    onSelectArticle={noop}
-                    onSelectCategory={noop}
-                  />
-                )}
-
-                <CategoryFilter
-                  categories={categoryObjects}
-                  selectedCategory="View all"
-                  onSelectCategory={noop}
-                  sortBy="latest"
-                  onChangeSort={noop}
-                />
-
-                {activeTab === 'landing' && landingPreviewMode === 'empty' ? (
-                  <div className="py-14 text-center bg-white rounded-2xl border border-[#EAECF0] p-6 my-4">
-                    <p className="text-base font-semibold text-[#101828]">
-                      {draft.landing.emptyTitle}
-                    </p>
-                    <p className="text-sm text-[#475467] mt-1">{draft.landing.emptySubtitle}</p>
-                    <span className="mt-4 inline-block px-5 py-2 text-xs font-semibold text-white bg-[#0C111D] rounded-full">
-                      {draft.landing.emptyResetLabel}
-                    </span>
-                  </div>
-                ) : activeTab === 'landing' && landingPreviewMode === 'newsletter' ? (
-                  <div className="max-w-md mx-auto my-6 p-6 rounded-2xl bg-white border border-[#EAECF0] shadow-xs">
-                    <h3 className="text-xl font-bold text-[#101828] tracking-tight mb-2">
-                      {draft.landing.newsletterTitle}
-                    </h3>
-                    <p className="text-sm text-[#475467] leading-relaxed mb-4">
-                      {draft.landing.newsletterSubtitle}
-                    </p>
-                    <div className="space-y-3">
-                      <div className="px-3.5 py-2.5 text-sm border border-[#D0D5DD] rounded-xl text-[#98A2B3] bg-white">
-                        {draft.landing.newsletterPlaceholder}
-                      </div>
-                      <div className="py-2.5 text-center bg-[#0C111D] text-white text-sm font-semibold rounded-xl">
-                        {draft.landing.newsletterButton}
-                      </div>
-                    </div>
-                  </div>
-                ) : publishedArticles.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-10 mb-6">
-                    {publishedArticles.slice(0, activeTab === 'footer' ? 2 : 4).map((art) => (
-                      <ArticleCard key={art.id} article={art} onSelectArticle={noop} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-12 text-center bg-white rounded-2xl border border-[#EAECF0] p-6 my-4">
-                    <p className="text-base font-semibold text-[#101828]">
-                      {draft.landing.emptyTitle}
-                    </p>
-                    <p className="text-sm text-[#475467] mt-1">{draft.landing.emptySubtitle}</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'infoPages' && (
-              <div className="flex-1">
-                <InfoPage
-                  slug={selectedInfoSlug}
-                  onBack={noop}
-                  onNavigate={noop}
-                  onOpenCreate={noop}
-                />
-              </div>
-            )}
-
-            <Footer
-              categories={categories}
-              onNavigate={noop}
-              onGoHome={noop}
-              onSelectCategory={noop}
-              onSelectPopular={noop}
-              onOpenCreate={noop}
-              isLoggedIn={false}
-            />
-          </>
-        )}
-      </div>
-    </SiteCMSProvider>
-  );
 
   if (loading) {
     return (
@@ -1088,32 +936,70 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
 
             <div
               ref={previewWrapperRef}
-              className="w-full max-h-[76vh] overflow-y-auto overflow-x-hidden bg-[#F2F4F7]"
+              className="w-full bg-[#F2F4F7] overflow-hidden"
             >
-              {previewViewport === 'mobile' ? (
+              {activeTab === 'brand' && brandPreviewMode === 'sidebar' ? (
+                <div className="p-6 flex justify-center">
+                  <div className="w-full max-w-xs bg-white rounded-2xl border border-[#EAECF0] shadow-sm overflow-hidden">
+                    <div className="h-[68px] px-4 border-b border-[#EAECF0] flex items-center gap-2.5">
+                      <img
+                        src={draft.brand.logoUrl || '/polindra.png'}
+                        alt={draft.brand.siteName}
+                        className="w-8 h-8 object-contain shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#101828] truncate">
+                          {draft.brand.sidebarTitle}
+                        </div>
+                        <div className="text-[11px] text-[#667085] truncate">
+                          Panel Super Admin / Dashboard
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-3 space-y-1 text-xs font-semibold text-[#475467]">
+                      <div className="px-3 py-2 rounded-xl bg-[#101828] text-white">Ringkasan</div>
+                      <div className="px-3 py-2 rounded-xl">Pendapatan</div>
+                      <div className="px-3 py-2 rounded-xl">Manajemen Artikel</div>
+                      <div className="px-3 py-2 rounded-xl">CMS &amp; Tampilan</div>
+                    </div>
+                  </div>
+                </div>
+              ) : previewViewport === 'mobile' ? (
                 <div className="p-2 sm:p-4 flex justify-center">
-                  <div className="w-full max-w-[390px] rounded-2xl sm:rounded-[28px] border border-[#D0D5DD] sm:border-[6px] sm:border-[#101828] bg-[#FDFBF7] overflow-hidden shadow-lg pointer-events-none select-none">
-                    {renderRealPagePreview()}
+                  <div
+                    className="w-full max-w-[390px] rounded-2xl sm:rounded-[32px] border border-[#D0D5DD] sm:border-[8px] sm:border-[#101828] bg-white overflow-hidden shadow-xl"
+                    style={{ height: 680 }}
+                  >
+                    <iframe
+                      ref={previewIframeRef}
+                      src="/?cmsPreview=1"
+                      title="Live Preview Mobile 1:1"
+                      onLoad={sendPreviewPayload}
+                      className="w-full h-full border-0 bg-white"
+                    />
                   </div>
                 </div>
               ) : (
                 <div
+                  className="overflow-hidden mx-auto"
                   style={{
                     width: Math.round(desktopVirtualWidth * desktopScale),
-                    height: Math.round(contentHeight * desktopScale),
+                    height: Math.round(760 * desktopScale),
                   }}
                 >
-                  <div
-                    ref={previewInnerRef}
-                    className="pointer-events-none select-none"
+                  <iframe
+                    ref={previewIframeRef}
+                    src="/?cmsPreview=1"
+                    title="Live Preview Desktop 1:1"
+                    onLoad={sendPreviewPayload}
+                    className="border-0 bg-white"
                     style={{
                       width: desktopVirtualWidth,
+                      height: 760,
                       transform: `scale(${desktopScale})`,
                       transformOrigin: 'top left',
                     }}
-                  >
-                    {renderRealPagePreview()}
-                  </div>
+                  />
                 </div>
               )}
             </div>
@@ -1132,7 +1018,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                 className="w-4 h-4 object-contain shrink-0"
               />
               <span className="text-xs sm:text-sm font-bold text-[#101828] truncate">
-                Preview 1:1 ({previewViewport === 'mobile' ? 'Mobile' : 'Desktop'}) — {previewBrowserMeta.title}
+                Preview 1:1 ({previewViewport === 'mobile' ? 'Mobile 390px' : 'Desktop'}) — {previewBrowserMeta.title}
               </span>
             </div>
             <button
@@ -1144,15 +1030,25 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
               <span>Tutup</span>
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto bg-[#E4E7EC]">
+          <div className="flex-1 overflow-hidden bg-[#E4E7EC] flex justify-center">
             {previewViewport === 'mobile' ? (
-              <div className="py-4 px-2 flex justify-center">
-                <div className="w-full max-w-[390px] rounded-[28px] border-[6px] border-[#101828] bg-[#FDFBF7] overflow-hidden shadow-2xl pointer-events-none select-none">
-                  {renderRealPagePreview()}
-                </div>
+              <div className="my-4 w-full max-w-[390px] h-[calc(100%-2rem)] rounded-[32px] border-[8px] border-[#101828] bg-white overflow-hidden shadow-2xl">
+                <iframe
+                  ref={fullscreenIframeRef}
+                  src="/?cmsPreview=1"
+                  title="Fullscreen Mobile Preview"
+                  onLoad={sendPreviewPayload}
+                  className="w-full h-full border-0 bg-white"
+                />
               </div>
             ) : (
-              <div className="pointer-events-none select-none">{renderRealPagePreview()}</div>
+              <iframe
+                ref={fullscreenIframeRef}
+                src="/?cmsPreview=1"
+                title="Fullscreen Desktop Preview"
+                onLoad={sendPreviewPayload}
+                className="w-full h-full border-0 bg-white"
+              />
             )}
           </div>
         </div>

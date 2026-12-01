@@ -41,6 +41,10 @@ const ARTICLES_PER_PAGE = 6;
 
 export default function App() {
   const [siteCMS, setSiteCMS] = useState<SiteCMSConfig>(DEFAULT_SITE_CMS);
+  const [previewRoute, setPreviewRoute] = useState<string | null>(null);
+  const isCmsPreview =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('cmsPreview') === '1';
 
   const fetchSiteCMS = useCallback(async () => {
     try {
@@ -59,6 +63,20 @@ export default function App() {
   useEffect(() => {
     void fetchSiteCMS();
   }, [fetchSiteCMS]);
+
+  useEffect(() => {
+    if (!isCmsPreview) return;
+    const handleMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      if (e.data?.type === 'CMS_PREVIEW_UPDATE') {
+        if (e.data.cms) setSiteCMS(e.data.cms);
+        if (typeof e.data.route === 'string') setPreviewRoute(e.data.route);
+      }
+    };
+    window.addEventListener('message', handleMsg);
+    window.parent?.postMessage({ type: 'CMS_PREVIEW_READY' }, window.location.origin);
+    return () => window.removeEventListener('message', handleMsg);
+  }, [isCmsPreview]);
 
   // Dynamic Favicon synced with CMS
   useEffect(() => {
@@ -79,6 +97,7 @@ export default function App() {
     <SiteCMSProvider value={siteCMS}>
       <AppContent
         siteCMS={siteCMS}
+        previewRoute={previewRoute}
         onCMSUpdated={(next) => {
           if (next) setSiteCMS(next);
           else void fetchSiteCMS();
@@ -90,12 +109,22 @@ export default function App() {
 
 function AppContent({
   siteCMS,
+  previewRoute,
   onCMSUpdated,
 }: {
   siteCMS: SiteCMSConfig;
+  previewRoute?: string | null;
   onCMSUpdated: (next?: SiteCMSConfig) => void;
 }) {
   const [currentRoute, setCurrentRoute] = useState<string>(() => window.location.pathname);
+
+  useEffect(() => {
+    if (previewRoute) {
+      setCurrentRoute(previewRoute);
+      setSelectedArticleSlug(null);
+      setDirectArticle(null);
+    }
+  }, [previewRoute]);
   const [authToken, setAuthToken] = useState<string>(() => localStorage.getItem(TOKEN_STORAGE_KEY) || '');
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
