@@ -205,12 +205,12 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(280px,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-4 items-end">
           <div>
             <label className="block text-xs font-semibold text-[#344054] mb-1">
               Bagian untuk Penulis (%)
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 type="number"
                 min={0}
@@ -222,9 +222,9 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
                     creatorSharePct: Math.min(95, Math.max(0, Number(e.target.value) || 0)),
                   }))
                 }
-                className="w-full min-h-[40px] px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                className="flex-1 min-w-[88px] max-w-[140px] min-h-[40px] px-3 py-2 text-sm font-medium text-[#101828] tabular-nums border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
               />
-              <div className="flex gap-1 shrink-0">
+              <div className="flex flex-wrap gap-1 shrink-0">
                 {[40, 50, 60, 70].map((pct) => (
                   <button
                     key={pct}
@@ -308,7 +308,7 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
               1. Member baca artikel berbayar → 2. Klik <strong>Tutup Buku</strong> di akhir bulan → 3. Saldo masuk ke penulis &amp; siap di-withdraw.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="month"
               value={month}
