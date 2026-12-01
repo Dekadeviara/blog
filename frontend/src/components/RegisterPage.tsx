@@ -94,11 +94,17 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate, onRegist
               <img
                 src={cms.brand.logoUrl || '/polindra.png'}
                 alt={cms.brand.siteName}
-                className="w-6 h-6 object-contain group-hover:scale-105 transition-transform drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]"
+                className={`${
+                  cms.brand.logoMode === 'wide'
+                    ? 'h-7 w-auto max-w-[150px]'
+                    : 'h-6 w-auto max-w-[100px]'
+                } object-contain group-hover:scale-105 transition-transform drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]`}
               />
-              <span className="font-bold text-[17px] text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-                {cms.brand.siteName}
-              </span>
+              {cms.brand.logoMode !== 'wide' && (
+                <span className="font-bold text-[17px] text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
+                  {cms.brand.siteName}
+                </span>
+              )}
             </div>
           </div>
 

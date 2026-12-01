@@ -1223,26 +1223,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           title={isCollapsed ? `${cms.brand.sidebarTitle} — Ringkasan` : undefined}
           className="flex items-center px-2 min-w-0 cursor-pointer text-left"
         >
-          <span className="w-8 h-8 flex items-center justify-center shrink-0">
-            {cms.brand.logoUrl ? (
-              <img src={cms.brand.logoUrl} alt={cms.brand.siteName} className="w-8 h-8 object-contain" />
+          <span
+            className={`flex items-center justify-center shrink-0 ${
+              isCollapsed ? 'w-8 h-8' : 'h-9 min-w-[32px]'
+            }`}
+          >
+            {(isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl) ? (
+              <img
+                src={isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl}
+                alt={cms.brand.siteName}
+                className={
+                  isCollapsed
+                    ? 'w-8 h-8 object-contain'
+                    : cms.brand.logoMode === 'wide'
+                      ? 'h-9 w-auto max-w-[175px] object-contain'
+                      : 'h-8 w-auto max-w-[120px] object-contain'
+                }
+              />
             ) : (
               <span className="w-7 h-7 rounded-lg bg-[#F2F4F7]" />
             )}
           </span>
-          <div
-            className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ease-out ${isCollapsed
-              ? 'opacity-0 max-w-0 ml-0 pointer-events-none'
-              : 'opacity-100 max-w-[165px] ml-2.5'
-              }`}
-          >
-            <div className="text-sm font-bold text-[#101828] leading-tight truncate">
-              {cms.brand.sidebarTitle}
+          {cms.brand.logoMode !== 'wide' && (
+            <div
+              className={`min-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 ease-out ${isCollapsed
+                ? 'opacity-0 max-w-0 ml-0 pointer-events-none'
+                : 'opacity-100 max-w-[165px] ml-2.5'
+                }`}
+            >
+              <div className="text-sm font-bold text-[#101828] leading-tight truncate">
+                {cms.brand.sidebarTitle}
+              </div>
+              <div className="text-[11px] text-[#667085] truncate">
+                Panel {ROLE_LABELS[currentUser.role] || currentUser.role}
+              </div>
             </div>
-            <div className="text-[11px] text-[#667085] truncate">
-              Panel {ROLE_LABELS[currentUser.role] || currentUser.role}
-            </div>
-          </div>
+          )}
         </button>
 
         {isMobileDrawer && (

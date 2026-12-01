@@ -483,6 +483,7 @@ export interface SiteCMSBrand {
   siteName: string;
   siteTagline: string;
   logoUrl: string;
+  logoMode?: 'icon_text' | 'wide';
   faviconUrl: string;
   sidebarTitle: string;
   titleSuffix: string;

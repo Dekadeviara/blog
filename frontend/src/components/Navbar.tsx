@@ -258,30 +258,40 @@ export const Navbar: React.FC<NavbarProps> = ({
               }
             }}
           >
-            <div className="relative w-8 h-8 flex items-center justify-center flex-shrink-0">
-              {cms.brand.logoUrl ? (
+            <div
+              className={`relative flex items-center justify-center flex-shrink-0 ${
+                isCollapsed ? 'w-8 h-8' : 'h-8 min-w-[32px]'
+              }`}
+            >
+              {(isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl) ? (
                 <img
-                  src={cms.brand.logoUrl}
+                  src={isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl}
                   alt={`Logo ${cms.brand.siteName}`}
-                  className={`w-full h-full object-contain drop-shadow-xs transition-transform duration-300 ${
-                    isCollapsed ? 'group-hover:rotate-12 group-hover:scale-105' : 'hover:scale-105'
+                  className={`object-contain drop-shadow-xs transition-transform duration-300 ${
+                    isCollapsed
+                      ? 'w-full h-full group-hover:rotate-12 group-hover:scale-105'
+                      : cms.brand.logoMode === 'wide'
+                        ? 'h-8 w-auto max-w-[165px] hover:scale-105'
+                        : 'h-8 w-auto max-w-[120px] hover:scale-105'
                   }`}
                 />
               ) : (
                 <div className="w-7 h-7 rounded-lg bg-[#F2F4F7]" />
               )}
             </div>
-            <div
-              className={`transition-all ease-out overflow-hidden whitespace-nowrap ${
-                isCollapsed
-                  ? 'opacity-0 max-w-0 ml-0 duration-150 pointer-events-none'
-                  : 'opacity-100 max-w-xs ml-2.5 duration-300 delay-100'
-              }`}
-            >
-              <span className="font-bold text-[18px] text-[#101828] tracking-tight hover:text-black transition-colors">
-                {cms.brand.siteName}
-              </span>
-            </div>
+            {cms.brand.logoMode !== 'wide' && (
+              <div
+                className={`transition-all ease-out overflow-hidden whitespace-nowrap ${
+                  isCollapsed
+                    ? 'opacity-0 max-w-0 ml-0 duration-150 pointer-events-none'
+                    : 'opacity-100 max-w-xs ml-2.5 duration-300 delay-100'
+                }`}
+              >
+                <span className="font-bold text-[18px] text-[#101828] tracking-tight hover:text-black transition-colors">
+                  {cms.brand.siteName}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Desktop Nav: Beranda · Kategori · Terpopuler · Perusahaan (True Center) */}
@@ -1015,13 +1025,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="flex items-center gap-2 cursor-pointer"
               >
                 {cms.brand.logoUrl ? (
-                  <img src={cms.brand.logoUrl} alt={cms.brand.siteName} className="w-6 h-6 object-contain" />
+                  <img
+                    src={cms.brand.logoUrl}
+                    alt={cms.brand.siteName}
+                    className={
+                      cms.brand.logoMode === 'wide'
+                        ? 'h-7 w-auto max-w-[150px] object-contain'
+                        : 'h-6 w-auto max-w-[100px] object-contain'
+                    }
+                  />
                 ) : (
                   <div className="w-6 h-6 rounded-md bg-[#F2F4F7]" />
                 )}
-                <span className="font-bold text-sm tracking-tight text-[#101828]">
-                  {cms.brand.sidebarTitle}
-                </span>
+                {cms.brand.logoMode !== 'wide' && (
+                  <span className="font-bold text-sm tracking-tight text-[#101828]">
+                    {cms.brand.sidebarTitle}
+                  </span>
+                )}
               </button>
               <button
                 type="button"

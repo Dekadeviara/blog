@@ -14,6 +14,7 @@ func DefaultSiteCMSConfig() model.SiteCMSConfig {
 			SiteName:      "ADT Blog",
 			SiteTagline:   "Publikasi & Inovasi",
 			LogoURL:       "/polindra.png",
+			LogoMode:      "icon_text",
 			FaviconURL:    "/polindra.png",
 			SidebarTitle:  "ADT Blog",
 			TitleSuffix:   "— ADT Blog",
@@ -265,6 +266,9 @@ func NormalizeSiteCMSConfig(in model.SiteCMSConfig) model.SiteCMSConfig {
 	out.Brand.SiteName = firstNonEmpty(out.Brand.SiteName, def.Brand.SiteName)
 	out.Brand.SiteTagline = firstNonEmpty(out.Brand.SiteTagline, def.Brand.SiteTagline)
 	out.Brand.LogoURL = firstNonEmpty(out.Brand.LogoURL, def.Brand.LogoURL)
+	if out.Brand.LogoMode != "wide" {
+		out.Brand.LogoMode = "icon_text"
+	}
 	out.Brand.FaviconURL = firstNonEmpty(out.Brand.FaviconURL, def.Brand.FaviconURL)
 	out.Brand.SidebarTitle = firstNonEmpty(out.Brand.SidebarTitle, def.Brand.SidebarTitle)
 	out.Brand.TitleSuffix = firstNonEmpty(out.Brand.TitleSuffix, def.Brand.TitleSuffix)

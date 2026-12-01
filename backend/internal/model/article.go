@@ -361,6 +361,7 @@ type SiteCMSBrand struct {
 	SiteName      string `json:"siteName"`
 	SiteTagline   string `json:"siteTagline"`
 	LogoURL       string `json:"logoUrl"`
+	LogoMode      string `json:"logoMode"`
 	FaviconURL    string `json:"faviconUrl"`
 	SidebarTitle  string `json:"sidebarTitle"`
 	TitleSuffix   string `json:"titleSuffix"`

@@ -496,6 +496,40 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                 </div>
               </div>
               <div>
+                <label className={labelCls}>Gaya Tampilan Logo</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((p) => ({ ...p, brand: { ...p.brand, logoMode: 'icon_text' } }))
+                    }
+                    className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                      (draft.brand.logoMode || 'icon_text') === 'icon_text'
+                        ? 'bg-[#101828] text-white border-[#101828]'
+                        : 'bg-[#F9FAFB] text-[#344054] border-[#D0D5DD] hover:bg-white'
+                    }`}
+                  >
+                    Ikon + Teks
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((p) => ({ ...p, brand: { ...p.brand, logoMode: 'wide' } }))
+                    }
+                    className={`min-h-[38px] px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                      draft.brand.logoMode === 'wide'
+                        ? 'bg-[#101828] text-white border-[#101828]'
+                        : 'bg-[#F9FAFB] text-[#344054] border-[#D0D5DD] hover:bg-white'
+                    }`}
+                  >
+                    Logo Lebar (Tanpa Teks)
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#667085]">
+                  Pilih <strong>Logo Lebar</strong> jika logo sudah berisi teks nama brand. Saat sidebar diperkecil, favicon dipakai sebagai ikon mini.
+                </p>
+              </div>
+              <div>
                 <label className={labelCls}>Favicon Tab Browser (URL atau Upload)</label>
                 <div className="flex gap-2">
                   <input
@@ -942,19 +976,29 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                 <div className="p-6 flex justify-center">
                   <div className="w-full max-w-xs bg-white rounded-2xl border border-[#EAECF0] shadow-sm overflow-hidden">
                     <div className="h-[68px] px-4 border-b border-[#EAECF0] flex items-center gap-2.5">
-                      <img
-                        src={draft.brand.logoUrl || '/polindra.png'}
-                        alt={draft.brand.siteName}
-                        className="w-8 h-8 object-contain shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-[#101828] truncate">
-                          {draft.brand.sidebarTitle}
-                        </div>
-                        <div className="text-[11px] text-[#667085] truncate">
-                          Panel Super Admin / Dashboard
-                        </div>
-                      </div>
+                      {draft.brand.logoMode === 'wide' ? (
+                        <img
+                          src={draft.brand.logoUrl || '/polindra.png'}
+                          alt={draft.brand.siteName}
+                          className="h-9 w-auto max-w-[180px] object-contain shrink-0"
+                        />
+                      ) : (
+                        <>
+                          <img
+                            src={draft.brand.logoUrl || '/polindra.png'}
+                            alt={draft.brand.siteName}
+                            className="h-8 w-auto max-w-[120px] object-contain shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-[#101828] truncate">
+                              {draft.brand.sidebarTitle}
+                            </div>
+                            <div className="text-[11px] text-[#667085] truncate">
+                              Panel Super Admin / Dashboard
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
                     <div className="p-3 space-y-1 text-xs font-semibold text-[#475467]">
                       <div className="px-3 py-2 rounded-xl bg-[#101828] text-white">Ringkasan</div>
