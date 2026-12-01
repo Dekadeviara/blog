@@ -147,7 +147,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
       window.cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [mobilePane, previewViewport, activeTab]);
+  }, [loading, mobilePane, previewViewport, activeTab]);
 
   const handleUploadAsset = async (
     field: 'logo' | 'favicon' | 'showcase',
