@@ -69,6 +69,18 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     setLikeCount(article.likes || 0);
   }, [article.id, article.likedByMe, article.likes]);
 
+  // Catat valid view untuk bagi hasil penulis setelah Member Premium membaca artikel berbayar selama 5 detik
+  useEffect(() => {
+    if (!authToken || !article.isPaid || article.isLocked || !isAdFree) return;
+    const timer = window.setTimeout(() => {
+      void fetch(`/api/articles/${encodeURIComponent(article.slug)}/valid-view`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+      }).catch(() => {});
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [authToken, article.slug, article.isPaid, article.isLocked, isAdFree]);
+
   useEffect(() => {
     setInArticleAdState({
       resolved: Boolean(article.isLocked || isAdFree || !article.content?.trim()),

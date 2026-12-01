@@ -18,9 +18,11 @@ import {
   Save,
   AlertCircle,
   RotateCcw,
+  Percent,
 } from 'lucide-react';
 import type { SponsorAd, MembershipOrder, MembershipPlan, SponsorAdPackage, User } from '../types';
 import { ROLE_LABELS } from '../types';
+import { AdminRevenueShareSubpanel } from './AdminRevenueShareSubpanel';
 
 interface AdminRevenuePanelProps {
   token: string;
@@ -175,7 +177,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
   onOpenReport,
   onNavigateTab,
 }) => {
-  const [subTab, setSubTab] = useState<'ledger' | 'plans' | 'ad_packages'>('ledger');
+  const [subTab, setSubTab] = useState<'ledger' | 'plans' | 'ad_packages' | 'revenue_share'>('ledger');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'sponsor' | 'member'>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'paid' | 'unpaid' | 'rejected'>('all');
   const [selectedPayerKey, setSelectedPayerKey] = useState<string | null>(null);
@@ -682,9 +684,23 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
           <Award className="w-4 h-4" />
           <span>Atur Harga &amp; Paket Iklan ({adPkgDrafts.length})</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('revenue_share')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+            subTab === 'revenue_share'
+              ? 'bg-[#0C111D] text-white'
+              : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
+          }`}
+        >
+          <Percent className="w-4 h-4" />
+          <span>Bagi Hasil Penulis</span>
+        </button>
       </div>
 
-      {subTab === 'ad_packages' ? (
+      {subTab === 'revenue_share' ? (
+        <AdminRevenueShareSubpanel token={token} onToast={onToast} />
+      ) : subTab === 'ad_packages' ? (
         <form onSubmit={handleSaveAdPackages} className="space-y-4">
           <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>

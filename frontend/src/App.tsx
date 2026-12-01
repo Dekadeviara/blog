@@ -144,17 +144,17 @@ export default function App() {
       return pathname.replace('/articles/', '').split('/')[0] || null;
     }
     if (
-      pathname !== '/' && 
-      !pathname.startsWith('/login') && 
-      !pathname.startsWith('/register') && 
-      !pathname.startsWith('/admin') && 
-      !pathname.startsWith('/super-admin') && 
-      !pathname.startsWith('/dashboard') && 
-      !pathname.startsWith('/reader') && 
-      !pathname.startsWith('/write') && 
-      !pathname.startsWith('/profile') && 
-      !pathname.startsWith('/halaman') && 
-      !pathname.startsWith('/sponsor') && 
+      pathname !== '/' &&
+      !pathname.startsWith('/login') &&
+      !pathname.startsWith('/register') &&
+      !pathname.startsWith('/admin') &&
+      !pathname.startsWith('/super-admin') &&
+      !pathname.startsWith('/dashboard') &&
+      !pathname.startsWith('/reader') &&
+      !pathname.startsWith('/write') &&
+      !pathname.startsWith('/profile') &&
+      !pathname.startsWith('/halaman') &&
+      !pathname.startsWith('/sponsor') &&
       !pathname.startsWith('/api')
     ) {
       const segment = pathname.replace(/^\//, '').split('/')[0];
@@ -447,7 +447,7 @@ export default function App() {
     })
       .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((json) => setMyArticles(json.data || []))
-      .catch(() => {});
+      .catch(() => { });
   }, [authToken, currentRoute]);
 
   const refreshCurrentUser = () => {
@@ -684,15 +684,15 @@ export default function App() {
     ? 'profile'
     : currentRoute.startsWith('/write')
       ? 'write'
-    : currentRoute.startsWith('/halaman')
-      ? 'page'
-      : activeArticleSlug
-        ? 'article'
-        : popularActive
-          ? 'popular'
-          : selectedCategory !== 'View all'
-            ? selectedCategory
-            : 'home';
+      : currentRoute.startsWith('/halaman')
+        ? 'page'
+        : activeArticleSlug
+          ? 'article'
+          : popularActive
+            ? 'popular'
+            : selectedCategory !== 'View all'
+              ? selectedCategory
+              : 'home';
 
   const scrollToArticleList = () => {
     window.setTimeout(() => {
@@ -732,7 +732,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FFFFFF] text-[#101828]">
-      
+
       {/* Top Navbar */}
       <Navbar
         activeKey={activeKey}
@@ -859,22 +859,20 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setWriteTab('compose')}
-                      className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                        writeTab === 'compose'
+                      className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${writeTab === 'compose'
                           ? 'bg-white text-[#101828] shadow-xs'
                           : 'text-[#667085] hover:text-[#101828]'
-                      }`}
+                        }`}
                     >
                       Tulis Artikel Baru
                     </button>
                     <button
                       type="button"
                       onClick={() => setWriteTab('history')}
-                      className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                        writeTab === 'history'
+                      className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${writeTab === 'history'
                           ? 'bg-white text-[#101828] shadow-xs'
                           : 'text-[#667085] hover:text-[#101828]'
-                      }`}
+                        }`}
                     >
                       Artikel Saya ({myArticles.length})
                     </button>
@@ -941,15 +939,14 @@ export default function App() {
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             <span
-                              className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
-                                item.status === 'draft'
+                              className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${item.status === 'draft'
                                   ? 'bg-slate-100 text-slate-700 border-slate-200'
                                   : item.status === 'pending'
                                     ? 'bg-amber-50 text-amber-800 border-amber-200'
                                     : item.status === 'rejected'
                                       ? 'bg-rose-50 text-rose-700 border-rose-200'
                                       : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              }`}
+                                }`}
                             >
                               {item.status === 'draft'
                                 ? 'Draf'
@@ -1260,11 +1257,10 @@ export default function App() {
                           scrollToArticleList();
                         }}
                         aria-current={safePage === item ? 'page' : undefined}
-                        className={`min-w-[40px] min-h-[40px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                          safePage === item
+                        className={`min-w-[40px] min-h-[40px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${safePage === item
                             ? 'bg-[#101828] text-white shadow-xs'
                             : 'bg-white border border-[#D0D5DD] text-[#344054] hover:bg-[#F9FAFB]'
-                        }`}
+                          }`}
                       >
                         {item}
                       </button>
@@ -1391,7 +1387,6 @@ export default function App() {
           onSkip={() => setSetPasswordModalOpen(false)}
         />
       )}
-
       {/* Footer */}
       <Footer
         categories={navCategories}

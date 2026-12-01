@@ -280,3 +280,78 @@ type SponsorAdPackage struct {
 	Recommended      bool     `json:"recommended,omitempty"`
 	Enabled          bool     `json:"enabled"`
 }
+
+type RevenueShareSettings struct {
+	Enabled         bool  `json:"enabled"`
+	CreatorSharePct int   `json:"creatorSharePct"` // 0..95 (e.g. 60 = 60% penulis, 40% platform; bisa diubah ke 40%, 70%, dll)
+	MinWithdraw     int64 `json:"minWithdraw"`
+}
+
+type AuthorShareEntry struct {
+	UserID     string  `json:"userId"`
+	UserName   string  `json:"userName"`
+	UserEmail  string  `json:"userEmail"`
+	ValidViews int64   `json:"validViews"`
+	SharePct   float64 `json:"sharePct"`
+	Amount     int64   `json:"amount"`
+}
+
+type MonthlySettlement struct {
+	Month           string             `json:"month"` // YYYY-MM
+	TotalRevenue    int64              `json:"totalRevenue"`
+	CreatorSharePct int                `json:"creatorSharePct"`
+	CreatorPool     int64              `json:"creatorPool"`
+	PlatformShare   int64              `json:"platformShare"`
+	TotalValidViews int64              `json:"totalValidViews"`
+	Entries         []AuthorShareEntry `json:"entries"`
+	FinalizedAt     time.Time          `json:"finalizedAt"`
+	FinalizedBy     string             `json:"finalizedBy"`
+}
+
+type CreatorPayout struct {
+	ID          string     `json:"id"`
+	UserID      string     `json:"userId"`
+	UserName    string     `json:"userName"`
+	UserEmail   string     `json:"userEmail"`
+	Amount      int64      `json:"amount"`
+	BankName    string     `json:"bankName"`
+	AccountNo   string     `json:"accountNo"`
+	AccountName string     `json:"accountName"`
+	Status      string     `json:"status"` // "pending" | "paid" | "rejected"
+	Note        string     `json:"note,omitempty"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	ProcessedAt *time.Time `json:"processedAt,omitempty"`
+}
+
+type RevenueShareState struct {
+	Settings    RevenueShareSettings        `json:"settings"`
+	MonthlyRead map[string]map[string]int64 `json:"monthlyRead"` // month -> authorID -> validViews
+	SeenKeys    map[string]string           `json:"seenKeys"`    // "month|articleId|viewerId|YYYY-MM-DD" -> YYYY-MM-DD
+	Settlements []MonthlySettlement         `json:"settlements"`
+	Payouts     []CreatorPayout             `json:"payouts"`
+}
+
+type RevenueShareMonthPreview struct {
+	Month           string             `json:"month"`
+	TotalRevenue    int64              `json:"totalRevenue"`
+	CreatorSharePct int                `json:"creatorSharePct"`
+	CreatorPool     int64              `json:"creatorPool"`
+	PlatformShare   int64              `json:"platformShare"`
+	TotalValidViews int64              `json:"totalValidViews"`
+	IsFinalized     bool               `json:"isFinalized"`
+	Entries         []AuthorShareEntry `json:"entries"`
+}
+
+type CreatorRevenueSummary struct {
+	Settings         RevenueShareSettings `json:"settings"`
+	CurrentMonth     string               `json:"currentMonth"`
+	MonthValidViews  int64                `json:"monthValidViews"`
+	MonthPool        int64                `json:"monthPool"`
+	TotalMonthViews  int64                `json:"totalMonthViews"`
+	EstimatedAmount  int64                `json:"estimatedAmount"`
+	TotalFinalized   int64                `json:"totalFinalized"`
+	TotalWithdrawn   int64                `json:"totalWithdrawn"`
+	PendingWithdraw  int64                `json:"pendingWithdraw"`
+	AvailableBalance int64                `json:"availableBalance"`
+	Payouts          []CreatorPayout      `json:"payouts"`
+}

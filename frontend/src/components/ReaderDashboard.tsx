@@ -4,6 +4,7 @@ import { ROLE_LABELS, isAdminRole, hasPermission, getRoleHomePath, AD_PLACEMENT_
 import { ArticleEditor, ARTICLE_CATEGORY_OPTIONS } from './ArticleEditor';
 import { ApplyAdModal } from './ApplyAdModal';
 import { AdReportModal } from './AdReportModal';
+import { CreatorRevenueCard } from './CreatorRevenueCard';
 import {
   LayoutDashboard,
   FileText,
@@ -867,6 +868,9 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Pendapatan & Bagi Hasil Penulis */}
+              <CreatorRevenueCard authToken={token} />
 
               {/* Performa Artikel + Coming Soon Ads */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

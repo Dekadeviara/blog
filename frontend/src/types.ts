@@ -410,3 +410,70 @@ export interface SponsorAdPackage {
   recommended?: boolean;
   enabled: boolean;
 }
+
+export interface RevenueShareSettings {
+  enabled: boolean;
+  creatorSharePct: number;
+  minWithdraw: number;
+}
+
+export interface AuthorShareEntry {
+  userId: string;
+  userName: string;
+  userEmail: string;
+  validViews: number;
+  sharePct: number;
+  amount: number;
+}
+
+export interface MonthlySettlement {
+  month: string;
+  totalRevenue: number;
+  creatorSharePct: number;
+  creatorPool: number;
+  platformShare: number;
+  totalValidViews: number;
+  entries: AuthorShareEntry[];
+  finalizedAt: string;
+  finalizedBy: string;
+}
+
+export interface CreatorPayout {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  amount: number;
+  bankName: string;
+  accountNo: string;
+  accountName: string;
+  status: 'pending' | 'paid' | 'rejected';
+  note?: string;
+  createdAt: string;
+  processedAt?: string;
+}
+
+export interface RevenueShareMonthPreview {
+  month: string;
+  totalRevenue: number;
+  creatorSharePct: number;
+  creatorPool: number;
+  platformShare: number;
+  totalValidViews: number;
+  isFinalized: boolean;
+  entries: AuthorShareEntry[];
+}
+
+export interface CreatorRevenueSummary {
+  settings: RevenueShareSettings;
+  currentMonth: string;
+  monthValidViews: number;
+  monthPool: number;
+  totalMonthViews: number;
+  estimatedAmount: number;
+  totalFinalized: number;
+  totalWithdrawn: number;
+  pendingWithdraw: number;
+  availableBalance: number;
+  payouts: CreatorPayout[];
+}

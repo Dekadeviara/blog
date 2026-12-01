@@ -88,6 +88,15 @@ type Store interface {
 	ListMembershipOrdersByUser(userID string) ([]model.MembershipOrder, error)
 	GetMembershipOrderByID(id string) (*model.MembershipOrder, error)
 	UpdateMembershipOrderPayment(orderIDOrID, paymentStatus string) (*model.MembershipOrder, *model.User, error)
+
+	GetRevenueShareSettings() (*model.RevenueShareSettings, error)
+	UpdateRevenueShareSettings(cfg model.RevenueShareSettings) (*model.RevenueShareSettings, error)
+	RecordPaidArticleValidView(slug, viewerID string) (bool, error)
+	GetAdminRevenueShareOverview(month string) (*model.RevenueShareMonthPreview, []model.MonthlySettlement, []model.CreatorPayout, error)
+	FinalizeMonthlyRevenueShare(month, adminID string) (*model.MonthlySettlement, error)
+	GetCreatorRevenueSummary(userID string) (*model.CreatorRevenueSummary, error)
+	CreateCreatorPayout(user model.User, amount int64, bankName, accountNo, accountName string) (*model.CreatorPayout, error)
+	ProcessCreatorPayout(id, status, note string) (*model.CreatorPayout, error)
 }
 
 type userRecord struct {
@@ -166,6 +175,7 @@ type FileStore struct {
 	membershipPlansPath   string
 	membershipOrdersPath  string
 	articleLikesPath      string
+	revenueSharePath      string
 	articles              []model.Article
 	users                 []model.User
 	subscribers           []model.Subscriber
@@ -181,6 +191,7 @@ type FileStore struct {
 	paywallSettings      model.PaywallSettings
 	midtransSettings     model.MidtransSettings
 	adRotationMode       string
+	revenueShareState    model.RevenueShareState
 }
 
 func NormalizeAdRotationMode(mode string) string {
@@ -274,6 +285,7 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		membershipPlansPath:   filepath.Join(dir, "membership_plans.json"),
 		membershipOrdersPath: filepath.Join(dir, "membership_orders.json"),
 		articleLikesPath:     filepath.Join(dir, "article_likes.json"),
+		revenueSharePath:     filepath.Join(dir, "revenue_share.json"),
 		articles:             []model.Article{},
 		users:                []model.User{},
 		subscribers:          []model.Subscriber{},
@@ -289,6 +301,7 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		paywallSettings:      defaultPaywallSettings(),
 		midtransSettings:     defaultMidtransSettings(),
 		adRotationMode:       "weighted",
+		revenueShareState:    defaultRevenueShareState(),
 	}
 
 	if _, err := os.Stat(storagePath); os.IsNotExist(err) {
@@ -453,6 +466,13 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		var loaded map[string]map[string]bool
 		if err := json.Unmarshal(data, &loaded); err == nil && loaded != nil {
 			fs.articleLikes = loaded
+		}
+	}
+
+	if data, err := os.ReadFile(fs.revenueSharePath); err == nil {
+		var loaded model.RevenueShareState
+		if err := json.Unmarshal(data, &loaded); err == nil {
+			fs.revenueShareState = normalizeRevenueShareState(loaded)
 		}
 	}
 

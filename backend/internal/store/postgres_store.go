@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -2334,4 +2335,216 @@ func (ps *PostgresStore) UpdateMembershipOrderPayment(orderIDOrID, paymentStatus
 		return nil, updatedUser, err
 	}
 	return order, updatedUser, nil
+}
+
+func (ps *PostgresStore) getRevenueShareState() (model.RevenueShareState, error) {
+	var raw []byte
+	err := ps.db.QueryRow(`SELECT value FROM site_settings WHERE key = 'revenue_share_state'`).Scan(&raw)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return defaultRevenueShareState(), nil
+		}
+		return defaultRevenueShareState(), err
+	}
+	var state model.RevenueShareState
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return defaultRevenueShareState(), nil
+	}
+	return normalizeRevenueShareState(state), nil
+}
+
+func (ps *PostgresStore) saveRevenueShareState(state model.RevenueShareState) error {
+	clean := normalizeRevenueShareState(state)
+	raw, err := json.Marshal(clean)
+	if err != nil {
+		return err
+	}
+	_, err = ps.db.Exec(`
+		INSERT INTO site_settings (key, value, updated_at)
+		VALUES ('revenue_share_state', $1::jsonb, NOW())
+		ON CONFLICT (key) DO UPDATE SET
+			value = EXCLUDED.value,
+			updated_at = NOW()
+	`, string(raw))
+	return err
+}
+
+func (ps *PostgresStore) GetRevenueShareSettings() (*model.RevenueShareSettings, error) {
+	state, err := ps.getRevenueShareState()
+	if err != nil {
+		return nil, err
+	}
+	s := NormalizeRevenueShareSettings(state.Settings)
+	return &s, nil
+}
+
+func (ps *PostgresStore) UpdateRevenueShareSettings(cfg model.RevenueShareSettings) (*model.RevenueShareSettings, error) {
+	state, err := ps.getRevenueShareState()
+	if err != nil {
+		return nil, err
+	}
+	clean := NormalizeRevenueShareSettings(cfg)
+	state.Settings = clean
+	if err := ps.saveRevenueShareState(state); err != nil {
+		return nil, err
+	}
+	return &clean, nil
+}
+
+func (ps *PostgresStore) RecordPaidArticleValidView(slug, viewerID string) (bool, error) {
+	if strings.TrimSpace(viewerID) == "" {
+		return false, nil
+	}
+	state, err := ps.getRevenueShareState()
+	if err != nil || !state.Settings.Enabled {
+		return false, err
+	}
+	art, err := ps.GetArticleBySlug(slug)
+	if err != nil || art == nil || !art.IsPaid || art.Status != "published" || strings.TrimSpace(art.SubmittedBy) == "" {
+		return false, nil
+	}
+	if art.SubmittedBy == viewerID {
+		return false, nil
+	}
+
+	now := time.Now()
+	month := now.Format("2006-01")
+	day := now.Format("2006-01-02")
+	key := fmt.Sprintf("%s|%s|%s|%s", month, art.ID, viewerID, day)
+	if _, exists := state.SeenKeys[key]; exists {
+		return false, nil
+	}
+
+	pruneOldSeenKeys(state.SeenKeys)
+	state.SeenKeys[key] = day
+	if state.MonthlyRead[month] == nil {
+		state.MonthlyRead[month] = make(map[string]int64)
+	}
+	state.MonthlyRead[month][art.SubmittedBy]++
+	if err := ps.saveRevenueShareState(state); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (ps *PostgresStore) GetAdminRevenueShareOverview(month string) (*model.RevenueShareMonthPreview, []model.MonthlySettlement, []model.CreatorPayout, error) {
+	state, err := ps.getRevenueShareState()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	orders, _ := ps.ListMembershipOrders()
+	users, _ := ps.ListUsers()
+	preview := buildMonthPreview(state, orders, users, month)
+
+	settlements := append([]model.MonthlySettlement{}, state.Settlements...)
+	sort.Slice(settlements, func(i, j int) bool {
+		return settlements[i].Month > settlements[j].Month
+	})
+	payouts := append([]model.CreatorPayout{}, state.Payouts...)
+	sort.Slice(payouts, func(i, j int) bool {
+		return payouts[i].CreatedAt.After(payouts[j].CreatedAt)
+	})
+	return &preview, settlements, payouts, nil
+}
+
+func (ps *PostgresStore) FinalizeMonthlyRevenueShare(month, adminID string) (*model.MonthlySettlement, error) {
+	state, err := ps.getRevenueShareState()
+	if err != nil {
+		return nil, err
+	}
+	m := normalizeMonthString(month)
+	for _, s := range state.Settlements {
+		if s.Month == m {
+			return nil, fmt.Errorf("bulan %s sudah pernah ditutup buku", m)
+		}
+	}
+	orders, _ := ps.ListMembershipOrders()
+	users, _ := ps.ListUsers()
+	preview := buildMonthPreview(state, orders, users, m)
+	settlement := model.MonthlySettlement{
+		Month:           preview.Month,
+		TotalRevenue:    preview.TotalRevenue,
+		CreatorSharePct: preview.CreatorSharePct,
+		CreatorPool:     preview.CreatorPool,
+		PlatformShare:   preview.PlatformShare,
+		TotalValidViews: preview.TotalValidViews,
+		Entries:         preview.Entries,
+		FinalizedAt:     time.Now().UTC(),
+		FinalizedBy:     adminID,
+	}
+	state.Settlements = append(state.Settlements, settlement)
+	if err := ps.saveRevenueShareState(state); err != nil {
+		return nil, err
+	}
+	return &settlement, nil
+}
+
+func (ps *PostgresStore) GetCreatorRevenueSummary(userID string) (*model.CreatorRevenueSummary, error) {
+	state, err := ps.getRevenueShareState()
+	if err != nil {
+		return nil, err
+	}
+	orders, _ := ps.ListMembershipOrders()
+	users, _ := ps.ListUsers()
+	summary := buildCreatorSummary(state, orders, users, userID)
+	return &summary, nil
+}
+
+func (ps *PostgresStore) CreateCreatorPayout(user model.User, amount int64, bankName, accountNo, accountName string) (*model.CreatorPayout, error) {
+	state, err := ps.getRevenueShareState()
+	if err != nil {
+		return nil, err
+	}
+	orders, _ := ps.ListMembershipOrders()
+	users, _ := ps.ListUsers()
+	summary := buildCreatorSummary(state, orders, users, user.ID)
+	if amount < summary.Settings.MinWithdraw {
+		return nil, fmt.Errorf("minimal penarikan Rp %d", summary.Settings.MinWithdraw)
+	}
+	if amount > summary.AvailableBalance {
+		return nil, errors.New("saldo siap tarik tidak mencukupi")
+	}
+
+	payout := model.CreatorPayout{
+		ID:          fmt.Sprintf("pay-%d", time.Now().UnixNano()),
+		UserID:      user.ID,
+		UserName:    user.Name,
+		UserEmail:   user.Email,
+		Amount:      amount,
+		BankName:    strings.TrimSpace(bankName),
+		AccountNo:   strings.TrimSpace(accountNo),
+		AccountName: strings.TrimSpace(accountName),
+		Status:      "pending",
+		CreatedAt:   time.Now().UTC(),
+	}
+	state.Payouts = append(state.Payouts, payout)
+	if err := ps.saveRevenueShareState(state); err != nil {
+		return nil, err
+	}
+	return &payout, nil
+}
+
+func (ps *PostgresStore) ProcessCreatorPayout(id, status, note string) (*model.CreatorPayout, error) {
+	state, err := ps.getRevenueShareState()
+	if err != nil {
+		return nil, err
+	}
+	st := strings.ToLower(strings.TrimSpace(status))
+	if st != "paid" && st != "rejected" {
+		return nil, errors.New("status payout harus 'paid' atau 'rejected'")
+	}
+	for i := range state.Payouts {
+		if state.Payouts[i].ID == id {
+			now := time.Now().UTC()
+			state.Payouts[i].Status = st
+			state.Payouts[i].Note = strings.TrimSpace(note)
+			state.Payouts[i].ProcessedAt = &now
+			if err := ps.saveRevenueShareState(state); err != nil {
+				return nil, err
+			}
+			cp := state.Payouts[i]
+			return &cp, nil
+		}
+	}
+	return nil, errors.New("data penarikan tidak ditemukan")
 }
