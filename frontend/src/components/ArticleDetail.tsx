@@ -60,7 +60,6 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
   const [liked, setLiked] = useState<boolean>(Boolean(article.likedByMe));
   const [likeCount, setLikeCount] = useState<number>(article.likes || 0);
   const [liking, setLiking] = useState(false);
-  const [likeAuthPrompt, setLikeAuthPrompt] = useState(false);
   const [commentCount, setCommentCount] = useState<number>(0);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
@@ -74,7 +73,6 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
   useEffect(() => {
     setLiked(Boolean(article.likedByMe));
     setLikeCount(article.likes || 0);
-    setLikeAuthPrompt(false);
   }, [article.id, article.likedByMe, article.likes]);
 
   // Catat valid view untuk bagi hasil penulis setelah Member Premium membaca artikel berbayar selama 5 detik
@@ -140,9 +138,17 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     servedSidebarAdId,
   ]);
 
+  const redirectToLogin = () => {
+    if (onLoginClick) {
+      onLoginClick();
+    } else {
+      window.location.assign('/login');
+    }
+  };
+
   const handleToggleLike = async () => {
     if (!authToken || !currentUser) {
-      setLikeAuthPrompt(true);
+      redirectToLogin();
       return;
     }
     if (liking) return;
@@ -165,7 +171,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
       if (res.status === 401) {
         setLiked(prevLiked);
         setLikeCount(prevCount);
-        setLikeAuthPrompt(true);
+        redirectToLogin();
         return;
       }
       const json = await res.json();
@@ -517,6 +523,41 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     ? article.tags
     : ['Scalable Growth', 'Leadership', 'Revenue Growth', 'Operations', 'Performance Management', 'Market Expansion'];
 
+  const engagementActions = (
+    <div className="inline-flex items-center rounded-full border border-[#EAECF0] bg-[#F9FAFB] p-0.5 shrink-0">
+      <button
+        type="button"
+        disabled={liking}
+        onClick={handleToggleLike}
+        aria-pressed={liked}
+        className={`min-h-[34px] px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+          liked
+            ? 'bg-rose-50 text-rose-600 shadow-2xs ring-1 ring-rose-200/80'
+            : 'text-[#475467] hover:text-rose-600 hover:bg-white'
+        }`}
+        title={!currentUser ? 'Masuk untuk menyukai artikel' : liked ? 'Batalkan suka' : 'Sukai artikel ini'}
+        aria-label={!currentUser ? 'Masuk untuk menyukai artikel' : liked ? 'Batalkan suka' : 'Sukai artikel ini'}
+      >
+        <Heart className={`w-3.5 h-3.5 transition-transform active:scale-125 ${liked ? 'fill-rose-500 text-rose-500' : ''}`} />
+        <span className="tabular-nums">{likeCount.toLocaleString('id-ID')}</span>
+      </button>
+      <span className="w-px h-4 bg-[#E4E7EC]" aria-hidden="true" />
+      <a
+        href="#komentar"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('komentar')?.scrollIntoView({ behavior: 'smooth' });
+        }}
+        className="min-h-[34px] px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-semibold text-[#475467] hover:text-[#101828] hover:bg-white transition-all cursor-pointer"
+        title="Lihat komentar"
+        aria-label={`Lihat ${commentCount} komentar`}
+      >
+        <MessageSquare className="w-3.5 h-3.5" />
+        <span className="tabular-nums">{commentCount}</span>
+      </a>
+    </div>
+  );
+
   return (
     <div className="py-4 sm:py-10 bg-[#FFFFFF]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -565,106 +606,70 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
               {article.title}
             </h1>
 
-            {/* Metadata Bar: Author, Category, Read Time, Date, Bookmark */}
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 py-2.5 sm:py-3 mb-5 sm:mb-6 border-b border-[#EAECF0]">
-              
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:gap-6 text-xs sm:text-sm text-[#475467]">
-                
-                {/* Author Info */}
-                <div className="flex items-center gap-2">
-                  <img 
-                    src={article.author.avatar} 
-                    alt={article.author.name}
-                    className="w-7 h-7 rounded-full object-cover ring-1 ring-black/5 shrink-0" 
-                  />
-                  <span className="font-semibold text-[#101828]">
-                    {article.author.name}
+            {/* Metadata Bar: Author, Category, Read Time, Date, Like & Comment */}
+            <div className="py-3 mb-5 sm:mb-6 border-y border-[#EAECF0]">
+              {/* Desktop: single horizontal bar */}
+              <div className="hidden sm:flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-sm text-[#475467] min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <img
+                      src={article.author.avatar}
+                      alt={article.author.name}
+                      className="w-7 h-7 rounded-full object-cover ring-1 ring-black/5 shrink-0"
+                    />
+                    <span className="font-semibold text-[#101828] truncate">
+                      {article.author.name}
+                    </span>
+                  </div>
+                  <span className="text-[#D0D5DD]" aria-hidden="true">·</span>
+                  <span className="font-medium text-[#475467]">{article.category}</span>
+                  <span className="text-[#D0D5DD]" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1.5 text-[#667085] whitespace-nowrap">
+                    <Clock className="w-3.5 h-3.5 text-[#98A2B3] shrink-0" />
+                    <span>{article.readTime}</span>
+                  </span>
+                  <span className="text-[#D0D5DD]" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1.5 text-[#667085] whitespace-nowrap">
+                    <Calendar className="w-3.5 h-3.5 text-[#98A2B3] shrink-0" />
+                    <span>{formattedDate}</span>
+                  </span>
+                </div>
+                {engagementActions}
+              </div>
+
+              {/* Mobile: 2 tidy rows — Author + Category on top, ReadTime + Date left & Like + Comment pill right */}
+              <div className="sm:hidden space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <img
+                      src={article.author.avatar}
+                      alt={article.author.name}
+                      className="w-7 h-7 rounded-full object-cover ring-1 ring-black/5 shrink-0"
+                    />
+                    <span className="text-xs font-semibold text-[#101828] truncate">
+                      {article.author.name}
+                    </span>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#F2F4F7] text-[#344054] text-[11px] font-semibold shrink-0">
+                    {article.category}
                   </span>
                 </div>
 
-                {/* Category */}
-                <span className="font-medium text-[#475467]">
-                  {article.category}
-                </span>
-
-                {/* Read Time */}
-                <span className="flex items-center gap-1.5 text-[#667085]">
-                  <Clock className="w-3.5 h-3.5 text-[#98A2B3] shrink-0" />
-                  <span>{article.readTime}</span>
-                </span>
-
-                {/* Published Date */}
-                <span className="flex items-center gap-1.5 text-[#667085]">
-                  <Calendar className="w-3.5 h-3.5 text-[#98A2B3] shrink-0" />
-                  <span>{formattedDate}</span>
-                </span>
-
-              </div>
-
-              {/* Persistent Article Like & Comment Count */}
-              <div className="flex items-center gap-2 ml-auto">
-                <a
-                  href="#komentar"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    document.getElementById('komentar')?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="min-h-[38px] px-3 py-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#EAECF0] bg-white text-[#475467] hover:border-[#101828] hover:text-[#101828] transition-colors cursor-pointer text-xs font-semibold"
-                  title="Lihat komentar"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  <span>{commentCount}</span>
-                </a>
-                <button
-                  type="button"
-                  disabled={liking}
-                  onClick={handleToggleLike}
-                  aria-pressed={liked}
-                  className={`min-h-[38px] px-3 py-1.5 inline-flex items-center gap-1.5 rounded-full border transition-colors cursor-pointer text-xs font-semibold ${
-                    liked
-                      ? 'bg-rose-50 border-rose-200 text-rose-600'
-                      : 'bg-white border-[#EAECF0] text-[#475467] hover:border-rose-200 hover:text-rose-600'
-                  }`}
-                  title={!currentUser ? 'Masuk untuk menyukai artikel' : liked ? 'Batalkan suka' : 'Sukai artikel ini'}
-                  aria-label={liked ? 'Batalkan suka' : 'Sukai artikel ini'}
-                >
-                  <Heart className={`w-4 h-4 transition-transform active:scale-125 ${liked ? 'fill-rose-500 text-rose-500' : ''}`} />
-                  <span>{likeCount.toLocaleString('id-ID')}</span>
-                </button>
-              </div>
-
-            </div>
-
-            {likeAuthPrompt && !currentUser && (
-              <div className="mb-5 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-                <span className="text-[#344054] font-medium">
-                  Silakan <strong>Masuk</strong> terlebih dahulu untuk menyukai atau mengomentari artikel ini.
-                </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={onLoginClick}
-                    className="px-3 py-1.5 rounded-lg bg-[#0C111D] text-white font-semibold cursor-pointer"
-                  >
-                    Masuk
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onRegisterClick}
-                    className="px-3 py-1.5 rounded-lg border border-[#D0D5DD] bg-white text-[#101828] font-semibold cursor-pointer"
-                  >
-                    Daftar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLikeAuthPrompt(false)}
-                    className="px-2 py-1 text-[#667085] hover:text-[#101828] cursor-pointer"
-                  >
-                    Tutup
-                  </button>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F2F4F7]">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#667085] min-w-0">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <Clock className="w-3.5 h-3.5 text-[#98A2B3] shrink-0" />
+                      <span>{article.readTime}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <Calendar className="w-3.5 h-3.5 text-[#98A2B3] shrink-0" />
+                      <span>{formattedDate}</span>
+                    </span>
+                  </div>
+                  {engagementActions}
                 </div>
               </div>
-            )}
+            </div>
 
             {/* Prominent Rounded Featured Cover Image */}
             <div className="rounded-2xl sm:rounded-3xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] shadow-xs mb-6 sm:mb-8 bg-gray-100 border border-[#EAECF0]/60">
