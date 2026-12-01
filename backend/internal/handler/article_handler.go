@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -1669,23 +1670,36 @@ func (h *APIHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	uploadDir := filepath.Join("data", "uploads")
-	if err := os.MkdirAll(uploadDir, 0755); err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal menyiapkan direktori upload"})
-		return
-	}
-
 	filename := fmt.Sprintf("cov-%d.%s", time.Now().UnixNano(), ext)
-	fullPath := filepath.Join(uploadDir, filename)
-	if err := os.WriteFile(fullPath, data, 0644); err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal menyimpan gambar"})
-		return
+	uploadDir := filepath.Join("data", "uploads")
+	if err := os.MkdirAll(uploadDir, 0755); err == nil {
+		fullPath := filepath.Join(uploadDir, filename)
+		if writeErr := os.WriteFile(fullPath, data, 0644); writeErr == nil {
+			h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+				"success": true,
+				"data": map[string]interface{}{
+					"url":      "/api/uploads/" + filename,
+					"filename": filename,
+					"size":     len(data),
+					"format":   ext,
+				},
+			})
+			return
+		}
 	}
 
+	// Fallback untuk environment serverless read-only (misal Vercel): kembalikan Data URL WebP/gambar agar tersimpan permanen di DB.
+	if len(data) > 2<<20 {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "Ukuran gambar terlalu besar untuk mode serverless (maksimal 2 MB). Coba gunakan gambar yang lebih kecil.",
+		})
+		return
+	}
+	dataURL := fmt.Sprintf("data:%s;base64,%s", contentType, base64.StdEncoding.EncodeToString(data))
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
-			"url":      "/api/uploads/" + filename,
+			"url":      dataURL,
 			"filename": filename,
 			"size":     len(data),
 			"format":   ext,
