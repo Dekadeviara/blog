@@ -194,6 +194,7 @@ const ADMIN_SLUG_TO_TAB: Record<string, AdminTab> = {
   subscribers: 'subscribers',
   newsletter: 'subscribers',
   cms: 'cms',
+  seo: 'seo',
   rbac: 'rbac',
   'hak-akses': 'rbac',
 };
