@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/xml"
 	"fmt"
 	"html"
 	"net/http"
@@ -414,62 +413,6 @@ func (h *APIHandler) UpdateMediaAssetMeta(w http.ResponseWriter, r *http.Request
 		return
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "data": updated})
-}
-
-type xmlSitemapURL struct {
-	Loc     string `xml:"loc"`
-	LastMod string `xml:"lastmod,omitempty"`
-}
-
-type xmlSitemapURLSet struct {
-	XMLName xml.Name        `xml:"urlset"`
-	Xmlns   string          `xml:"xmlns,attr"`
-	URLs    []xmlSitemapURL `xml:"url"`
-}
-
-func (h *APIHandler) ServeSitemapXML(w http.ResponseWriter, r *http.Request) {
-	_, _ = h.store.PublishDueScheduledArticles()
-	origin := requestOrigin(r)
-	articles, err := h.store.ListArticles("", "")
-	if err != nil {
-		http.Error(w, "Gagal membuat sitemap", http.StatusInternalServerError)
-		return
-	}
-	urls := []xmlSitemapURL{
-		{Loc: origin + "/"},
-	}
-	for _, a := range articles {
-		if a.Status != "published" {
-			continue
-		}
-		selfURL := fmt.Sprintf("%s/%s/", origin, strings.Trim(a.Slug, "/"))
-		if a.SEO != nil {
-			if a.SEO.NoIndex {
-				continue
-			}
-			can := strings.TrimSpace(a.SEO.CanonicalURL)
-			if can != "" && strings.TrimRight(can, "/") != strings.TrimRight(selfURL, "/") {
-				continue
-			}
-		}
-		lastMod := a.PublishedAt.UTC().Format("2006-01-02")
-		if a.UpdatedAt != nil && !a.UpdatedAt.IsZero() {
-			lastMod = a.UpdatedAt.UTC().Format("2006-01-02")
-		}
-		urls = append(urls, xmlSitemapURL{
-			Loc:     selfURL,
-			LastMod: lastMod,
-		})
-	}
-
-	payload := xmlSitemapURLSet{
-		Xmlns: "http://www.sitemaps.org/schemas/sitemap/0.9",
-		URLs:  urls,
-	}
-	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	_, _ = w.Write([]byte(xml.Header))
-	_ = xml.NewEncoder(w).Encode(payload)
 }
 
 func (h *APIHandler) ResolveArticleSEOOrRedirect(w http.ResponseWriter, r *http.Request) {

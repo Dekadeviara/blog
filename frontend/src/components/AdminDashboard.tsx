@@ -26,6 +26,7 @@ import { ROLE_LABELS, isAdminRole, hasPermission } from '../types';
 import { seoStatusLabel } from '../utils/seoAnalyzer';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import { AdminCMSPanel } from './AdminCMSPanel';
+import { AdminGSCPanel } from './AdminGSCPanel';
 import { ArticleEditor, ARTICLE_CATEGORY_OPTIONS } from './ArticleEditor';
 import { AdManagerPanel } from './AdManagerPanel';
 import { SponsorAdManagerPanel } from './SponsorAdManagerPanel';
@@ -89,7 +90,7 @@ interface AdminDashboardProps {
   onCMSUpdated?: (next?: SiteCMSConfig) => void;
 }
 
-type AdminTab = 'overview' | 'revenue' | 'users' | 'articles' | 'series' | 'moderation' | 'categories' | 'write' | 'ads' | 'subscribers' | 'cms' | 'rbac';
+type AdminTab = 'overview' | 'revenue' | 'users' | 'articles' | 'series' | 'moderation' | 'categories' | 'write' | 'ads' | 'subscribers' | 'cms' | 'seo' | 'rbac';
 
 const ROLE_STYLES: Record<UserRole, string> = {
   super_admin: 'bg-[#0C111D] text-white border-[#0C111D]',
@@ -143,13 +144,17 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
     title: 'CMS & Tampilan Website',
     subtitle: 'Ubah teks, logo, favicon, sidebar, auth, footer, dan halaman info dengan live preview 1:1.',
   },
+  seo: {
+    title: 'SEO — Sitemap & Search Console',
+    subtitle: 'Pantau indeks sitemap XML, uji koneksi Google Search Console, dan kirim pembaruan sitemap.',
+  },
   rbac: {
     title: 'Hak Akses (RBAC)',
     subtitle: 'Atur izin akses tiap role (Super Admin, Admin, Penulis, Pembaca).',
   },
 };
 
-const VALID_TABS: AdminTab[] = ['overview', 'revenue', 'users', 'articles', 'series', 'moderation', 'categories', 'write', 'ads', 'subscribers', 'cms', 'rbac'];
+const VALID_TABS: AdminTab[] = ['overview', 'revenue', 'users', 'articles', 'series', 'moderation', 'categories', 'write', 'ads', 'subscribers', 'cms', 'seo', 'rbac'];
 
 const ADMIN_TAB_SLUGS: Record<AdminTab, string> = {
   overview: '',
@@ -163,6 +168,7 @@ const ADMIN_TAB_SLUGS: Record<AdminTab, string> = {
   ads: 'iklan',
   subscribers: 'newsletter',
   cms: 'cms',
+  seo: 'seo',
   rbac: 'hak-akses',
 };
 
@@ -1571,6 +1577,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ...(canManageUsers ? [{ id: 'users' as const, label: 'Manajemen Akun', icon: Users }] : []),
         ...(canManageSubscribers ? [{ id: 'subscribers' as const, label: 'Newsletter', icon: Mail }] : []),
         { id: 'cms' as const, label: 'CMS & Tampilan', icon: Palette },
+        { id: 'seo' as const, label: 'SEO & Sitemap GSC', icon: Search },
         { id: 'rbac' as const, label: 'Hak Akses (RBAC)', icon: ShieldCheck },
       ],
     },
@@ -5040,6 +5047,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   onToast={showToast}
                 />
               )}
+
+              {activeTab === 'seo' && <AdminGSCPanel token={token} />}
 
               {activeTab === 'rbac' && (
                 <div className="space-y-5">

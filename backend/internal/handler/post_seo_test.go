@@ -101,20 +101,43 @@ func TestScheduledPublishingAndSitemapAndRedirects(t *testing.T) {
 		t.Fatalf("expected art-future to stay scheduled, got err=%v status=%v", err, gotFuture)
 	}
 
-	// Sitemap must include art-due, exclude art-future and art-noindex
+	// Sitemap index must point to sitemap-pages.xml and sitemap-posts-1.xml
 	req := httptest.NewRequest(http.MethodGet, "/api/sitemap.xml", nil)
 	req.Host = "www.sardeka.my.id"
 	rec := httptest.NewRecorder()
 	h.ServeSitemapXML(rec, req)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("expected 200 sitemap, got %d", rec.Code)
+		t.Fatalf("expected 200 sitemap index, got %d", rec.Code)
 	}
-	body := rec.Body.String()
+	indexBody := rec.Body.String()
+	if !strings.Contains(indexBody, "sitemap-pages.xml") || !strings.Contains(indexBody, "sitemap-posts-1.xml") {
+		t.Fatalf("expected sitemap index to reference sub-sitemaps, got:\n%s", indexBody)
+	}
+
+	// Posts sitemap must include art-due, exclude art-future and art-noindex
+	postsReq := httptest.NewRequest(http.MethodGet, "/api/sitemap-posts-1.xml", nil)
+	postsReq.Host = "www.sardeka.my.id"
+	postsReq.SetPathValue("page", "1")
+	postsRec := httptest.NewRecorder()
+	h.ServeSitemapPostsXML(postsRec, postsReq)
+	if postsRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 posts sitemap, got %d", postsRec.Code)
+	}
+	body := postsRec.Body.String()
 	if !strings.Contains(body, "artikel-terjadwal-jatuh-tempo") {
 		t.Fatalf("expected sitemap to contain published due article")
 	}
 	if strings.Contains(body, "artikel-masa-depan") || strings.Contains(body, "artikel-noindex") {
 		t.Fatalf("expected sitemap to exclude scheduled/noindex articles, got:\n%s", body)
+	}
+
+	// Robots.txt must reference production sitemap index
+	robotsReq := httptest.NewRequest(http.MethodGet, "/api/robots.txt", nil)
+	robotsReq.Host = "www.sardeka.my.id"
+	robotsRec := httptest.NewRecorder()
+	h.ServeRobotsTxt(robotsRec, robotsReq)
+	if robotsRec.Code != http.StatusOK || !strings.Contains(robotsRec.Body.String(), "Sitemap: https://www.sardeka.my.id/sitemap.xml") {
+		t.Fatalf("unexpected robots.txt: %d %s", robotsRec.Code, robotsRec.Body.String())
 	}
 
 	// Slug redirect 301 vs 404
