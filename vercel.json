@@ -43,7 +43,19 @@
       "destination": "/api/index.go"
     },
     {
+      "source": "/sitemap-legal.xml",
+      "destination": "/api/index.go"
+    },
+    {
+      "source": "/sitemap-authors.xml",
+      "destination": "/api/index.go"
+    },
+    {
       "source": "/sitemap-posts-:page.xml",
+      "destination": "/api/index.go"
+    },
+    {
+      "source": "/sitemap.xsl",
       "destination": "/api/index.go"
     },
     {

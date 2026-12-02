@@ -1,0 +1,58 @@
+[
+  {
+    "id": "design",
+    "name": "Design",
+    "slug": "design",
+    "description": "UI/UX, design systems \u0026 critiques",
+    "count": 0
+  },
+  {
+    "id": "product",
+    "name": "Product",
+    "slug": "product",
+    "description": "Product strategy, roadmap \u0026 vision",
+    "count": 0
+  },
+  {
+    "id": "dev",
+    "name": "Development",
+    "slug": "development",
+    "description": "Software engineering, cloud \u0026 architecture",
+    "count": 0
+  },
+  {
+    "id": "growth",
+    "name": "Business Growth",
+    "slug": "business-growth",
+    "description": "Scalable growth, operations \u0026 KPIs",
+    "count": 0
+  },
+  {
+    "id": "support",
+    "name": "Customer Support",
+    "slug": "customer-support",
+    "description": "Customer success \u0026 retention",
+    "count": 0
+  },
+  {
+    "id": "leadership",
+    "name": "Leadership",
+    "slug": "leadership",
+    "description": "Culture, mentorship \u0026 tech leadership",
+    "count": 0
+  },
+  {
+    "id": "management",
+    "name": "Management",
+    "slug": "management",
+    "description": "Agile, project management \u0026 execution",
+    "count": 0
+  },
+  {
+    "id": "interviews",
+    "name": "Interviews",
+    "slug": "interviews",
+    "description": "Conversations with founders \u0026 experts",
+    "count": 0
+  }
+]

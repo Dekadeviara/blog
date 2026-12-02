@@ -149,6 +149,11 @@ export const Footer: React.FC<FooterProps> = ({
                 </a>
               </li>
               <li>
+                <a {...routeLink('/peta-situs', () => onNavigate('/peta-situs'))} className={linkClass}>
+                  Peta Situs
+                </a>
+              </li>
+              <li>
                 <a {...routeLink('/write', onOpenCreate)} className={linkClass}>
                   {cms.navbar.writeLabel}
                 </a>

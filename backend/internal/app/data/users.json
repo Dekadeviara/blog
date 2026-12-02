@@ -1,0 +1,24 @@
+[
+  {
+    "id": "usr-superadmin-001",
+    "name": "Super Admin Polindra",
+    "email": "admin@gmail.com",
+    "passwordHash": "$2a$11$igHh4NbWu43rPSZHYkY2queW3HlSRmtZ7NT/9xyRJBGRgUniwsO/2",
+    "role": "super_admin",
+    "status": "active",
+    "subscriptionTier": "free",
+    "avatar": "https://images.unsplash.com/photo-1560250097-0b93528c311a?q=80\u0026w=200\u0026auto=format\u0026fit=crop",
+    "createdAt": "2026-11-28T14:34:38.5851092+07:00"
+  },
+  {
+    "id": "usr-admin-002",
+    "name": "Admin Polindra",
+    "email": "admin2@gmail.com",
+    "passwordHash": "$2a$11$FptyQo1qCnsMGyeaC06jJu465wB1NMMKRfFiPkusQ8Qy0OoNG5p4a",
+    "role": "admin",
+    "status": "active",
+    "subscriptionTier": "free",
+    "avatar": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80\u0026w=200\u0026auto=format\u0026fit=crop",
+    "createdAt": "2026-11-29T14:34:38.5851092+07:00"
+  }
+]

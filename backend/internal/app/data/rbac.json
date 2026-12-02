@@ -1,0 +1,25 @@
+{
+  "admin": [
+    "articles:create",
+    "articles:manage",
+    "categories:manage",
+    "subscribers:manage",
+    "users:manage",
+    "ads:manage"
+  ],
+  "pembaca": [
+    "articles:create"
+  ],
+  "penulis": [
+    "articles:create"
+  ],
+  "super_admin": [
+    "articles:create",
+    "articles:manage",
+    "categories:manage",
+    "subscribers:manage",
+    "users:manage",
+    "ads:manage",
+    "rbac:manage"
+  ]
+}

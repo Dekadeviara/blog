@@ -27,6 +27,7 @@ import { Footer } from './components/Footer';
 import { InfoPage, INFO_PAGES } from './components/InfoPage';
 import { ProfilePage } from './components/ProfilePage';
 import { PublicProfilePage } from './components/PublicProfilePage';
+import { InteractiveSitemapPage } from './components/InteractiveSitemapPage';
 import { ReadingQuotaBadge } from './components/ReadingQuotaBadge';
 import {
   ShortcutPromptBanner,
@@ -286,6 +287,7 @@ function AppContent({
       !pathname.startsWith('/profile') &&
       !pathname.startsWith('/u/') &&
       pathname !== '/u' &&
+      !pathname.startsWith('/peta-situs') &&
       !pathname.startsWith('/halaman') &&
       !pathname.startsWith('/sponsor') &&
       !pathname.startsWith('/api')
@@ -1013,6 +1015,19 @@ function AppContent({
               fetchArticles(searchQuery, selectedCategory);
               fetchBannerArticles();
             }}
+          />
+        ) : currentRoute === '/peta-situs' || currentRoute.startsWith('/peta-situs') ? (
+          <InteractiveSitemapPage
+            articles={articles}
+            categories={categories}
+            onBack={handleGoHome}
+            onSelectArticle={handleSelectArticle}
+            onSelectCategory={(cat) => {
+              setSelectedCategory(cat);
+              navigate('/');
+            }}
+            onSelectAuthor={handleSelectAuthor}
+            onNavigate={navigate}
           />
         ) : infoPageSlug !== null ? (
           <InfoPage

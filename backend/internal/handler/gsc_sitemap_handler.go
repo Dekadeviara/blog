@@ -37,11 +37,14 @@ type xmlSitemapIndex struct {
 	Sitemaps []xmlSitemapIndexEntry `xml:"sitemap"`
 }
 
-var publicInfoPageSlugs = []string{
+var publicCompanyPageSlugs = []string{
 	"tentang-kami",
 	"redaksi",
 	"kontak",
 	"panduan-kontributor",
+}
+
+var publicLegalPageSlugs = []string{
 	"pedoman-media-siber",
 	"kebijakan-privasi",
 	"syarat-ketentuan",
@@ -51,6 +54,8 @@ var publicInfoPageSlugs = []string{
 type sitemapSnapshot struct {
 	IndexXML           []byte
 	PagesXML           []byte
+	LegalXML           []byte
+	AuthorsXML         []byte
 	PostsXML           map[int][]byte
 	TotalPosts         int
 	LastRegeneratedAt  *time.Time
@@ -84,6 +89,7 @@ var (
 func encodeXMLValidated(v interface{}) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(xml.Header)
+	buf.WriteString("<?xml-stylesheet type=\"text/xsl\" href=\"/sitemap.xsl\"?>\n")
 	if err := xml.NewEncoder(&buf).Encode(v); err != nil {
 		return nil, err
 	}
@@ -113,9 +119,12 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 		return snap, err
 	}
 
-	// 1. Pages sitemap
-	pageURLs := []xmlSitemapURL{{Loc: origin + "/"}}
-	for _, slug := range publicInfoPageSlugs {
+	// 1. Pages sitemap (Beranda, Peta Situs Interaktif, & Perusahaan)
+	pageURLs := []xmlSitemapURL{
+		{Loc: origin + "/"},
+		{Loc: origin + "/peta-situs"},
+	}
+	for _, slug := range publicCompanyPageSlugs {
 		pageURLs = append(pageURLs, xmlSitemapURL{
 			Loc: fmt.Sprintf("%s/halaman/%s", origin, slug),
 		})
@@ -123,6 +132,48 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 	pagesXML, err := encodeXMLValidated(xmlSitemapURLSet{
 		Xmlns: "http://www.sitemaps.org/schemas/sitemap/0.9",
 		URLs:  pageURLs,
+	})
+	if err != nil {
+		return sitemapSnapshot{}, err
+	}
+
+	// 1b. Legal sitemap (Kebijakan & Pedoman)
+	legalURLs := make([]xmlSitemapURL, 0, len(publicLegalPageSlugs))
+	for _, slug := range publicLegalPageSlugs {
+		legalURLs = append(legalURLs, xmlSitemapURL{
+			Loc: fmt.Sprintf("%s/halaman/%s", origin, slug),
+		})
+	}
+	legalXML, err := encodeXMLValidated(xmlSitemapURLSet{
+		Xmlns: "http://www.sitemaps.org/schemas/sitemap/0.9",
+		URLs:  legalURLs,
+	})
+	if err != nil {
+		return sitemapSnapshot{}, err
+	}
+
+	// 1c. Authors sitemap (Profil publik penulis aktif)
+	authorSeen := map[string]bool{}
+	var authorURLs []xmlSitemapURL
+	for _, a := range articles {
+		if a.Status != "published" {
+			continue
+		}
+		ident := strings.TrimSpace(a.SubmittedBy)
+		if ident == "" {
+			ident = strings.TrimSpace(a.Author.Name)
+		}
+		if ident == "" || authorSeen[strings.ToLower(ident)] {
+			continue
+		}
+		authorSeen[strings.ToLower(ident)] = true
+		authorURLs = append(authorURLs, xmlSitemapURL{
+			Loc: fmt.Sprintf("%s/u/%s", origin, strings.ReplaceAll(ident, " ", "%20")),
+		})
+	}
+	authorsXML, err := encodeXMLValidated(xmlSitemapURLSet{
+		Xmlns: "http://www.sitemaps.org/schemas/sitemap/0.9",
+		URLs:  authorURLs,
 	})
 	if err != nil {
 		return sitemapSnapshot{}, err
@@ -186,6 +237,8 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 	// 3. Sitemap index
 	indexEntries := []xmlSitemapIndexEntry{
 		{Loc: origin + "/sitemap-pages.xml"},
+		{Loc: origin + "/sitemap-authors.xml"},
+		{Loc: origin + "/sitemap-legal.xml"},
 	}
 	latestStr := ""
 	if !latestPostMod.IsZero() {
@@ -209,6 +262,8 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 	next := sitemapSnapshot{
 		IndexXML:           indexXML,
 		PagesXML:           pagesXML,
+		LegalXML:           legalXML,
+		AuthorsXML:         authorsXML,
 		PostsXML:           postsChunks,
 		TotalPosts:         len(postURLs),
 		LastRegeneratedAt:  &now,
@@ -263,6 +318,154 @@ func (h *APIHandler) ServeSitemapPagesXML(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	_, _ = w.Write(snap.PagesXML)
+}
+
+func (h *APIHandler) ServeSitemapLegalXML(w http.ResponseWriter, r *http.Request) {
+	origin := requestOrigin(r)
+	snap, err := h.regenerateSitemapsForOrigin(origin)
+	if err != nil {
+		sitemapCacheMu.RLock()
+		fallback := sitemapCache.LegalXML
+		sitemapCacheMu.RUnlock()
+		if len(fallback) > 0 {
+			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+			_, _ = w.Write(fallback)
+			return
+		}
+		http.Error(w, "Gagal membuat sitemap legal", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	_, _ = w.Write(snap.LegalXML)
+}
+
+func (h *APIHandler) ServeSitemapAuthorsXML(w http.ResponseWriter, r *http.Request) {
+	origin := requestOrigin(r)
+	snap, err := h.regenerateSitemapsForOrigin(origin)
+	if err != nil {
+		sitemapCacheMu.RLock()
+		fallback := sitemapCache.AuthorsXML
+		sitemapCacheMu.RUnlock()
+		if len(fallback) > 0 {
+			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+			_, _ = w.Write(fallback)
+			return
+		}
+		http.Error(w, "Gagal membuat sitemap penulis", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	_, _ = w.Write(snap.AuthorsXML)
+}
+
+func (h *APIHandler) ServeSitemapXSL(w http.ResponseWriter, r *http.Request) {
+	xsl := `<?xml version="1.0" encoding="UTF-8"?>
+<xsl:stylesheet version="2.0"
+  xmlns:html="http://www.w3.org/TR/REC-html40"
+  xmlns:sitemap="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="html" version="1.0" encoding="UTF-8" indent="yes"/>
+  <xsl:template match="/">
+    <html xmlns="http://www.w3.org/1999/xhtml" lang="id">
+      <head>
+        <title>XML Sitemap — ADT Blog</title>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <style type="text/css">
+          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #101828; background: #F9FAFB; margin: 0; padding: 32px 16px; }
+          .wrap { max-width: 980px; margin: 0 auto; background: #FFFFFF; border: 1px solid #EAECF0; border-radius: 20px; overflow: hidden; box-shadow: 0 1px 3px rgba(16,24,40,0.06); }
+          .head { padding: 28px 32px; background: linear-gradient(135deg, #0C111D 0%, #1D2939 60%, #0044ff 100%); color: #FFFFFF; }
+          .brand { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; margin-bottom: 6px; }
+          .head h1 { margin: 0; font-size: 22px; font-weight: 800; }
+          .head p { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: #E2E8F0; }
+          .head a { color: #93C5FD; text-decoration: underline; font-weight: 600; }
+          .meta { padding: 14px 32px; background: #F8FAFC; border-bottom: 1px solid #EAECF0; font-size: 13px; color: #475467; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+          .meta strong { color: #101828; }
+          table { width: 100%; border-collapse: collapse; }
+          th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #667085; padding: 12px 32px; border-bottom: 1px solid #EAECF0; background: #FFFFFF; }
+          td { padding: 13px 32px; border-bottom: 1px solid #F2F4F7; font-size: 13px; }
+          tr:hover td { background: #F9FAFB; }
+          td a { color: #0044ff; text-decoration: none; font-weight: 600; word-break: break-all; }
+          td a:hover { text-decoration: underline; }
+          .date { color: #667085; white-space: nowrap; font-family: ui-monospace, monospace; font-size: 12px; }
+          .foot { padding: 16px 32px; font-size: 12px; color: #667085; background: #F9FAFB; }
+          @media (max-width: 640px) { .head, .meta, th, td, .foot { padding-left: 16px; padding-right: 16px; } }
+        </style>
+      </head>
+      <body>
+        <div class="wrap">
+          <div class="head">
+            <div class="brand">ADT Blog · AplikasiDagang.net</div>
+            <xsl:choose>
+              <xsl:when test="sitemap:sitemapindex">
+                <h1>XML Sitemap Index</h1>
+              </xsl:when>
+              <xsl:otherwise>
+                <h1>XML Sitemap</h1>
+              </xsl:otherwise>
+            </xsl:choose>
+            <p>
+              Indeks resmi halaman publik sesuai standar <a href="https://www.sitemaps.org/" target="_blank" rel="noreferrer">sitemaps.org</a>.
+              Untuk direktori hierarki interaktif dan pencarian URL, buka <a href="/peta-situs">Peta Situs Interaktif</a>.
+            </p>
+          </div>
+          <xsl:if test="sitemap:sitemapindex">
+            <div class="meta">
+              <span>File XML Sitemap Index ini memuat <strong><xsl:value-of select="count(sitemap:sitemapindex/sitemap:sitemap)"/> sub-sitemap</strong>.</span>
+              <span>Klik sub-sitemap di bawah untuk melihat daftar URL-nya.</span>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Sub-Sitemap</th>
+                  <th>Last Modified</th>
+                </tr>
+              </thead>
+              <tbody>
+                <xsl:for-each select="sitemap:sitemapindex/sitemap:sitemap">
+                  <tr>
+                    <td><a href="{sitemap:loc}"><xsl:value-of select="sitemap:loc"/></a></td>
+                    <td class="date"><xsl:value-of select="sitemap:lastmod"/></td>
+                  </tr>
+                </xsl:for-each>
+              </tbody>
+            </table>
+          </xsl:if>
+          <xsl:if test="sitemap:urlset">
+            <div class="meta">
+              <span>Sub-sitemap ini memuat <strong><xsl:value-of select="count(sitemap:urlset/sitemap:url)"/> URL</strong>.</span>
+              <a href="/sitemap.xml">&#8592; Kembali ke Sitemap Index</a>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>URL</th>
+                  <th>Last Modified</th>
+                </tr>
+              </thead>
+              <tbody>
+                <xsl:for-each select="sitemap:urlset/sitemap:url">
+                  <tr>
+                    <td><a href="{sitemap:loc}"><xsl:value-of select="sitemap:loc"/></a></td>
+                    <td class="date"><xsl:value-of select="sitemap:lastmod"/></td>
+                  </tr>
+                </xsl:for-each>
+              </tbody>
+            </table>
+          </xsl:if>
+          <div class="foot">
+            Portal Publikasi &amp; Inovasi — AplikasiDagang.net (sardeka.my.id)
+          </div>
+        </div>
+      </body>
+    </html>
+  </xsl:template>
+</xsl:stylesheet>`
+	w.Header().Set("Content-Type", "text/xsl; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write([]byte(xsl))
 }
 
 func (h *APIHandler) ServeSitemapPostsXML(w http.ResponseWriter, r *http.Request) {

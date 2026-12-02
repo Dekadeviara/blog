@@ -273,7 +273,10 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
           {[
             { label: '/sitemap-pages.xml', href: '/sitemap-pages.xml' },
             { label: '/sitemap-posts-1.xml', href: '/sitemap-posts-1.xml' },
+            { label: '/sitemap-authors.xml', href: '/sitemap-authors.xml' },
+            { label: '/sitemap-legal.xml', href: '/sitemap-legal.xml' },
             { label: '/robots.txt', href: '/robots.txt' },
+            { label: '/peta-situs', href: '/peta-situs' },
           ].map((item) => (
             <a
               key={item.href}
