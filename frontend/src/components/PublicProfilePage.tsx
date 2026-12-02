@@ -338,59 +338,59 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   });
 
   return (
-    <div className="bg-white min-h-screen">
-      {/* Top Soft Ambient / Custom Cover Banner */}
-      <div
-        style={profile.coverImage ? { backgroundImage: `url(${profile.coverImage})` } : undefined}
-        className={`relative h-32 sm:h-48 w-full bg-cover bg-center ${
-          profile.coverImage
-            ? ''
-            : 'bg-gradient-to-r from-[#EEF2FF] via-[#E0E7FF] to-[#FCE7F3]'
-        }`}
-      >
-        {!profile.coverImage && (
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_35%,rgba(79,70,229,0.22),transparent_48%),radial-gradient(circle_at_75%_55%,rgba(236,72,153,0.14),transparent_45%)]" />
-        )}
-        {profile.coverImage && (
-          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/15" />
-        )}
+    <div className="bg-white min-h-screen pt-4 sm:pt-6 pb-16">
+      {/* Main Container (Sampul & Konten sejajar dengan border rapi) */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Top Soft Ambient / Custom Cover Banner */}
+        <div
+          style={profile.coverImage ? { backgroundImage: `url(${profile.coverImage})` } : undefined}
+          className={`relative z-0 h-32 sm:h-48 w-full rounded-2xl sm:rounded-3xl border border-[#EAECF0] overflow-hidden bg-cover bg-center ${
+            profile.coverImage
+              ? ''
+              : 'bg-gradient-to-r from-[#EEF2FF] via-[#E0E7FF] to-[#FCE7F3]'
+          }`}
+        >
+          {!profile.coverImage && (
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_35%,rgba(79,70,229,0.22),transparent_48%),radial-gradient(circle_at_75%_55%,rgba(236,72,153,0.14),transparent_45%)]" />
+          )}
+          {profile.coverImage && (
+            <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/15" />
+          )}
 
-        <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 hover:bg-white backdrop-blur-xs text-xs font-semibold text-[#101828] shadow-xs cursor-pointer transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Kembali
-          </button>
-
-          {profile.isSelf && (
+          <div className="relative z-10 px-4 sm:px-6 pt-4 flex items-center justify-between">
             <button
               type="button"
-              onClick={openEditModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/85 hover:bg-white backdrop-blur-xs text-xs font-semibold text-[#101828] shadow-xs cursor-pointer transition-colors"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 hover:bg-white backdrop-blur-xs text-xs font-semibold text-[#101828] shadow-xs cursor-pointer transition-colors"
             >
-              <Edit3 className="w-3.5 h-3.5" />
-              Ubah Sampul
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Kembali
             </button>
-          )}
-        </div>
-      </div>
 
-      {/* Main Container */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        {/* Profile Identity Row (Portfolia Airy Style) */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 -mt-12 sm:-mt-16 pb-8">
+            {profile.isSelf && (
+              <button
+                type="button"
+                onClick={openEditModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 hover:bg-white backdrop-blur-xs text-xs font-semibold text-[#101828] shadow-xs cursor-pointer transition-colors"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Ubah Sampul
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Profile Identity Row (Portfolia Airy Style, Avatar z-20 di depan sampul, Nama di area putih) */}
+        <div className="relative z-20 flex flex-col lg:flex-row lg:items-end justify-between gap-6 px-2 sm:px-6 pb-8">
           {/* Left: Squircle Avatar + Name + Bio + Action Buttons */}
-          <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-7">
+          <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-6">
             <img
               src={avatarSrc}
               alt={profile.name}
-              className="w-24 h-24 sm:w-36 sm:h-36 rounded-3xl object-cover ring-4 ring-white bg-white shadow-md shrink-0"
+              className="-mt-12 sm:-mt-16 w-24 h-24 sm:w-36 sm:h-36 rounded-3xl object-cover ring-4 ring-white bg-white shadow-md shrink-0 relative z-20"
             />
 
-            <div className="space-y-2.5 sm:pb-1">
+            <div className="space-y-2.5 sm:pt-4">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#101828] tracking-tight leading-none">
                   {profile.name}
