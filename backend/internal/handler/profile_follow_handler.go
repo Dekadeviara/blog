@@ -67,6 +67,7 @@ func (h *APIHandler) GetPublicProfile(w http.ResponseWriter, r *http.Request) {
 			Username:       targetUser.Username,
 			Role:           targetUser.Role,
 			Avatar:         targetUser.Avatar,
+			CoverImage:     targetUser.CoverImage,
 			Bio:            targetUser.Bio,
 			Location:       targetUser.Location,
 			Website:        targetUser.Website,

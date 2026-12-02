@@ -53,6 +53,8 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   const [error, setError] = useState('');
 
   const [activeTab, setActiveTab] = useState<'articles' | 'followers' | 'following'>('articles');
+  const [articleSort, setArticleSort] = useState<'latest' | 'popular'>('latest');
+  const [articleQuery, setArticleQuery] = useState('');
   const [followersList, setFollowersList] = useState<FollowUserSummary[]>([]);
   const [followingList, setFollowingList] = useState<FollowUserSummary[]>([]);
   const [listLoading, setListLoading] = useState(false);
@@ -68,7 +70,9 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   const [editBio, setEditBio] = useState('');
   const [editWebsite, setEditWebsite] = useState('');
   const [editAvatar, setEditAvatar] = useState('');
+  const [editCoverImage, setEditCoverImage] = useState('');
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState('');
 
@@ -199,6 +203,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
     setEditBio(profile.bio || '');
     setEditWebsite(profile.website || '');
     setEditAvatar(profile.avatar || '');
+    setEditCoverImage(profile.coverImage || '');
     setEditError('');
     setEditOpen(true);
   };
@@ -213,6 +218,19 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
       setEditError(err instanceof Error ? err.message : 'Gagal mengunggah avatar');
     } finally {
       setAvatarUploading(false);
+    }
+  };
+
+  const handleCoverFile = async (file: File) => {
+    setCoverUploading(true);
+    setEditError('');
+    try {
+      const uploaded = await uploadImageAsWebP(file, { authToken });
+      setEditCoverImage(uploaded.url);
+    } catch (err: unknown) {
+      setEditError(err instanceof Error ? err.message : 'Gagal mengunggah sampul');
+    } finally {
+      setCoverUploading(false);
     }
   };
 
@@ -235,6 +253,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
           bio: editBio.trim(),
           website: editWebsite.trim(),
           avatar: editAvatar.trim(),
+          coverImage: editCoverImage.trim(),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -250,6 +269,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
               bio: updatedUser.bio || '',
               website: updatedUser.website || '',
               avatar: updatedUser.avatar || prev.avatar,
+              coverImage: updatedUser.coverImage || '',
             }
           : prev
       );
@@ -311,11 +331,30 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   const avatarSrc =
     profile.avatar ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name)}&background=0044ff&color=fff&size=200`;
+  const coverBgStyle = profile.coverImage
+    ? { backgroundImage: `url(${profile.coverImage})` }
+    : undefined;
+
+  const filteredAuthorArticles = [...articles]
+    .filter((a) => {
+      const q = articleQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        a.title.toLowerCase().includes(q) ||
+        a.category.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      if (articleSort === 'popular') {
+        return (b.views || 0) + (b.likes || 0) * 5 - ((a.views || 0) + (a.likes || 0) * 5);
+      }
+      return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
+    });
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8">
-      {/* Back button */}
-      <div>
+    <div className="max-w-6xl mx-auto px-0 sm:px-6 lg:px-8 pb-10 sm:py-8 space-y-6">
+      {/* Desktop Back Button */}
+      <div className="hidden sm:block">
         <button
           type="button"
           onClick={onBack}
@@ -326,38 +365,149 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
         </button>
       </div>
 
-      {/* Profile Header Card (Responsive, Clean Editorial Style) */}
-      <section className="rounded-3xl border border-[#EAECF0] bg-white overflow-hidden shadow-2xs">
-        <div className="h-24 sm:h-32 bg-gradient-to-r from-[#0C111D] via-[#1D2939] to-[#0044ff]" />
+      {/* Profile Header Card with Cover Backdrop */}
+      <section className="sm:rounded-3xl border-b sm:border border-[#EAECF0] bg-white overflow-hidden shadow-2xs">
+        {/* Cover Banner (Mobile compact storefront overlay + Desktop full banner) */}
+        <div
+          style={coverBgStyle}
+          className={`relative bg-cover bg-center ${
+            profile.coverImage
+              ? ''
+              : 'bg-gradient-to-r from-[#0C111D] via-[#1D2939] to-[#0044ff]'
+          }`}
+        >
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/45 to-slate-950/35" />
 
-        <div className="px-5 sm:px-8 pb-7">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 sm:-mt-14">
-            <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-5 text-center sm:text-left items-center">
+          {/* Mobile Cover Header Content */}
+          <div className="relative z-10 sm:hidden px-4 pt-4 pb-5 space-y-5 text-white">
+            {/* Top bar: Back + Search + Share */}
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onBack}
+                className="w-9 h-9 rounded-full bg-black/35 backdrop-blur-sm flex items-center justify-center text-white"
+                aria-label="Kembali"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <div className="flex-1 max-w-[200px]">
+                <input
+                  type="text"
+                  value={articleQuery}
+                  onChange={(e) => setArticleQuery(e.target.value)}
+                  placeholder="Cari di profil ini..."
+                  className="w-full px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-xs text-white placeholder:text-white/75 border border-white/25 focus:outline-none focus:bg-white/30"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleShareProfile}
+                className="w-9 h-9 rounded-full bg-black/35 backdrop-blur-sm flex items-center justify-center text-white"
+                aria-label="Bagikan profil"
+              >
+                {copiedShare ? <Check className="w-4 h-4 text-emerald-300" /> : <Share2 className="w-4 h-4" />}
+              </button>
+            </div>
+
+            {/* Avatar + Name + Follow CTA overlaid inside cover */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={avatarSrc}
+                  alt={profile.name}
+                  className="w-16 h-16 rounded-full object-cover ring-2 ring-white/90 shadow-md shrink-0 bg-slate-200"
+                />
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <h1 className="text-base font-extrabold text-white truncate">{profile.name}</h1>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/20 backdrop-blur-xs text-white shrink-0">
+                      {roleLabel}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-mono text-white/80 truncate">@{profile.username}</p>
+                  <div className="flex items-center gap-2.5 text-[11px] text-white/90 pt-0.5">
+                    <span>
+                      <strong>{profile.followersCount}</strong> Pengikut
+                    </span>
+                    <span>•</span>
+                    <span>
+                      <strong>{profile.totalArticles}</strong> Artikel
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {profile.isSelf ? (
+                <button
+                  type="button"
+                  onClick={openEditModal}
+                  className="px-3.5 py-1.5 rounded-full bg-white text-[#101828] text-xs font-bold shrink-0 shadow-xs"
+                >
+                  Edit
+                </button>
+              ) : (
+                profile.followable && (
+                  <button
+                    type="button"
+                    disabled={followBusy}
+                    onClick={() => void handleToggleFollow()}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 shadow-xs ${
+                      profile.isFollowing
+                        ? 'bg-white/20 backdrop-blur-sm text-white border border-white/40'
+                        : 'bg-[#0044ff] text-white'
+                    }`}
+                  >
+                    {profile.isFollowing ? 'Mengikuti' : '+ Ikuti'}
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+
+          {/* Desktop Cover Banner */}
+          <div className="hidden sm:block h-44 relative z-10">
+            {profile.isSelf && (
+              <button
+                type="button"
+                onClick={openEditModal}
+                className="absolute top-4 right-5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-sm text-white text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Ubah Sampul &amp; Profil
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Desktop Header Info + Mobile Bio/Stats Details */}
+        <div className="px-4 sm:px-8 py-4 sm:pb-7 sm:pt-0">
+          <div className="hidden sm:flex items-end justify-between gap-4 -mt-14 relative z-20">
+            <div className="flex items-end gap-5">
               <img
                 src={avatarSrc}
                 alt={profile.name}
-                className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover ring-4 ring-white bg-slate-100 shadow-md shrink-0"
+                className="w-28 h-28 rounded-full object-cover ring-4 ring-white bg-slate-100 shadow-md shrink-0"
               />
               <div className="pb-1 space-y-1">
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                  <h1 className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-2xl font-extrabold text-[#101828] tracking-tight">
                     {profile.name}
                   </h1>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-[#0044ff] border border-blue-100">
                     {roleLabel}
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm font-mono text-[#667085]">@{profile.username}</p>
+                <p className="text-sm font-mono text-[#667085]">@{profile.username}</p>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 pt-2 sm:pt-0">
+            {/* Desktop Action Buttons */}
+            <div className="flex items-center gap-2.5">
               {profile.isSelf && (
                 <button
                   type="button"
                   onClick={openEditModal}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[#101828] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-sm font-semibold text-[#101828] transition-colors cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   Edit Profil
@@ -369,7 +519,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                   type="button"
                   disabled={followBusy}
                   onClick={() => void handleToggleFollow()}
-                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer disabled:opacity-60 ${
+                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold transition-all cursor-pointer disabled:opacity-60 ${
                     profile.isFollowing
                       ? 'bg-[#F2F4F7] text-[#101828] hover:bg-rose-50 hover:text-rose-700 border border-[#EAECF0]'
                       : 'bg-[#0044ff] text-white hover:bg-blue-700 shadow-xs'
@@ -392,7 +542,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
               <button
                 type="button"
                 onClick={handleShareProfile}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-xs sm:text-sm font-semibold text-[#344054] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-sm font-semibold text-[#344054] transition-colors cursor-pointer"
               >
                 {copiedShare ? (
                   <>
@@ -410,7 +560,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
           </div>
 
           {/* Stats Strip */}
-          <div className="mt-5 flex flex-wrap items-center justify-center sm:justify-start gap-5 sm:gap-7 py-3 border-y border-[#F2F4F7] text-sm">
+          <div className="sm:mt-5 flex flex-wrap items-center gap-5 sm:gap-7 pb-3 sm:py-3 border-b sm:border-y border-[#F2F4F7] text-xs sm:text-sm">
             <button
               type="button"
               onClick={() => profile.followable && setActiveTab('following')}
@@ -442,16 +592,16 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
           </div>
 
           {/* Bio, Location, Website */}
-          <div className="mt-4 space-y-2.5 text-center sm:text-left">
+          <div className="mt-3 sm:mt-4 space-y-2">
             {profile.bio ? (
-              <p className="text-sm text-[#344054] leading-relaxed max-w-2xl whitespace-pre-line mx-auto sm:mx-0">
+              <p className="text-xs sm:text-sm text-[#344054] leading-relaxed max-w-2xl whitespace-pre-line">
                 {profile.bio}
               </p>
             ) : (
               <p className="text-xs text-[#98A2B3] italic">Belum ada bio yang ditambahkan.</p>
             )}
 
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs text-[#667085] pt-1">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-[#667085] pt-0.5">
               {profile.location && (
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-[#0044ff]" />
@@ -482,7 +632,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
       </section>
 
       {/* Tabs: Artikel / Pengikut / Mengikuti */}
-      <div className="space-y-6">
+      <div className="px-4 sm:px-0 space-y-5">
         <div className="flex items-center gap-2 border-b border-[#EAECF0] overflow-x-auto">
           <button
             type="button"
@@ -529,25 +679,63 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
 
         {/* Tab Panel: Articles */}
         {activeTab === 'articles' && (
-          articles.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-white p-12 text-center space-y-2">
-              <p className="text-sm font-semibold text-[#101828]">Belum ada artikel yang diterbitkan</p>
-              <p className="text-xs text-[#667085]">
-                Artikel yang diterbitkan oleh {profile.name} akan muncul di sini.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {articles.map((art) => (
-                <ArticleCard
-                  key={art.id}
-                  article={art}
-                  onSelectArticle={(slug) => onSelectArticle(slug)}
-                  onSelectAuthor={(ident) => onSelectProfile(ident)}
+          <div className="space-y-4">
+            {articles.length > 0 && (
+              <div className="flex items-center justify-between gap-3">
+                <div className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setArticleSort('latest')}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                      articleSort === 'latest'
+                        ? 'bg-[#101828] text-white'
+                        : 'bg-[#F2F4F7] text-[#475467] hover:text-[#101828]'
+                    }`}
+                  >
+                    Terbaru
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArticleSort('popular')}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                      articleSort === 'popular'
+                        ? 'bg-[#101828] text-white'
+                        : 'bg-[#F2F4F7] text-[#475467] hover:text-[#101828]'
+                    }`}
+                  >
+                    Populer
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={articleQuery}
+                  onChange={(e) => setArticleQuery(e.target.value)}
+                  placeholder="Cari artikel..."
+                  className="hidden sm:block w-56 px-3.5 py-1.5 rounded-full border border-[#EAECF0] bg-white text-xs focus:outline-none focus:border-[#0044ff]"
                 />
-              ))}
-            </div>
-          )
+              </div>
+            )}
+
+            {filteredAuthorArticles.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-white p-12 text-center space-y-2">
+                <p className="text-sm font-semibold text-[#101828]">Belum ada artikel yang cocok</p>
+                <p className="text-xs text-[#667085]">
+                  Artikel yang diterbitkan oleh {profile.name} akan muncul di sini.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+                {filteredAuthorArticles.map((art) => (
+                  <ArticleCard
+                    key={art.id}
+                    article={art}
+                    onSelectArticle={(slug) => onSelectArticle(slug)}
+                    onSelectAuthor={(ident) => onSelectProfile(ident)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Tab Panel: Followers / Following */}
@@ -628,6 +816,44 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                   {editError}
                 </div>
               )}
+
+              {/* Cover Image Upload */}
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-[#344054]">Foto Sampul Belakang (Cover)</label>
+                <div
+                  style={editCoverImage ? { backgroundImage: `url(${editCoverImage})` } : undefined}
+                  className={`relative h-24 rounded-xl bg-cover bg-center border border-[#EAECF0] overflow-hidden flex items-center justify-center ${
+                    editCoverImage ? '' : 'bg-gradient-to-r from-[#0C111D] via-[#1D2939] to-[#0044ff]'
+                  }`}
+                >
+                  <div className="absolute inset-0 bg-black/35" />
+                  <div className="relative z-10 flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#101828] text-xs font-semibold cursor-pointer shadow-xs">
+                      <Upload className="w-3.5 h-3.5" />
+                      {coverUploading ? 'Mengunggah...' : 'Unggah Sampul (WebP)'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) void handleCoverFile(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {editCoverImage && (
+                      <button
+                        type="button"
+                        onClick={() => setEditCoverImage('')}
+                        className="px-2.5 py-1.5 rounded-full bg-black/60 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
 
               <div className="flex items-center gap-4">
                 <img

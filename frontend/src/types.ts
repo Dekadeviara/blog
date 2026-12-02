@@ -2,6 +2,7 @@ export interface Author {
   name: string;
   role: string;
   avatar: string;
+  coverImage: string;
   bio: string;
 }
 
@@ -215,6 +216,7 @@ export interface User {
   subscriptionTier?: 'free' | 'premium';
   subscriptionExpiresAt?: string;
   avatar: string;
+  coverImage?: string;
   username?: string;
   bio?: string;
   location?: string;
@@ -231,6 +233,7 @@ export interface PublicProfileData {
   username: string;
   role: UserRole | string;
   avatar: string;
+  coverImage: string;
   bio: string;
   location: string;
   website: string;
@@ -251,6 +254,7 @@ export interface FollowUserSummary {
   username: string;
   role: UserRole | string;
   avatar: string;
+  coverImage: string;
   bio: string;
   location: string;
   isFollowing: boolean;

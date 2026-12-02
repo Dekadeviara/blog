@@ -14,7 +14,7 @@ func (ps *PostgresStore) GetUserByUsernameOrID(identifier string) (*model.User, 
 	}
 
 	q := `
-		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, username, bio, location, website, created_at, last_login_at
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, cover_image, username, bio, location, website, created_at, last_login_at
 		FROM users
 		WHERE LOWER(id) = LOWER($1) OR (username <> '' AND LOWER(username) = LOWER($1)) OR LOWER(name) = LOWER($1)
 		LIMIT 1

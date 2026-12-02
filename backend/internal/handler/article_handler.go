@@ -1050,6 +1050,7 @@ func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 		Name            *string `json:"name"`
 		Email           *string `json:"email"`
 		Avatar          *string `json:"avatar"`
+		CoverImage      *string `json:"coverImage"`
 		Username        *string `json:"username"`
 		Bio             *string `json:"bio"`
 		Location        *string `json:"location"`
@@ -1070,6 +1071,14 @@ func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		req.Avatar = &cleanAv
 	}
+	if req.CoverImage != nil {
+		cleanCov, ok := sanitizeImageAssetURL(*req.CoverImage)
+		if !ok {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL sampul profil tidak valid"})
+			return
+		}
+		req.CoverImage = &cleanCov
+	}
 	if req.Website != nil {
 		wStr := strings.TrimSpace(*req.Website)
 		if wStr != "" && !strings.HasPrefix(wStr, "http://") && !strings.HasPrefix(wStr, "https://") {
@@ -1079,10 +1088,11 @@ func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	updates := model.UserUpdate{
-		Name:     req.Name,
-		Email:    req.Email,
-		Avatar:   req.Avatar,
-		Username: req.Username,
+		Name:       req.Name,
+		Email:      req.Email,
+		Avatar:     req.Avatar,
+		CoverImage: req.CoverImage,
+		Username:   req.Username,
 		Bio:      req.Bio,
 		Location: req.Location,
 		Website:  req.Website,

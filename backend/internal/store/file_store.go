@@ -178,6 +178,7 @@ type userRecord struct {
 	SubscriptionTier      string     `json:"subscriptionTier"`
 	SubscriptionExpiresAt *time.Time `json:"subscriptionExpiresAt,omitempty"`
 	Avatar                string     `json:"avatar"`
+	CoverImage            string     `json:"coverImage,omitempty"`
 	Username              string     `json:"username,omitempty"`
 	Bio                   string     `json:"bio,omitempty"`
 	Location              string     `json:"location,omitempty"`
@@ -206,6 +207,7 @@ func toUserRecord(u model.User) userRecord {
 		SubscriptionTier:      NormalizeSubscriptionTier(u.SubscriptionTier),
 		SubscriptionExpiresAt: u.SubscriptionExpiresAt,
 		Avatar:                u.Avatar,
+		CoverImage:            u.CoverImage,
 		Username:              u.Username,
 		Bio:                   u.Bio,
 		Location:              u.Location,
@@ -230,6 +232,7 @@ func (r userRecord) toModel() model.User {
 		SubscriptionTier:      tier,
 		SubscriptionExpiresAt: r.SubscriptionExpiresAt,
 		Avatar:                r.Avatar,
+		CoverImage:            r.CoverImage,
 		Username:              r.Username,
 		Bio:                   r.Bio,
 		Location:              r.Location,
@@ -1259,6 +1262,9 @@ func (fs *FileStore) UpdateUser(id string, updates model.UserUpdate) (*model.Use
 			}
 			if updates.Avatar != nil && strings.TrimSpace(*updates.Avatar) != "" {
 				fs.users[i].Avatar = strings.TrimSpace(*updates.Avatar)
+			}
+			if updates.CoverImage != nil {
+				fs.users[i].CoverImage = strings.TrimSpace(*updates.CoverImage)
 			}
 			if updates.Username != nil {
 				uname := strings.ToLower(strings.TrimSpace(*updates.Username))

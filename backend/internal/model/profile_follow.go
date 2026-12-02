@@ -25,6 +25,7 @@ type PublicProfile struct {
 	Username       string    `json:"username"`
 	Role           string    `json:"role"`
 	Avatar         string    `json:"avatar"`
+	CoverImage     string    `json:"coverImage"`
 	Bio            string    `json:"bio"`
 	Location       string    `json:"location"`
 	Website        string    `json:"website"`
