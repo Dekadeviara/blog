@@ -256,7 +256,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Gagal menyimpan profil');
-      const updatedUser: User = json.user;
+      const updatedUser: User = json.data || json.user;
       setProfile((prev) =>
         prev
           ? {
@@ -347,11 +347,11 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
           className={`relative z-0 h-32 sm:h-48 w-full rounded-2xl sm:rounded-3xl border border-[#EAECF0] overflow-hidden bg-cover bg-center ${
             profile.coverImage
               ? ''
-              : 'bg-gradient-to-r from-[#EEF2FF] via-[#E0E7FF] to-[#FCE7F3]'
+              : 'bg-gradient-to-r from-[#EEF4FF] via-[#E8EEFF] to-[#F5F7FA]'
           }`}
         >
           {!profile.coverImage && (
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_35%,rgba(79,70,229,0.22),transparent_48%),radial-gradient(circle_at_75%_55%,rgba(236,72,153,0.14),transparent_45%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_35%,rgba(0,68,255,0.14),transparent_48%),radial-gradient(circle_at_80%_60%,rgba(20,8,63,0.08),transparent_45%)]" />
           )}
           {profile.coverImage && (
             <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/15" />
@@ -811,7 +811,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                   className={`relative h-24 rounded-xl bg-cover bg-center border border-[#EAECF0] overflow-hidden flex items-center justify-center ${
                     editCoverImage
                       ? ''
-                      : 'bg-gradient-to-r from-[#EEF2FF] via-[#E0E7FF] to-[#FCE7F3]'
+                      : 'bg-gradient-to-r from-[#EEF4FF] via-[#E8EEFF] to-[#F5F7FA]'
                   }`}
                 >
                   <div className="relative z-10 flex items-center gap-2">

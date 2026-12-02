@@ -92,20 +92,32 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [name, setName] = useState(currentUser?.name || '');
   const [email, setEmail] = useState(currentUser?.email || '');
   const [avatar, setAvatar] = useState(currentUser?.avatar || '');
+  const [coverImage, setCoverImage] = useState(currentUser?.coverImage || '');
+  const [username, setUsername] = useState(currentUser?.username || '');
+  const [location, setLocation] = useState(currentUser?.location || '');
+  const [bio, setBio] = useState(currentUser?.bio || '');
+  const [website, setWebsite] = useState(currentUser?.website || '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [avatarBroken, setAvatarBroken] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (currentUser) {
       setName(currentUser.name || '');
       setEmail(currentUser.email || '');
       setAvatar(currentUser.avatar || '');
+      setCoverImage(currentUser.coverImage || '');
+      setUsername(currentUser.username || '');
+      setLocation(currentUser.location || '');
+      setBio(currentUser.bio || '');
+      setWebsite(currentUser.website || '');
       setAvatarBroken(false);
     }
   }, [currentUser]);
@@ -170,6 +182,29 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     }
   };
 
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCover(true);
+    setError('');
+    try {
+      const uploaded = await uploadImageAsWebP(file, {
+        authToken,
+        maxWidth: 1600,
+        maxHeight: 600,
+        quality: 0.85,
+      });
+      if (uploaded.url) {
+        setCoverImage(uploaded.url);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunggah foto sampul');
+    } finally {
+      setUploadingCover(false);
+      if (coverInputRef.current) coverInputRef.current.value = '';
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -186,6 +221,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           name: name.trim(),
           email: email.trim(),
           avatar: avatar.trim(),
+          coverImage: coverImage.trim(),
+          username: username.trim(),
+          location: location.trim(),
+          bio: bio.trim(),
+          website: website.trim(),
           ...(newPassword.trim()
             ? { currentPassword, newPassword: newPassword.trim() }
             : {}),
@@ -577,6 +617,112 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-semibold text-[#344054]">
+                  Foto Sampul Profil Publik (Banner Belakang)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(`/u/${encodeURIComponent(currentUser.username || currentUser.id)}`)}
+                  className="text-xs font-semibold text-[#0044ff] hover:underline cursor-pointer"
+                >
+                  Lihat Profil Publik →
+                </button>
+              </div>
+              <div
+                style={coverImage ? { backgroundImage: `url(${coverImage})` } : undefined}
+                className={`relative h-28 rounded-2xl border border-[#EAECF0] bg-cover bg-center overflow-hidden flex items-center justify-center ${
+                  coverImage
+                    ? ''
+                    : 'bg-gradient-to-r from-[#EEF4FF] via-[#E8EEFF] to-[#F5F7FA]'
+                }`}
+              >
+                {!coverImage && (
+                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_35%,rgba(0,68,255,0.14),transparent_48%),radial-gradient(circle_at_80%_60%,rgba(20,8,63,0.08),transparent_45%)]" />
+                )}
+                <input
+                  ref={coverInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleCoverUpload}
+                />
+                <div className="relative z-10 flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={uploadingCover}
+                    onClick={() => coverInputRef.current?.click()}
+                    className="px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-xs font-semibold text-[#101828] shadow-xs border border-[#EAECF0] cursor-pointer disabled:opacity-50"
+                  >
+                    {uploadingCover ? 'Mengunggah...' : coverImage ? 'Ganti Sampul (WebP)' : 'Unggah Foto Sampul (WebP)'}
+                  </button>
+                  {coverImage && (
+                    <button
+                      type="button"
+                      onClick={() => setCoverImage('')}
+                      className="px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/75 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      Pakai Warna Default
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#344054] mb-1.5">
+                  Username (@handle)
+                </label>
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ''))}
+                  placeholder="mis. sardekawriter"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm font-mono border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#344054] mb-1.5">
+                  Domisili / Kota
+                </label>
+                <input
+                  type="text"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="mis. Indramayu, Jawa Barat"
+                  className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#344054] mb-1.5">
+                Bio Singkat
+              </label>
+              <textarea
+                rows={2}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Ceritakan singkat tentang Anda..."
+                className="w-full px-3.5 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#344054] mb-1.5">
+                Tautan Website / Sosial
+              </label>
+              <input
+                type="text"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="https://linktr.ee/username"
                 className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
               />
             </div>
