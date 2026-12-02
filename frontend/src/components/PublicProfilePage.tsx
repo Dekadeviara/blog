@@ -5,14 +5,14 @@ import {
   Check,
   Edit3,
   ExternalLink,
+  Eye,
+  Heart,
   Link2,
   MapPin,
   Share2,
+  Upload,
   UserCheck,
   UserPlus,
-  Users,
-  FileText,
-  Upload,
   X,
 } from 'lucide-react';
 import type {
@@ -23,7 +23,6 @@ import type {
   UserRole,
 } from '../types';
 import { ROLE_LABELS } from '../types';
-import { ArticleCard } from './ArticleCard';
 import { uploadImageAsWebP } from '../utils/imageUpload';
 
 interface PublicProfilePageProps {
@@ -52,9 +51,8 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'articles' | 'followers' | 'following'>('articles');
+  const [activeTab, setActiveTab] = useState<'articles' | 'followers' | 'following' | 'about'>('articles');
   const [articleSort, setArticleSort] = useState<'latest' | 'popular'>('latest');
-  const [articleQuery, setArticleQuery] = useState('');
   const [followersList, setFollowersList] = useState<FollowUserSummary[]>([]);
   const [followingList, setFollowingList] = useState<FollowUserSummary[]>([]);
   const [listLoading, setListLoading] = useState(false);
@@ -115,7 +113,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
 
   useEffect(() => {
     if (!profile?.id || !profile.followable) return;
-    if (activeTab === 'articles') return;
+    if (activeTab !== 'followers' && activeTab !== 'following') return;
 
     let cancelled = false;
     setListLoading(true);
@@ -295,14 +293,14 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="rounded-3xl border border-[#EAECF0] bg-white p-8 animate-pulse space-y-4">
-          <div className="h-24 rounded-2xl bg-slate-100" />
-          <div className="flex items-center gap-4">
-            <div className="w-24 h-24 rounded-full bg-slate-200" />
-            <div className="space-y-2 flex-1">
-              <div className="h-5 w-48 bg-slate-200 rounded" />
-              <div className="h-4 w-32 bg-slate-100 rounded" />
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="rounded-3xl bg-white border border-[#EAECF0] overflow-hidden animate-pulse">
+          <div className="h-36 sm:h-48 bg-slate-100" />
+          <div className="p-6 sm:p-8 flex flex-col sm:flex-row gap-5">
+            <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-3xl bg-slate-200 -mt-16 border-4 border-white" />
+            <div className="space-y-3 flex-1">
+              <div className="h-6 w-48 bg-slate-200 rounded" />
+              <div className="h-4 w-64 bg-slate-100 rounded" />
             </div>
           </div>
         </div>
@@ -330,424 +328,366 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   const roleLabel = ROLE_LABELS[profile.role as UserRole] || 'Kontributor';
   const avatarSrc =
     profile.avatar ||
-    `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name)}&background=0044ff&color=fff&size=200`;
-  const coverBgStyle = profile.coverImage
-    ? { backgroundImage: `url(${profile.coverImage})` }
-    : undefined;
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name)}&background=0044ff&color=fff&size=240`;
 
-  const filteredAuthorArticles = [...articles]
-    .filter((a) => {
-      const q = articleQuery.trim().toLowerCase();
-      if (!q) return true;
-      return (
-        a.title.toLowerCase().includes(q) ||
-        a.category.toLowerCase().includes(q)
-      );
-    })
-    .sort((a, b) => {
-      if (articleSort === 'popular') {
-        return (b.views || 0) + (b.likes || 0) * 5 - ((a.views || 0) + (a.likes || 0) * 5);
-      }
-      return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
-    });
+  const sortedArticles = [...articles].sort((a, b) => {
+    if (articleSort === 'popular') {
+      return (b.views || 0) + (b.likes || 0) * 5 - ((a.views || 0) + (a.likes || 0) * 5);
+    }
+    return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
+  });
 
   return (
-    <div className="max-w-6xl mx-auto px-0 sm:px-6 lg:px-8 pb-10 sm:py-8 space-y-6">
-      {/* Desktop Back Button */}
-      <div className="hidden sm:block">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#475467] hover:text-[#101828] transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Kembali
-        </button>
+    <div className="bg-white min-h-screen">
+      {/* Top Soft Ambient / Custom Cover Banner */}
+      <div
+        style={profile.coverImage ? { backgroundImage: `url(${profile.coverImage})` } : undefined}
+        className={`relative h-32 sm:h-48 w-full bg-cover bg-center ${
+          profile.coverImage
+            ? ''
+            : 'bg-gradient-to-r from-[#EEF2FF] via-[#E0E7FF] to-[#FCE7F3]'
+        }`}
+      >
+        {!profile.coverImage && (
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_35%,rgba(79,70,229,0.22),transparent_48%),radial-gradient(circle_at_75%_55%,rgba(236,72,153,0.14),transparent_45%)]" />
+        )}
+        {profile.coverImage && (
+          <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/15" />
+        )}
+
+        <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 hover:bg-white backdrop-blur-xs text-xs font-semibold text-[#101828] shadow-xs cursor-pointer transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Kembali
+          </button>
+
+          {profile.isSelf && (
+            <button
+              type="button"
+              onClick={openEditModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/85 hover:bg-white backdrop-blur-xs text-xs font-semibold text-[#101828] shadow-xs cursor-pointer transition-colors"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              Ubah Sampul
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Profile Header Card with Cover Backdrop */}
-      <section className="sm:rounded-3xl border-b sm:border border-[#EAECF0] bg-white overflow-hidden shadow-2xs">
-        {/* Cover Banner (Mobile compact storefront overlay + Desktop full banner) */}
-        <div
-          style={coverBgStyle}
-          className={`relative bg-cover bg-center ${
-            profile.coverImage
-              ? ''
-              : 'bg-gradient-to-r from-[#0C111D] via-[#1D2939] to-[#0044ff]'
-          }`}
-        >
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/45 to-slate-950/35" />
+      {/* Main Container */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+        {/* Profile Identity Row (Portfolia Airy Style) */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 -mt-12 sm:-mt-16 pb-8">
+          {/* Left: Squircle Avatar + Name + Bio + Action Buttons */}
+          <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-7">
+            <img
+              src={avatarSrc}
+              alt={profile.name}
+              className="w-24 h-24 sm:w-36 sm:h-36 rounded-3xl object-cover ring-4 ring-white bg-white shadow-md shrink-0"
+            />
 
-          {/* Mobile Cover Header Content */}
-          <div className="relative z-10 sm:hidden px-4 pt-4 pb-5 space-y-5 text-white">
-            {/* Top bar: Back + Search + Share */}
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={onBack}
-                className="w-9 h-9 rounded-full bg-black/35 backdrop-blur-sm flex items-center justify-center text-white"
-                aria-label="Kembali"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-              <div className="flex-1 max-w-[200px]">
-                <input
-                  type="text"
-                  value={articleQuery}
-                  onChange={(e) => setArticleQuery(e.target.value)}
-                  placeholder="Cari di profil ini..."
-                  className="w-full px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-xs text-white placeholder:text-white/75 border border-white/25 focus:outline-none focus:bg-white/30"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={handleShareProfile}
-                className="w-9 h-9 rounded-full bg-black/35 backdrop-blur-sm flex items-center justify-center text-white"
-                aria-label="Bagikan profil"
-              >
-                {copiedShare ? <Check className="w-4 h-4 text-emerald-300" /> : <Share2 className="w-4 h-4" />}
-              </button>
-            </div>
-
-            {/* Avatar + Name + Follow CTA overlaid inside cover */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <img
-                  src={avatarSrc}
-                  alt={profile.name}
-                  className="w-16 h-16 rounded-full object-cover ring-2 ring-white/90 shadow-md shrink-0 bg-slate-200"
-                />
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <h1 className="text-base font-extrabold text-white truncate">{profile.name}</h1>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/20 backdrop-blur-xs text-white shrink-0">
-                      {roleLabel}
-                    </span>
-                  </div>
-                  <p className="text-[11px] font-mono text-white/80 truncate">@{profile.username}</p>
-                  <div className="flex items-center gap-2.5 text-[11px] text-white/90 pt-0.5">
-                    <span>
-                      <strong>{profile.followersCount}</strong> Pengikut
-                    </span>
-                    <span>•</span>
-                    <span>
-                      <strong>{profile.totalArticles}</strong> Artikel
-                    </span>
-                  </div>
-                </div>
+            <div className="space-y-2.5 sm:pb-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#101828] tracking-tight leading-none">
+                  {profile.name}
+                </h1>
+                <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[#EEF2FF] text-[#4F46E5]">
+                  {roleLabel}
+                </span>
               </div>
 
-              {profile.isSelf ? (
-                <button
-                  type="button"
-                  onClick={openEditModal}
-                  className="px-3.5 py-1.5 rounded-full bg-white text-[#101828] text-xs font-bold shrink-0 shadow-xs"
-                >
-                  Edit
-                </button>
-              ) : (
-                profile.followable && (
+              <div className="text-sm text-[#475467] leading-relaxed max-w-md space-y-0.5">
+                {profile.bio ? (
+                  <p className="line-clamp-2">{profile.bio}</p>
+                ) : (
+                  <p className="text-[#667085]">@{profile.username}</p>
+                )}
+                {profile.location && (
+                  <p className="inline-flex items-center gap-1 text-xs text-[#667085]">
+                    <MapPin className="w-3.5 h-3.5 text-[#4F46E5]" />
+                    Berbasis di {profile.location}
+                  </p>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                {profile.isSelf ? (
                   <button
                     type="button"
-                    disabled={followBusy}
-                    onClick={() => void handleToggleFollow()}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 shadow-xs ${
-                      profile.isFollowing
-                        ? 'bg-white/20 backdrop-blur-sm text-white border border-white/40'
-                        : 'bg-[#0044ff] text-white'
-                    }`}
+                    onClick={openEditModal}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#101828] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                   >
-                    {profile.isFollowing ? 'Mengikuti' : '+ Ikuti'}
+                    <Edit3 className="w-3.5 h-3.5" />
+                    Edit Profil
                   </button>
-                )
-              )}
-            </div>
-          </div>
+                ) : (
+                  profile.followable && (
+                    <button
+                      type="button"
+                      disabled={followBusy}
+                      onClick={() => void handleToggleFollow()}
+                      className={`inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer disabled:opacity-60 ${
+                        profile.isFollowing
+                          ? 'bg-[#F2F4F7] text-[#101828] hover:bg-rose-50 hover:text-rose-700 border border-[#EAECF0]'
+                          : 'bg-[#101828] hover:bg-[#1D2939] text-white'
+                      }`}
+                    >
+                      {profile.isFollowing ? (
+                        <>
+                          <UserCheck className="w-4 h-4" />
+                          Mengikuti
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="w-4 h-4" />
+                          Ikuti
+                        </>
+                      )}
+                    </button>
+                  )
+                )}
 
-          {/* Desktop Cover Banner */}
-          <div className="hidden sm:block h-44 relative z-10">
-            {profile.isSelf && (
-              <button
-                type="button"
-                onClick={openEditModal}
-                className="absolute top-4 right-5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-sm text-white text-xs font-semibold cursor-pointer transition-colors"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                Ubah Sampul &amp; Profil
-              </button>
-            )}
-          </div>
-        </div>
+                {profile.website ? (
+                  <a
+                    href={profile.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[#101828] transition-colors"
+                  >
+                    <Link2 className="w-3.5 h-3.5" />
+                    Tautan
+                    <ExternalLink className="w-3 h-3 text-[#667085]" />
+                  </a>
+                ) : null}
 
-        {/* Desktop Header Info + Mobile Bio/Stats Details */}
-        <div className="px-4 sm:px-8 py-4 sm:pb-7 sm:pt-0">
-          <div className="hidden sm:flex items-end justify-between gap-4 -mt-14 relative z-20">
-            <div className="flex items-end gap-5">
-              <img
-                src={avatarSrc}
-                alt={profile.name}
-                className="w-28 h-28 rounded-full object-cover ring-4 ring-white bg-slate-100 shadow-md shrink-0"
-              />
-              <div className="pb-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-2xl font-extrabold text-[#101828] tracking-tight">
-                    {profile.name}
-                  </h1>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-[#0044ff] border border-blue-100">
-                    {roleLabel}
-                  </span>
-                </div>
-                <p className="text-sm font-mono text-[#667085]">@{profile.username}</p>
-              </div>
-            </div>
-
-            {/* Desktop Action Buttons */}
-            <div className="flex items-center gap-2.5">
-              {profile.isSelf && (
                 <button
                   type="button"
-                  onClick={openEditModal}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-sm font-semibold text-[#101828] transition-colors cursor-pointer"
+                  onClick={handleShareProfile}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[#101828] transition-colors cursor-pointer"
                 >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  Edit Profil
-                </button>
-              )}
-
-              {profile.followable && !profile.isSelf && (
-                <button
-                  type="button"
-                  disabled={followBusy}
-                  onClick={() => void handleToggleFollow()}
-                  className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-semibold transition-all cursor-pointer disabled:opacity-60 ${
-                    profile.isFollowing
-                      ? 'bg-[#F2F4F7] text-[#101828] hover:bg-rose-50 hover:text-rose-700 border border-[#EAECF0]'
-                      : 'bg-[#0044ff] text-white hover:bg-blue-700 shadow-xs'
-                  }`}
-                >
-                  {profile.isFollowing ? (
+                  {copiedShare ? (
                     <>
-                      <UserCheck className="w-4 h-4" />
-                      Mengikuti
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      Disalin
                     </>
                   ) : (
                     <>
-                      <UserPlus className="w-4 h-4" />
-                      Ikuti
+                      <Share2 className="w-3.5 h-3.5" />
+                      Bagikan
                     </>
                   )}
                 </button>
-              )}
-
-              <button
-                type="button"
-                onClick={handleShareProfile}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-sm font-semibold text-[#344054] transition-colors cursor-pointer"
-              >
-                {copiedShare ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    Disalin
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="w-3.5 h-3.5" />
-                    Bagikan
-                  </>
-                )}
-              </button>
+              </div>
             </div>
           </div>
 
-          {/* Stats Strip */}
-          <div className="sm:mt-5 flex flex-wrap items-center gap-5 sm:gap-7 pb-3 sm:py-3 border-b sm:border-y border-[#F2F4F7] text-xs sm:text-sm">
-            <button
-              type="button"
-              onClick={() => profile.followable && setActiveTab('following')}
-              className="inline-flex items-center gap-1.5 text-[#475467] hover:text-[#101828] cursor-pointer"
-            >
-              <strong className="text-[#101828] font-bold">{profile.followingCount}</strong>
-              <span>Mengikuti</span>
-            </button>
+          {/* Right: Clean Big Stats */}
+          <div className="grid grid-cols-3 gap-6 sm:gap-10 pt-4 lg:pt-0 border-t lg:border-t-0 border-[#F2F4F7] lg:pb-2">
             <button
               type="button"
               onClick={() => profile.followable && setActiveTab('followers')}
-              className="inline-flex items-center gap-1.5 text-[#475467] hover:text-[#101828] cursor-pointer"
+              className="text-left group cursor-pointer"
             >
-              <strong className="text-[#101828] font-bold">{profile.followersCount}</strong>
-              <span>Pengikut</span>
+              <div className="text-xs font-medium text-[#667085] group-hover:text-[#101828]">
+                Pengikut
+              </div>
+              <div className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight mt-0.5">
+                {profile.followersCount.toLocaleString('id-ID')}
+              </div>
             </button>
+
+            <button
+              type="button"
+              onClick={() => profile.followable && setActiveTab('following')}
+              className="text-left group cursor-pointer"
+            >
+              <div className="text-xs font-medium text-[#667085] group-hover:text-[#101828]">
+                Mengikuti
+              </div>
+              <div className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight mt-0.5">
+                {profile.followingCount.toLocaleString('id-ID')}
+              </div>
+            </button>
+
+            <div className="text-left">
+              <div className="text-xs font-medium text-[#667085]">Suka</div>
+              <div className="text-xl sm:text-2xl font-extrabold text-[#101828] tracking-tight mt-0.5">
+                {profile.totalLikes.toLocaleString('id-ID')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAECF0] mb-7">
+          <div className="flex items-center gap-6 overflow-x-auto">
             <button
               type="button"
               onClick={() => setActiveTab('articles')}
-              className="inline-flex items-center gap-1.5 text-[#475467] hover:text-[#101828] cursor-pointer"
+              className={`pb-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                activeTab === 'articles'
+                  ? 'border-[#101828] text-[#101828]'
+                  : 'border-transparent text-[#667085] hover:text-[#101828]'
+              }`}
             >
-              <strong className="text-[#101828] font-bold">{profile.totalArticles}</strong>
-              <span>Artikel</span>
+              Artikel
+              <sup className="ml-1 text-[11px] font-bold text-[#667085]">{articles.length}</sup>
             </button>
-            <div className="inline-flex items-center gap-1.5 text-[#475467]">
-              <strong className="text-[#101828] font-bold">{profile.totalLikes}</strong>
-              <span>Suka</span>
-            </div>
-          </div>
 
-          {/* Bio, Location, Website */}
-          <div className="mt-3 sm:mt-4 space-y-2">
-            {profile.bio ? (
-              <p className="text-xs sm:text-sm text-[#344054] leading-relaxed max-w-2xl whitespace-pre-line">
-                {profile.bio}
-              </p>
-            ) : (
-              <p className="text-xs text-[#98A2B3] italic">Belum ada bio yang ditambahkan.</p>
+            {profile.followable && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('followers')}
+                  className={`pb-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                    activeTab === 'followers'
+                      ? 'border-[#101828] text-[#101828]'
+                      : 'border-transparent text-[#667085] hover:text-[#101828]'
+                  }`}
+                >
+                  Pengikut
+                  <sup className="ml-1 text-[11px] font-bold text-[#667085]">
+                    {profile.followersCount}
+                  </sup>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('following')}
+                  className={`pb-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                    activeTab === 'following'
+                      ? 'border-[#101828] text-[#101828]'
+                      : 'border-transparent text-[#667085] hover:text-[#101828]'
+                  }`}
+                >
+                  Mengikuti
+                  <sup className="ml-1 text-[11px] font-bold text-[#667085]">
+                    {profile.followingCount}
+                  </sup>
+                </button>
+              </>
             )}
 
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-[#667085] pt-0.5">
-              {profile.location && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#0044ff]" />
-                  {profile.location}
-                </span>
-              )}
-              {profile.website && (
-                <a
-                  href={profile.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[#0044ff] font-medium hover:underline"
-                >
-                  <Link2 className="w-3.5 h-3.5" />
-                  {profile.website.replace(/^https?:\/\//, '')}
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-              {profile.createdAt && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5" />
-                  Bergabung {new Date(profile.createdAt).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })}
-                </span>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('about')}
+              className={`pb-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                activeTab === 'about'
+                  ? 'border-[#101828] text-[#101828]'
+                  : 'border-transparent text-[#667085] hover:text-[#101828]'
+              }`}
+            >
+              Tentang
+            </button>
           </div>
-        </div>
-      </section>
 
-      {/* Tabs: Artikel / Pengikut / Mengikuti */}
-      <div className="px-4 sm:px-0 space-y-5">
-        <div className="flex items-center gap-2 border-b border-[#EAECF0] overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab('articles')}
-            className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'articles'
-                ? 'border-[#101828] text-[#101828]'
-                : 'border-transparent text-[#667085] hover:text-[#101828]'
-            }`}
-          >
-            <FileText className="w-4 h-4" />
-            Artikel ({articles.length})
-          </button>
-
-          {profile.followable && (
-            <>
+          {activeTab === 'articles' && articles.length > 1 && (
+            <div className="pb-2.5 flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setActiveTab('followers')}
-                className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                  activeTab === 'followers'
-                    ? 'border-[#101828] text-[#101828]'
-                    : 'border-transparent text-[#667085] hover:text-[#101828]'
+                onClick={() => setArticleSort('latest')}
+                className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
+                  articleSort === 'latest'
+                    ? 'bg-[#101828] text-white'
+                    : 'bg-[#F2F4F7] text-[#475467] hover:text-[#101828]'
                 }`}
               >
-                <Users className="w-4 h-4" />
-                Pengikut ({profile.followersCount})
+                Terbaru
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('following')}
-                className={`inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                  activeTab === 'following'
-                    ? 'border-[#101828] text-[#101828]'
-                    : 'border-transparent text-[#667085] hover:text-[#101828]'
+                onClick={() => setArticleSort('popular')}
+                className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
+                  articleSort === 'popular'
+                    ? 'bg-[#101828] text-white'
+                    : 'bg-[#F2F4F7] text-[#475467] hover:text-[#101828]'
                 }`}
               >
-                <UserCheck className="w-4 h-4" />
-                Mengikuti ({profile.followingCount})
+                Populer
               </button>
-            </>
+            </div>
           )}
         </div>
 
-        {/* Tab Panel: Articles */}
+        {/* Tab Content: Articles (Portfolia 3-col Showcase Grid) */}
         {activeTab === 'articles' && (
-          <div className="space-y-4">
-            {articles.length > 0 && (
-              <div className="flex items-center justify-between gap-3">
-                <div className="inline-flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setArticleSort('latest')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
-                      articleSort === 'latest'
-                        ? 'bg-[#101828] text-white'
-                        : 'bg-[#F2F4F7] text-[#475467] hover:text-[#101828]'
-                    }`}
-                  >
-                    Terbaru
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setArticleSort('popular')}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
-                      articleSort === 'popular'
-                        ? 'bg-[#101828] text-white'
-                        : 'bg-[#F2F4F7] text-[#475467] hover:text-[#101828]'
-                    }`}
-                  >
-                    Populer
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  value={articleQuery}
-                  onChange={(e) => setArticleQuery(e.target.value)}
-                  placeholder="Cari artikel..."
-                  className="hidden sm:block w-56 px-3.5 py-1.5 rounded-full border border-[#EAECF0] bg-white text-xs focus:outline-none focus:border-[#0044ff]"
-                />
-              </div>
-            )}
+          sortedArticles.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F9FAFB] p-12 text-center space-y-2">
+              <p className="text-sm font-semibold text-[#101828]">Belum ada artikel yang diterbitkan</p>
+              <p className="text-xs text-[#667085]">
+                Artikel yang diterbitkan oleh {profile.name} akan tampil di sini.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-8">
+              {sortedArticles.map((art) => (
+                <a
+                  key={art.id}
+                  href={`/${art.slug}/`}
+                  onClick={(e) => {
+                    if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                      e.preventDefault();
+                      onSelectArticle(art.slug);
+                    }
+                  }}
+                  className="group block space-y-3 cursor-pointer"
+                >
+                  <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-[#F2F4F7] border border-[#EAECF0]">
+                    <img
+                      src={art.coverImage}
+                      alt={art.coverAlt || art.title}
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    />
+                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-xs text-[11px] font-bold text-[#101828] shadow-2xs">
+                      {art.category}
+                    </span>
+                  </div>
 
-            {filteredAuthorArticles.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-white p-12 text-center space-y-2">
-                <p className="text-sm font-semibold text-[#101828]">Belum ada artikel yang cocok</p>
-                <p className="text-xs text-[#667085]">
-                  Artikel yang diterbitkan oleh {profile.name} akan muncul di sini.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-                {filteredAuthorArticles.map((art) => (
-                  <ArticleCard
-                    key={art.id}
-                    article={art}
-                    onSelectArticle={(slug) => onSelectArticle(slug)}
-                    onSelectAuthor={(ident) => onSelectProfile(ident)}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+                  <div className="flex items-start justify-between gap-3 px-0.5">
+                    <div className="min-w-0">
+                      <h3 className="text-[15px] font-bold text-[#101828] group-hover:underline line-clamp-1">
+                        {art.title}
+                      </h3>
+                      <p className="text-xs text-[#667085] mt-0.5 truncate">
+                        {art.readTime} •{' '}
+                        {new Date(art.publishedAt).toLocaleDateString('id-ID', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2.5 text-xs font-semibold text-[#475467] shrink-0 pt-0.5">
+                      <span className="inline-flex items-center gap-1">
+                        <Heart className="w-3.5 h-3.5 text-[#667085]" />
+                        {art.likes || 0}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Eye className="w-3.5 h-3.5 text-[#667085]" />
+                        {art.views || 0}
+                      </span>
+                    </div>
+                  </div>
+                </a>
+              ))}
+            </div>
+          )
         )}
 
-        {/* Tab Panel: Followers / Following */}
+        {/* Tab Content: Followers / Following */}
         {(activeTab === 'followers' || activeTab === 'following') && (
           listLoading ? (
             <div className="py-10 text-center text-xs text-[#667085]">Memuat daftar akun...</div>
           ) : (activeTab === 'followers' ? followersList : followingList).length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-white p-12 text-center text-sm text-[#667085]">
+            <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F9FAFB] p-12 text-center text-sm text-[#667085]">
               {activeTab === 'followers' ? 'Belum ada pengikut.' : 'Belum mengikuti akun mana pun.'}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {(activeTab === 'followers' ? followersList : followingList).map((u) => (
                 <div
                   key={u.id}
@@ -764,7 +704,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                         `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name)}&background=0044ff&color=fff`
                       }
                       alt={u.name}
-                      className="w-11 h-11 rounded-full object-cover bg-slate-100 shrink-0"
+                      className="w-11 h-11 rounded-2xl object-cover bg-slate-100 shrink-0"
                     />
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-[#101828] truncate">{u.name}</div>
@@ -779,10 +719,10 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleToggleListFollow(u)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
                         u.isFollowing
                           ? 'bg-[#F2F4F7] text-[#344054] hover:bg-rose-50 hover:text-rose-700'
-                          : 'bg-[#0044ff] text-white hover:bg-blue-700'
+                          : 'bg-[#101828] text-white hover:bg-[#1D2939]'
                       }`}
                     >
                       {u.isFollowing ? 'Mengikuti' : 'Ikuti'}
@@ -792,6 +732,53 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
               ))}
             </div>
           )
+        )}
+
+        {/* Tab Content: About */}
+        {activeTab === 'about' && (
+          <div className="max-w-2xl rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-6 space-y-4">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#667085] mb-1.5">
+                Tentang {profile.name}
+              </h3>
+              <p className="text-sm text-[#344054] leading-relaxed whitespace-pre-line">
+                {profile.bio || 'Pengguna ini belum menambahkan deskripsi bio.'}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#EAECF0] text-xs text-[#475467]">
+              <div className="flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-[#4F46E5]" />
+                <span>{profile.location || 'Lokasi belum diatur'}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-[#4F46E5]" />
+                <span>
+                  Bergabung{' '}
+                  {profile.createdAt
+                    ? new Date(profile.createdAt).toLocaleDateString('id-ID', {
+                        month: 'long',
+                        year: 'numeric',
+                      })
+                    : '-'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Eye className="w-4 h-4 text-[#4F46E5]" />
+                <span>{profile.totalViews.toLocaleString('id-ID')} total pembacaan</span>
+              </div>
+              {profile.website && (
+                <a
+                  href={profile.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-[#0044ff] font-semibold hover:underline"
+                >
+                  <Link2 className="w-4 h-4" />
+                  <span className="truncate">{profile.website.replace(/^https?:\/\//, '')}</span>
+                </a>
+              )}
+            </div>
+          </div>
         )}
       </div>
 
@@ -817,16 +804,16 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                 </div>
               )}
 
-              {/* Cover Image Upload */}
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-[#344054]">Foto Sampul Belakang (Cover)</label>
                 <div
                   style={editCoverImage ? { backgroundImage: `url(${editCoverImage})` } : undefined}
                   className={`relative h-24 rounded-xl bg-cover bg-center border border-[#EAECF0] overflow-hidden flex items-center justify-center ${
-                    editCoverImage ? '' : 'bg-gradient-to-r from-[#0C111D] via-[#1D2939] to-[#0044ff]'
+                    editCoverImage
+                      ? ''
+                      : 'bg-gradient-to-r from-[#EEF2FF] via-[#E0E7FF] to-[#FCE7F3]'
                   }`}
                 >
-                  <div className="absolute inset-0 bg-black/35" />
                   <div className="relative z-10 flex items-center gap-2">
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-[#101828] text-xs font-semibold cursor-pointer shadow-xs">
                       <Upload className="w-3.5 h-3.5" />
@@ -862,7 +849,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                     `https://ui-avatars.com/api/?name=${encodeURIComponent(editName || 'U')}&background=0044ff&color=fff`
                   }
                   alt={editName}
-                  className="w-16 h-16 rounded-full object-cover border border-[#EAECF0]"
+                  className="w-16 h-16 rounded-2xl object-cover border border-[#EAECF0]"
                 />
                 <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer">
                   <Upload className="w-3.5 h-3.5" />
@@ -951,7 +938,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                 <button
                   type="submit"
                   disabled={editSaving}
-                  className="px-5 py-2 rounded-xl bg-[#0044ff] text-white text-xs font-semibold hover:bg-blue-700 disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-[#101828] text-white text-xs font-semibold hover:bg-[#1D2939] disabled:opacity-50"
                 >
                   {editSaving ? 'Menyimpan...' : 'Simpan Profil'}
                 </button>
