@@ -164,6 +164,12 @@ func (ps *PostgresStore) migrate() error {
 	);
 	CREATE INDEX IF NOT EXISTS idx_user_follows_following ON user_follows(following_id);
 
+	CREATE TABLE IF NOT EXISTS gsc_state (
+		id VARCHAR(32) PRIMARY KEY,
+		payload TEXT NOT NULL DEFAULT '{}',
+		updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+
 	CREATE TABLE IF NOT EXISTS subscribers (
 		id VARCHAR(64) PRIMARY KEY,
 		email VARCHAR(160) UNIQUE NOT NULL,

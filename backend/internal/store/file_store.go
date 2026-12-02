@@ -166,6 +166,9 @@ type Store interface {
 	GetFollowCounts(userID string) (int, int)
 	ListFollowers(userID, viewerID string) ([]model.FollowUserSummary, error)
 	ListFollowing(userID, viewerID string) ([]model.FollowUserSummary, error)
+
+	GetGSCStateJSON() ([]byte, error)
+	SaveGSCStateJSON(payload []byte) error
 }
 
 type userRecord struct {

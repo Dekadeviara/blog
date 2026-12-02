@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"net/http"
@@ -511,6 +512,27 @@ func (h *APIHandler) ServeRobotsTxt(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(body))
 }
 
+func (h *APIHandler) loadPersistedGSCState() gscRuntimeState {
+	gscStateMu.Lock()
+	defer gscStateMu.Unlock()
+
+	if gscState.LastCheckedAt == nil && gscState.LastSubmittedAt == nil {
+		if raw, err := h.store.GetGSCStateJSON(); err == nil && len(raw) > 0 {
+			var loaded gscRuntimeState
+			if json.Unmarshal(raw, &loaded) == nil && loaded.ConnectionStatus != "" {
+				gscState = loaded
+			}
+		}
+	}
+	return gscState
+}
+
+func (h *APIHandler) persistGSCStateLocked() {
+	if b, err := json.Marshal(gscState); err == nil {
+		_ = h.store.SaveGSCStateJSON(b)
+	}
+}
+
 func (h *APIHandler) AdminGetGSCStatus(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return
@@ -530,9 +552,31 @@ func (h *APIHandler) AdminGetGSCStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	gscStateMu.RLock()
-	rt := gscState
-	gscStateMu.RUnlock()
+	rt := h.loadPersistedGSCState()
+
+	// Auto-hydrate from live Google API if cold/uninitialized and credentials exist
+	if client != nil && client.IsConfigured() && rt.ConnectionStatus == "not_checked" {
+		now := time.Now().UTC()
+		matched, _, testErr := client.TestConnection(r.Context())
+		statusObj, _ := client.GetSitemapStatus(r.Context(), sitemapURL)
+		gscStateMu.Lock()
+		gscState.LastCheckedAt = &now
+		if testErr == nil && matched != nil {
+			gscState.ConnectionStatus = "connected"
+			gscState.PermissionLevel = matched.PermissionLevel
+			gscState.LastError = ""
+		} else if testErr != nil {
+			gscState.ConnectionStatus = "error"
+			gscState.LastError = testErr.Error()
+		}
+		if statusObj != nil {
+			gscState.GoogleStatus = statusObj
+			gscState.SubmittedState = "Terkirim"
+		}
+		h.persistGSCStateLocked()
+		rt = gscState
+		gscStateMu.Unlock()
+	}
 
 	errMsg := rt.LastError
 	if cfgErr != nil {
@@ -595,6 +639,7 @@ func (h *APIHandler) AdminTestGSCConnection(w http.ResponseWriter, r *http.Reque
 	if testErr != nil {
 		gscState.ConnectionStatus = "error"
 		gscState.LastError = testErr.Error()
+		h.persistGSCStateLocked()
 		gscStateMu.Unlock()
 		h.writeJSON(w, http.StatusBadGateway, map[string]interface{}{
 			"error":          testErr.Error(),
@@ -606,6 +651,7 @@ func (h *APIHandler) AdminTestGSCConnection(w http.ResponseWriter, r *http.Reque
 	gscState.ConnectionStatus = "connected"
 	gscState.PermissionLevel = matched.PermissionLevel
 	gscState.LastError = ""
+	h.persistGSCStateLocked()
 	gscStateMu.Unlock()
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -633,6 +679,7 @@ func (h *APIHandler) AdminSubmitGSCSitemap(w http.ResponseWriter, r *http.Reques
 	if err := client.SubmitSitemap(r.Context(), feedpath); err != nil {
 		gscStateMu.Lock()
 		gscState.LastError = err.Error()
+		h.persistGSCStateLocked()
 		gscStateMu.Unlock()
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
@@ -648,6 +695,7 @@ func (h *APIHandler) AdminSubmitGSCSitemap(w http.ResponseWriter, r *http.Reques
 	if statusObj != nil {
 		gscState.GoogleStatus = statusObj
 	}
+	h.persistGSCStateLocked()
 	gscStateMu.Unlock()
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -675,6 +723,7 @@ func (h *APIHandler) AdminRefreshGSCStatus(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		gscStateMu.Lock()
 		gscState.LastError = err.Error()
+		h.persistGSCStateLocked()
 		gscStateMu.Unlock()
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
@@ -682,7 +731,11 @@ func (h *APIHandler) AdminRefreshGSCStatus(w http.ResponseWriter, r *http.Reques
 
 	gscStateMu.Lock()
 	gscState.GoogleStatus = statusObj
+	if statusObj != nil {
+		gscState.SubmittedState = "Terkirim"
+	}
 	gscState.LastError = ""
+	h.persistGSCStateLocked()
 	gscStateMu.Unlock()
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{

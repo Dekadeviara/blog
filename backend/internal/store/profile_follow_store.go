@@ -238,3 +238,20 @@ func (fs *FileStore) ListFollowing(userID, viewerID string) ([]model.FollowUserS
 	}
 	return out, nil
 }
+
+func (fs *FileStore) GetGSCStateJSON() ([]byte, error) {
+	p := filepath.Join(filepath.Dir(fs.filePath), "gsc_state.json")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return b, nil
+}
+
+func (fs *FileStore) SaveGSCStateJSON(payload []byte) error {
+	p := filepath.Join(filepath.Dir(fs.filePath), "gsc_state.json")
+	return os.WriteFile(p, payload, 0o644)
+}

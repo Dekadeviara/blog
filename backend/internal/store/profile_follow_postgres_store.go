@@ -136,3 +136,21 @@ func (ps *PostgresStore) ListFollowing(userID, viewerID string) ([]model.FollowU
 	}
 	return out, nil
 }
+
+func (ps *PostgresStore) GetGSCStateJSON() ([]byte, error) {
+	var raw string
+	err := ps.db.QueryRow(`SELECT payload FROM gsc_state WHERE id = 'default' LIMIT 1`).Scan(&raw)
+	if err != nil {
+		return nil, nil
+	}
+	return []byte(raw), nil
+}
+
+func (ps *PostgresStore) SaveGSCStateJSON(payload []byte) error {
+	_, err := ps.db.Exec(`
+		INSERT INTO gsc_state (id, payload, updated_at)
+		VALUES ('default', $1, NOW())
+		ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()
+	`, string(payload))
+	return err
+}
