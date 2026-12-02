@@ -343,8 +343,13 @@ function AppContent({
     const forcedByRelated = forcedQuotaLockSlugRef.current === slug;
     const lockedByQuota =
       !authToken && (forcedByRelated || isQuotaExceededForSlug(slug));
-    const url = lockedByQuota
-      ? `/api/articles/${encodeURIComponent(slug)}?quotaExceeded=1`
+    const previewToken = new URLSearchParams(window.location.search).get('previewToken') || '';
+    const qsParams = new URLSearchParams();
+    if (lockedByQuota) qsParams.set('quotaExceeded', '1');
+    if (previewToken) qsParams.set('previewToken', previewToken);
+    const qsString = qsParams.toString();
+    const url = qsString
+      ? `/api/articles/${encodeURIComponent(slug)}?${qsString}`
       : `/api/articles/${encodeURIComponent(slug)}`;
 
     const headers: Record<string, string> = {};
@@ -363,6 +368,22 @@ function AppContent({
       try {
         const res = await fetch(url, { headers, signal: controller.signal });
         if (res.status === 404) {
+          // Check for 301 slug redirect before showing 404
+          try {
+            const seoRes = await fetch(`/api/seo/resolve?slug=${encodeURIComponent(slug)}`, {
+              signal: controller.signal,
+            });
+            if (seoRes.ok) {
+              const seoData = await seoRes.json();
+              if (seoData?.status === 301 && seoData?.redirectTo) {
+                window.history.replaceState({}, '', seoData.redirectTo);
+                window.dispatchEvent(new PopStateEvent('popstate'));
+                return;
+              }
+            }
+          } catch {
+            // ignore redirect probe errors
+          }
           setDirectArticle(null);
           setSeriesParts([]);
           setArticleFetchError(null);

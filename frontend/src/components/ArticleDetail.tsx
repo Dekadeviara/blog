@@ -9,6 +9,11 @@ import { CampaignAdSlot } from './CampaignAdSlot';
 import { MeteredPaywallModal } from './MeteredPaywallModal';
 import { SeriesNavigation } from './SeriesNavigation';
 import { PaidSeriesPaywall } from './PaidSeriesPaywall';
+import {
+  isLikelyHTML,
+  injectHeadingIDsAndExtractToC,
+  slugifyHeading,
+} from '../utils/seoAnalyzer';
 import { 
   Calendar, 
   Clock, 
@@ -95,6 +100,76 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     });
     setServedSidebarAdId(undefined);
   }, [article.id, article.isLocked, article.content, isAdFree]);
+
+  const tocData = useMemo(() => injectHeadingIDsAndExtractToC(article.content), [article.content]);
+  const [tocOpen, setTocOpen] = useState(true);
+
+  // Sync <head> SEO metadata, canonical, robots, Open Graph, & JSON-LD
+  useEffect(() => {
+    const seo = article.seo || {};
+    const effectiveTitle = seo.seoTitle || article.title;
+    const effectiveDesc = seo.metaDescription || article.summary || '';
+    const canonical = seo.canonicalUrl || `https://www.sardeka.my.id/${article.slug}/`;
+    const isPreview = new URLSearchParams(window.location.search).has('previewToken');
+    const shouldNoIndex = Boolean(seo.noIndex || isPreview);
+
+    document.title = effectiveTitle;
+
+    const upsertMeta = (attr: 'name' | 'property', key: string, content: string) => {
+      let el = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    upsertMeta('name', 'description', effectiveDesc);
+    upsertMeta('name', 'robots', shouldNoIndex ? 'noindex, nofollow' : 'index, follow');
+    upsertMeta('property', 'og:type', 'article');
+    upsertMeta('property', 'og:title', seo.ogTitle || effectiveTitle);
+    upsertMeta('property', 'og:description', seo.ogDescription || effectiveDesc);
+    if (seo.ogImage || article.coverImage) {
+      upsertMeta('property', 'og:image', seo.ogImage || article.coverImage);
+    }
+
+    let canonicalEl = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.setAttribute('href', canonical);
+
+    const ldId = 'article-seo-jsonld';
+    let ldEl = document.getElementById(ldId) as HTMLScriptElement | null;
+    if (!ldEl) {
+      ldEl = document.createElement('script');
+      ldEl.id = ldId;
+      ldEl.type = 'application/ld+json';
+      document.head.appendChild(ldEl);
+    }
+    ldEl.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': seo.schemaType || 'BlogPosting',
+      headline: effectiveTitle,
+      description: effectiveDesc,
+      image: seo.ogImage || article.coverImage || undefined,
+      datePublished: article.publishedAt,
+      dateModified: article.updatedAt || article.publishedAt,
+      author: {
+        '@type': 'Person',
+        name: article.author?.name || 'Redaksi',
+      },
+      mainEntityOfPage: canonical,
+    });
+
+    return () => {
+      const script = document.getElementById(ldId);
+      if (script) script.remove();
+    };
+  }, [article]);
 
   // Allocate at most one distinct ad per AdBannerSlot on the page (never repeating InArticleAd/SidebarAd)
   const allocatedSlotAds = useMemo(() => {
@@ -403,7 +478,8 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
           if (block.type === 'h2') {
             node = (
               <h2
-                className="text-xl sm:text-2xl font-bold text-[#101828] tracking-tight mt-8 mb-3 leading-snug"
+                id={slugifyHeading(block.text)}
+                className="text-xl sm:text-2xl font-bold text-[#101828] tracking-tight mt-8 mb-3 leading-snug scroll-mt-24"
               >
                 {renderInlineText(block.text)}
               </h2>
@@ -411,7 +487,8 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
           } else if (block.type === 'h3') {
             node = (
               <h3
-                className="text-lg sm:text-[19px] font-bold text-[#101828] tracking-tight mt-7 mb-2.5 leading-snug"
+                id={slugifyHeading(block.text)}
+                className="text-lg sm:text-[19px] font-bold text-[#101828] tracking-tight mt-7 mb-2.5 leading-snug scroll-mt-24"
               >
                 {renderInlineText(block.text)}
               </h3>
@@ -677,13 +754,55 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
             </div>
 
             {/* Prominent Rounded Featured Cover Image */}
-            <div className="rounded-2xl sm:rounded-3xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] shadow-xs mb-6 sm:mb-8 bg-gray-100 border border-[#EAECF0]/60">
-              <img 
-                src={article.coverImage} 
-                alt={article.title}
-                className="w-full h-full object-cover" 
-              />
-            </div>
+            <figure className="mb-6 sm:mb-8">
+              <div className="rounded-2xl sm:rounded-3xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] shadow-xs bg-gray-100 border border-[#EAECF0]/60">
+                <img
+                  src={article.coverImage}
+                  alt={article.coverAlt || article.title}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              {article.coverCaption && (
+                <figcaption className="mt-2 text-center text-xs text-[#667085] italic">
+                  {article.coverCaption}
+                </figcaption>
+              )}
+            </figure>
+
+            {/* Automatic Table of Contents (>= 2 H2 headings, placed before content on mobile & desktop) */}
+            {tocData.h2Count >= 2 && (
+              <nav
+                aria-label="Daftar Isi"
+                className="mb-6 rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-4 sm:p-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#101828]">
+                    Daftar Isi
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTocOpen((v) => !v)}
+                    className="text-xs font-semibold text-[#0044ff] hover:underline cursor-pointer"
+                  >
+                    {tocOpen ? 'Sembunyikan' : 'Tampilkan'}
+                  </button>
+                </div>
+                {tocOpen && (
+                  <ol className="mt-3 space-y-1.5 text-sm">
+                    {tocData.headings.map((h) => (
+                      <li key={h.id} className={h.level === 3 ? 'pl-4 text-xs' : 'font-medium'}>
+                        <a
+                          href={`#${h.id}`}
+                          className="text-[#344054] hover:text-[#0044ff] transition-colors"
+                        >
+                          {h.text}
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </nav>
+            )}
 
             {/* Ad Slot: Article Top */}
             <AdBannerSlot
@@ -704,7 +823,14 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
 
             {/* Formatted Article Content */}
             <div className="article-body break-words">
-              {renderFormattedContent(article.content)}
+              {isLikelyHTML(article.content) ? (
+                <div
+                  className="space-y-4 text-[#344054] text-base sm:text-[17px] leading-[1.75] [&_h2]:text-xl [&_h2]:sm:text-2xl [&_h2]:font-bold [&_h2]:text-[#101828] [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:scroll-mt-24 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-[#101828] [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:scroll-mt-24 [&_p]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-1.5 [&_blockquote]:border-l-4 [&_blockquote]:border-[#0044ff] [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-[#475467] [&_a]:text-[#0044ff] [&_a]:underline [&_img]:rounded-2xl [&_img]:my-5 [&_img]:border [&_img]:border-[#EAECF0] [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:p-4 [&_pre]:rounded-xl [&_pre]:overflow-x-auto"
+                  dangerouslySetInnerHTML={{ __html: tocData.html }}
+                />
+              ) : (
+                renderFormattedContent(article.content)
+              )}
             </div>
 
             {article.isLocked &&

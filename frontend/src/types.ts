@@ -5,6 +5,54 @@ export interface Author {
   bio: string;
 }
 
+export interface PostSEO {
+  focusKeyphrase?: string;
+  seoTitle?: string;
+  metaDescription?: string;
+  canonicalUrl?: string;
+  noIndex?: boolean;
+  schemaType?: 'BlogPosting' | 'Article' | string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+  seoStatus?: 'good' | 'ok' | 'problem' | 'unrated';
+  readabilityStatus?: 'good' | 'ok' | 'problem' | 'unrated';
+  seoIssues?: string[];
+  readabilityIssues?: string[];
+}
+
+export interface TagItem {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  count: number;
+}
+
+export interface MediaAsset {
+  id: string;
+  url: string;
+  title: string;
+  altText: string;
+  caption?: string;
+  width?: number;
+  height?: number;
+  sizeBytes?: number;
+  uploadedBy?: string;
+  createdAt: string;
+}
+
+export interface PostRevision {
+  id: string;
+  articleId: string;
+  version: number;
+  title: string;
+  summary: string;
+  content: string;
+  editorName: string;
+  createdAt: string;
+}
+
 export interface Article {
   id: string;
   title: string;
@@ -14,6 +62,8 @@ export interface Article {
   category: string;
   author: Author;
   coverImage: string;
+  coverAlt?: string;
+  coverCaption?: string;
   readTime: string;
   views: number;
   likes?: number;
@@ -21,7 +71,7 @@ export interface Article {
   keyPoints?: string[];
   tags: string[];
   featured?: boolean;
-  status?: 'published' | 'pending' | 'rejected' | 'draft';
+  status?: 'published' | 'pending' | 'rejected' | 'draft' | 'scheduled' | 'trash';
   submittedBy?: string;
   reviewNote?: string;
   isLocked?: boolean;
@@ -31,6 +81,10 @@ export interface Article {
   seriesOrder?: number;
   isPaid?: boolean;
   publishedAt: string;
+  updatedAt?: string;
+  scheduledAt?: string;
+  version?: number;
+  seo?: PostSEO;
 }
 
 export interface SeriesPartSummary {
@@ -104,6 +158,7 @@ export interface Category {
   name: string;
   slug: string;
   description: string;
+  parentId?: string;
   count: number;
 }
 

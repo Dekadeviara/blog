@@ -31,10 +31,16 @@ type Article struct {
 	SeriesSlug   string    `json:"seriesSlug,omitempty"`
 	SeriesTitle  string    `json:"seriesTitle,omitempty"`
 	SeriesOrder  int       `json:"seriesOrder,omitempty"`
-	IsPaid       bool      `json:"isPaid"`
-	IsLocked     bool      `json:"isLocked,omitempty"`
-	LockedReason string    `json:"lockedReason,omitempty"`
-	PublishedAt  time.Time `json:"publishedAt"`
+	IsPaid       bool       `json:"isPaid"`
+	IsLocked     bool       `json:"isLocked,omitempty"`
+	LockedReason string     `json:"lockedReason,omitempty"`
+	PublishedAt  time.Time  `json:"publishedAt"`
+	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
+	ScheduledAt  *time.Time `json:"scheduledAt,omitempty"`
+	Version      int        `json:"version,omitempty"`
+	CoverAlt     string     `json:"coverAlt,omitempty"`
+	CoverCaption string     `json:"coverCaption,omitempty"`
+	SEO          *PostSEO   `json:"seo,omitempty"`
 }
 
 type SeriesPartSummary struct {
@@ -66,6 +72,7 @@ type Category struct {
 	Name        string `json:"name"`
 	Slug        string `json:"slug"`
 	Description string `json:"description"`
+	ParentID    string `json:"parentId,omitempty"`
 	Count       int    `json:"count"`
 }
 

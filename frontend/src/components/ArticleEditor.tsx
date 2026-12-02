@@ -1,26 +1,27 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   ArrowLeft,
   Send,
   AlertCircle,
   Eye,
-  PenLine,
-  Image as ImageIcon,
   Save,
   Upload,
   CheckCircle2,
-  Heading2,
-  Bold,
-  Italic,
-  List,
-  Quote,
   BookOpen,
   Lock,
   X,
+  CalendarClock,
+  History,
+  SlidersHorizontal,
+  ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
-import type { Article, User } from '../types';
+import type { Article, PostRevision, PostSEO, TagItem, User } from '../types';
 import { ROLE_LABELS } from '../types';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
+import { RichTextEditor } from './RichTextEditor';
+import { PostSEOPanel } from './PostSEOPanel';
+import { analyzePostSEO, ensureHTMLContent, stripHTML } from '../utils/seoAnalyzer';
 
 export const ARTICLE_CATEGORY_OPTIONS = [
   'Design',
@@ -38,10 +39,37 @@ const DEFAULT_COVER_IMAGE =
 
 const DRAFT_STORAGE_KEY = 'polindra_article_draft_v1';
 
-function estimateReadTime(text: string): string {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
+function slugifyText(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+}
+
+function estimateReadTime(htmlOrText: string): string {
+  const words = stripHTML(ensureHTMLContent(htmlOrText)).split(/\s+/).filter(Boolean).length;
   const mins = Math.max(1, Math.ceil(words / 200));
   return `${mins} min read`;
+}
+
+// Convert UTC ISO string -> YYYY-MM-DDTHH:mm in WIB (UTC+7)
+function utcISOToWIBInput(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const wibMs = d.getTime() + 7 * 60 * 60 * 1000;
+  const wib = new Date(wibMs);
+  return wib.toISOString().slice(0, 16);
+}
+
+// Convert YYYY-MM-DDTHH:mm (WIB) -> UTC ISO string
+function wibInputToUTCISO(wibLocal: string): string | undefined {
+  if (!wibLocal) return undefined;
+  const parsed = new Date(`${wibLocal}:00+07:00`);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return parsed.toISOString();
 }
 
 interface ArticleEditorProps {
@@ -72,7 +100,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   onSaved,
   onOpenTerms,
 }) => {
-  const categoryOptions = React.useMemo(() => {
+  const categoryOptions = useMemo(() => {
     const base = categories.length > 0 ? [...categories] : [...ARTICLE_CATEGORY_OPTIONS];
     if (initialArticle?.category && !base.includes(initialArticle.category)) {
       base.push(initialArticle.category);
@@ -85,16 +113,16 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const isPrivileged = currentUser?.role === 'admin' || currentUser?.role === 'super_admin';
 
   const [title, setTitle] = useState(initialArticle?.title ?? '');
+  const [slug, setSlug] = useState(initialArticle?.slug ?? '');
+  const [slugTouched, setSlugTouched] = useState(Boolean(initialArticle?.slug));
   const [summary, setSummary] = useState(initialArticle?.summary ?? '');
   const [category, setCategory] = useState(initialArticle?.category ?? categoryOptions[0] ?? 'Design');
-  const [coverImage, setCoverImage] = useState(
-    initialArticle?.coverImage ?? ''
-  );
+  const [coverImage, setCoverImage] = useState(initialArticle?.coverImage ?? '');
+  const [coverAlt, setCoverAlt] = useState(initialArticle?.coverAlt ?? '');
+  const [coverCaption, setCoverCaption] = useState(initialArticle?.coverCaption ?? '');
   const [tagsInput, setTagsInput] = useState((initialArticle?.tags || []).join(', '));
   const [content, setContent] = useState(initialArticle?.content ?? '');
-  const [keyPoints, setKeyPoints] = useState(
-    (initialArticle?.keyPoints || []).join('\n')
-  );
+  const [keyPoints, setKeyPoints] = useState((initialArticle?.keyPoints || []).join('\n'));
   const [seriesTitle, setSeriesTitle] = useState(
     initialArticle?.seriesTitle ?? defaultSeries?.seriesTitle ?? ''
   );
@@ -107,9 +135,27 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const [isPaid, setIsPaid] = useState<boolean>(
     initialArticle ? Boolean(initialArticle.isPaid) : Boolean(defaultSeries?.isPaid)
   );
-  const [editorMode, setEditorMode] = useState<'write' | 'preview'>('write');
+  const [seo, setSeo] = useState<PostSEO>(
+    initialArticle?.seo ?? { schemaType: 'BlogPosting' }
+  );
+  const [scheduleWIB, setScheduleWIB] = useState<string>(
+    utcISOToWIBInput(initialArticle?.scheduledAt)
+  );
+  const [publishIntent, setPublishIntent] = useState<'now' | 'scheduled'>(
+    initialArticle?.status === 'scheduled' && initialArticle?.scheduledAt ? 'scheduled' : 'now'
+  );
+  const [version, setVersion] = useState<number>(initialArticle?.version || 1);
+  const [versionConflict, setVersionConflict] = useState(false);
+
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [agreedTerms, setAgreedTerms] = useState(!isReader);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [lastAutosaved, setLastAutosaved] = useState<string>('');
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const [availableTags, setAvailableTags] = useState<TagItem[]>([]);
+  const [revisions, setRevisions] = useState<PostRevision[]>([]);
+  const [showRevisions, setShowRevisions] = useState(false);
 
   const [coverLoadError, setCoverLoadError] = useState(false);
   const [isDraggingCover, setIsDraggingCover] = useState(false);
@@ -117,25 +163,55 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const [coverUploadError, setCoverUploadError] = useState('');
   const [coverMeta, setCoverMeta] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Load saved local draft on create
+  // Load tags & revisions
   useEffect(() => {
-    if (isEdit) {
-      setTitle(initialArticle?.title ?? '');
-      setSummary(initialArticle?.summary ?? '');
-      setCategory(initialArticle?.category ?? categoryOptions[0] ?? 'Design');
-      setCoverImage(initialArticle?.coverImage ?? '');
-      setTagsInput((initialArticle?.tags || []).join(', '));
-      setContent(initialArticle?.content ?? '');
-      setKeyPoints((initialArticle?.keyPoints || []).join('\n'));
-      setSeriesTitle(initialArticle?.seriesTitle ?? '');
-      setSeriesSlug(initialArticle?.seriesSlug ?? '');
-      setSeriesOrder(initialArticle?.seriesOrder || 1);
-      setIsPaid(Boolean(initialArticle?.isPaid));
+    fetch('/api/tags')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setAvailableTags(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!isEdit || !initialArticle?.id || !authToken) {
+      setRevisions([]);
+      return;
+    }
+    fetch(`/api/articles/${initialArticle.id}/revisions`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setRevisions(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, [isEdit, initialArticle?.id, authToken]);
+
+  // Reset form when initialArticle changes
+  useEffect(() => {
+    if (isEdit && initialArticle) {
+      setTitle(initialArticle.title ?? '');
+      setSlug(initialArticle.slug ?? '');
+      setSlugTouched(true);
+      setSummary(initialArticle.summary ?? '');
+      setCategory(initialArticle.category ?? categoryOptions[0] ?? 'Design');
+      setCoverImage(initialArticle.coverImage ?? '');
+      setCoverAlt(initialArticle.coverAlt ?? '');
+      setCoverCaption(initialArticle.coverCaption ?? '');
+      setTagsInput((initialArticle.tags || []).join(', '));
+      setContent(initialArticle.content ?? '');
+      setKeyPoints((initialArticle.keyPoints || []).join('\n'));
+      setSeriesTitle(initialArticle.seriesTitle ?? '');
+      setSeriesSlug(initialArticle.seriesSlug ?? '');
+      setSeriesOrder(initialArticle.seriesOrder || 1);
+      setIsPaid(Boolean(initialArticle.isPaid));
+      setSeo(initialArticle.seo ?? { schemaType: 'BlogPosting' });
+      setScheduleWIB(utcISOToWIBInput(initialArticle.scheduledAt));
+      setPublishIntent(
+        initialArticle.status === 'scheduled' && initialArticle.scheduledAt ? 'scheduled' : 'now'
+      );
+      setVersion(initialArticle.version || 1);
       setAgreedTerms(true);
     } else {
       try {
@@ -143,71 +219,78 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed.title) setTitle(parsed.title);
+          if (parsed.slug) {
+            setSlug(parsed.slug);
+            setSlugTouched(true);
+          }
           if (parsed.summary) setSummary(parsed.summary);
           if (parsed.category) setCategory(parsed.category);
           if (parsed.coverImage && parsed.coverImage !== DEFAULT_COVER_IMAGE) {
             setCoverImage(parsed.coverImage);
           }
+          if (parsed.coverAlt) setCoverAlt(parsed.coverAlt);
+          if (parsed.coverCaption) setCoverCaption(parsed.coverCaption);
           if (parsed.tagsInput) setTagsInput(parsed.tagsInput);
           if (parsed.content) setContent(parsed.content);
+          if (parsed.seo) setSeo(parsed.seo);
         }
       } catch {
         // ignore broken local draft
       }
       setAgreedTerms(!isReader);
+      setVersion(1);
       if (defaultSeries) {
         setSeriesTitle(defaultSeries.seriesTitle);
         setSeriesSlug(defaultSeries.seriesSlug);
         setSeriesOrder(defaultSeries.seriesOrder);
         setIsPaid(defaultSeries.isPaid);
-      } else {
-        setSeriesTitle('');
-        setSeriesSlug('');
-        setSeriesOrder(1);
-        setIsPaid(false);
       }
     }
-    setEditorMode('write');
+    setVersionConflict(false);
     setCoverLoadError(false);
     setCoverUploadError('');
     setCoverMeta('');
     setError('');
   }, [initialArticle, defaultSeries, isEdit, isReader]);
 
-  // Auto-save draft while writing
+  // Auto-generate slug from title unless manually edited
+  useEffect(() => {
+    if (!slugTouched) {
+      setSlug(slugifyText(title));
+    }
+  }, [title, slugTouched]);
+
+  // Local autosave for new drafts
   useEffect(() => {
     if (isEdit) return;
-    if (!title.trim() && !summary.trim() && !content.trim()) return;
+    if (!title.trim() && !summary.trim() && !stripHTML(content)) return;
     const t = setTimeout(() => {
       try {
         localStorage.setItem(
           DRAFT_STORAGE_KEY,
-          JSON.stringify({ title, summary, category, coverImage, tagsInput, content })
+          JSON.stringify({
+            title,
+            slug,
+            summary,
+            category,
+            coverImage,
+            coverAlt,
+            coverCaption,
+            tagsInput,
+            content,
+            seo,
+          })
+        );
+        const now = new Date();
+        setLastAutosaved(
+          now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
         );
       } catch {
         // ignore quota errors
       }
-    }, 800);
+    }, 1000);
     return () => clearTimeout(t);
-  }, [isEdit, title, summary, category, coverImage, tagsInput, content]);
-
-  const insertFormat = (prefix: string, suffix = '', placeholder = 'teks') => {
-    const el = contentTextareaRef.current;
-    if (!el) {
-      setContent((prev) => `${prev}${prev ? '\n' : ''}${prefix}${placeholder}${suffix}`);
-      return;
-    }
-    const start = el.selectionStart ?? content.length;
-    const end = el.selectionEnd ?? content.length;
-    const selected = content.slice(start, end) || placeholder;
-    const next = `${content.slice(0, start)}${prefix}${selected}${suffix}${content.slice(end)}`;
-    setContent(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      const cursorPos = start + prefix.length + selected.length + suffix.length;
-      el.setSelectionRange(cursorPos, cursorPos);
-    });
-  };
+  }, [isEdit, title, slug, summary, category, coverImage, coverAlt, coverCaption, tagsInput, content, seo]);
 
   const handleCoverFile = async (file: File) => {
     setCoverUploading(true);
@@ -215,9 +298,9 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
     setCoverMeta('');
     try {
       const uploaded = await uploadImageAsWebP(file, { authToken });
-
       setCoverLoadError(false);
       setCoverImage(uploaded.url);
+      if (!coverAlt) setCoverAlt(file.name.replace(/\.[^.]+$/, ''));
       const savedPct =
         uploaded.originalSize > 0
           ? Math.max(0, Math.round((1 - uploaded.webpSize / uploaded.originalSize) * 100))
@@ -233,7 +316,46 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
     }
   };
 
+  const liveAnalysis = useMemo(
+    () =>
+      analyzePostSEO({
+        title,
+        slug,
+        content,
+        summary,
+        coverImage,
+        coverAlt,
+        seo,
+      }),
+    [title, slug, content, summary, coverImage, coverAlt, seo]
+  );
+
   const autoReadTime = estimateReadTime(content);
+
+  const handlePreview = async () => {
+    if (!isEdit || !initialArticle?.id || !authToken) {
+      setError('Simpan artikel sebagai Draf terlebih dahulu untuk membuat tautan Pratinjau.');
+      return;
+    }
+    setPreviewLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/articles/${initialArticle.id}/preview-token`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.token) {
+        throw new Error(json.error || 'Gagal membuat token pratinjau');
+      }
+      const targetSlug = slug || initialArticle.slug;
+      window.open(`/${targetSlug}/?previewToken=${encodeURIComponent(json.token)}`, '_blank', 'noopener');
+    } catch (err: any) {
+      setError(err?.message || 'Gagal membuka pratinjau');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
 
   const submitArticle = async (targetMode: 'draft' | 'publish') => {
     const isDraft = targetMode === 'draft';
@@ -241,7 +363,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       setError('Judul artikel wajib diisi.');
       return;
     }
-    if (!isDraft && !content.trim()) {
+    if (!isDraft && !stripHTML(content)) {
       setError('Konten artikel wajib diisi sebelum diterbitkan.');
       return;
     }
@@ -250,15 +372,34 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       return;
     }
 
+    const scheduledUTC =
+      !isDraft && isPrivileged && publishIntent === 'scheduled'
+        ? wibInputToUTCISO(scheduleWIB)
+        : undefined;
+    if (!isDraft && isPrivileged && publishIntent === 'scheduled' && !scheduledUTC) {
+      setError('Pilih tanggal dan jam tayang WIB untuk penjadwalan artikel.');
+      return;
+    }
+
     setSubmitting(true);
     setError('');
+    setVersionConflict(false);
 
     const parsedTags = tagsInput
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
-      .slice(0, 5);
+      .slice(0, 8);
     const finalTags = parsedTags.length > 0 ? parsedTags : [category.split(' ')[0]];
+
+    const enrichedSEO: PostSEO = {
+      ...seo,
+      schemaType: seo.schemaType || 'BlogPosting',
+      seoStatus: liveAnalysis.seoStatus,
+      readabilityStatus: liveAnalysis.readabilityStatus,
+      seoIssues: liveAnalysis.seoIssues,
+      readabilityIssues: liveAnalysis.readabilityIssues,
+    };
 
     try {
       if (isEdit && initialArticle) {
@@ -266,11 +407,14 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           ? 'draft'
           : isReader
             ? 'pending'
-            : 'published';
+            : publishIntent === 'scheduled'
+              ? 'scheduled'
+              : 'published';
         const isSelfArticleMode = !isPrivileged || currentUser?.role === 'penulis';
         const updateEndpoint = isSelfArticleMode
           ? `/api/my/articles/${initialArticle.id}`
           : `/api/admin/articles/${initialArticle.id}`;
+
         const res = await fetch(updateEndpoint, {
           method: 'PUT',
           headers: {
@@ -279,13 +423,19 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           },
           body: JSON.stringify({
             title: title.trim(),
+            slug: slug.trim() || slugifyText(title),
             category,
             summary: summary.trim(),
             content,
             readTime: autoReadTime,
             coverImage: isDraft ? coverImage.trim() : coverImage.trim() || DEFAULT_COVER_IMAGE,
+            coverAlt: coverAlt.trim(),
+            coverCaption: coverCaption.trim(),
             tags: finalTags,
             status: nextStatus,
+            scheduledAt: scheduledUTC,
+            expectedVersion: version,
+            seo: enrichedSEO,
             seriesSlug: seriesSlug.trim(),
             seriesTitle: seriesTitle.trim(),
             seriesOrder:
@@ -293,11 +443,19 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             isPaid,
           }),
         });
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          setVersionConflict(true);
+          throw new Error(
+            json.error || 'Versi artikel berubah di tab/sesi lain. Muat ulang versi terbaru sebelum menyimpan.'
+          );
+        }
         if (!res.ok) {
           throw new Error(json.error || 'Gagal memperbarui artikel');
         }
-        onSaved(json.data, true);
+        const savedArticle: Article = json.data;
+        if (savedArticle.version) setVersion(savedArticle.version);
+        onSaved(savedArticle, true);
       } else {
         const parsedKeyPoints = isPrivileged
           ? keyPoints
@@ -306,17 +464,28 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               .filter(Boolean)
           : [];
 
+        const nextStatus = isDraft
+          ? 'draft'
+          : isPrivileged && publishIntent === 'scheduled'
+            ? 'scheduled'
+            : undefined;
+
         const payload = {
           title: title.trim(),
+          slug: slug.trim() || slugifyText(title),
           summary: summary.trim(),
           category,
           coverImage: isDraft ? coverImage.trim() : coverImage.trim() || DEFAULT_COVER_IMAGE,
+          coverAlt: coverAlt.trim(),
+          coverCaption: coverCaption.trim(),
           readTime: autoReadTime,
           content,
           keyPoints: parsedKeyPoints,
           tags: finalTags,
           featured: false,
-          status: isDraft ? 'draft' : undefined,
+          status: nextStatus,
+          scheduledAt: scheduledUTC,
+          seo: enrichedSEO,
           seriesSlug: seriesSlug.trim(),
           seriesTitle: seriesTitle.trim(),
           seriesOrder:
@@ -342,7 +511,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           },
           body: JSON.stringify(payload),
         });
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(json.error || 'Gagal mengirim artikel');
         }
@@ -356,616 +525,577 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await submitArticle('publish');
+  const addQuickTag = (tagName: string) => {
+    const current = tagsInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!current.some((t) => t.toLowerCase() === tagName.toLowerCase())) {
+      setTagsInput([...current, tagName].join(', '));
+    }
   };
 
-  const renderPreviewBlocks = (raw: string) => {
-    if (!raw.trim()) {
-      return (
-        <p className="text-sm text-[#667085] italic">
-          Belum ada isi artikel untuk dipratinjau.
-        </p>
-      );
-    }
-
-    return raw.split(/\n\n+/).map((block, idx) => {
-      const trimmed = block.trim();
-      if (trimmed.startsWith('### ')) {
-        return (
-          <h3 key={idx} className="text-lg font-bold text-[#101828] mt-5 first:mt-0">
-            {trimmed.replace(/^###\s+/, '')}
-          </h3>
-        );
-      }
-      if (trimmed.startsWith('## ')) {
-        return (
-          <h2 key={idx} className="text-xl font-bold text-[#101828] mt-6 first:mt-0">
-            {trimmed.replace(/^##\s+/, '')}
-          </h2>
-        );
-      }
-      if (trimmed.startsWith('> ')) {
-        return (
-          <blockquote
-            key={idx}
-            className="border-l-4 border-[#101828] pl-4 py-1 italic text-sm text-[#344054] bg-white rounded-r"
-          >
-            {trimmed.replace(/^>\s+/, '')}
-          </blockquote>
-        );
-      }
-      const lines = trimmed.split('\n');
-      if (lines.every((l) => l.trim().startsWith('- '))) {
-        return (
-          <ul key={idx} className="list-disc pl-5 space-y-1.5 text-sm text-[#344054]">
-            {lines.map((l, i) => (
-              <li key={i}>{l.trim().replace(/^-\s+/, '')}</li>
-            ))}
-          </ul>
-        );
-      }
-      return (
-        <p key={idx} className="text-sm text-[#344054] leading-relaxed whitespace-pre-line">
-          {trimmed}
-        </p>
-      );
-    });
+  const statusBadge = () => {
+    const st = initialArticle?.status || 'draft';
+    const map: Record<string, string> = {
+      published: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      scheduled: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      pending: 'bg-amber-50 text-amber-700 border-amber-200',
+      trash: 'bg-rose-50 text-rose-700 border-rose-200',
+      draft: 'bg-slate-100 text-slate-700 border-slate-200',
+    };
+    const labelMap: Record<string, string> = {
+      published: 'Terbit',
+      scheduled: 'Terjadwal',
+      pending: 'Menunggu Review',
+      trash: 'Sampah',
+      draft: 'Draf',
+    };
+    return (
+      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${map[st] || map.draft}`}>
+        {labelMap[st] || 'Draf'}
+      </span>
+    );
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
-      {/* Top Action Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 pb-4 border-b border-[#EAECF0]">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="min-h-[36px] sm:min-h-[40px] self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[#344054] transition-colors cursor-pointer shrink-0"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>{backLabel}</span>
-          </button>
-
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-[#101828] leading-snug">
-              {isEdit ? 'Edit Artikel' : 'Tulis Artikel Baru'}
-            </h2>
-            <p className="text-xs text-[#667085] mt-0.5 leading-relaxed">
-              {isEdit
-                ? 'Perbarui isi, kategori, atau gambar cover artikel.'
-                : isReader
-                  ? 'Artikel kiriman Pembaca masuk antrean moderasi Admin sebelum tayang.'
-                  : 'Artikel baru langsung tampil di halaman utama.'}
-            </p>
+    <div className="min-h-screen bg-[#f8fafc] pb-16">
+      {/* Top Sticky Action Bar */}
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-100"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">{backLabel}</span>
+            </button>
+            <div className="flex items-center gap-2 min-w-0">
+              {statusBadge()}
+              {isEdit && <span className="text-[11px] font-mono text-slate-400">v{version}</span>}
+              {lastAutosaved && !isEdit && (
+                <span className="hidden md:inline text-[11px] text-slate-400">
+                  Draf lokal tersimpan {lastAutosaved}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => submitArticle('draft')}
-            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[#344054] transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <Save className="w-3.5 h-3.5 shrink-0" />
-            <span>Simpan Draf</span>
-          </button>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
-          >
-            {isEdit && initialArticle?.status !== 'draft' ? (
-              <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            ) : (
-              <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            )}
-            <span className="truncate">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen((v) => !v)}
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Pengaturan
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void submitArticle('draft')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Simpan Draf</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={previewLoading}
+              onClick={() => void handlePreview()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              title="Buka halaman pratinjau aman (noindex)"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Pratinjau</span>
+              <ExternalLink className="w-3 h-3 text-slate-400" />
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void submitArticle('publish')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0044ff] text-white text-xs font-semibold hover:bg-blue-700 shadow-xs disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
               {submitting
                 ? 'Menyimpan...'
-                : isEdit && initialArticle?.status !== 'draft'
-                  ? 'Simpan Perubahan'
-                  : isReader
-                    ? 'Kirim Artikel'
+                : isReader
+                  ? 'Kirim Review'
+                  : isPrivileged && publishIntent === 'scheduled'
+                    ? 'Jadwalkan'
                     : 'Terbitkan'}
-            </span>
-          </button>
+            </button>
+          </div>
         </div>
       </div>
 
-      {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-xs sm:text-sm">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* Clean Editorial Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Main Writing Column */}
-        <div className="lg:col-span-8 space-y-5">
-          <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-6 space-y-5">
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-[#344054]">Judul Artikel</label>
-                <span className="text-[11px] text-[#667085]">{title.length}/120</span>
-              </div>
-              <input
-                type="text"
-                required
-                maxLength={120}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Tulis judul yang jelas dan menarik..."
-                className="w-full min-h-[44px] px-3.5 py-2 text-sm sm:text-base font-semibold text-[#101828] border border-[#D0D5DD] rounded-xl focus:border-[#101828] focus:ring-1 focus:ring-[#101828] outline-none"
-              />
+      {/* Main 2-Column Workspace */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+        {error && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{error}</span>
             </div>
+            {versionConflict && (
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Muat Ulang
+              </button>
+            )}
+          </div>
+        )}
 
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-[#344054]">
-                  Ringkasan Singkat
-                </label>
-                <span className="text-[11px] text-[#667085]">{summary.length}/180</span>
-              </div>
-              <textarea
-                rows={2}
-                required
-                maxLength={180}
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                placeholder="Ringkas isi utama tulisan Anda dalam 1-2 kalimat..."
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#101828] border border-[#D0D5DD] rounded-xl focus:border-[#101828] focus:ring-1 focus:ring-[#101828] outline-none"
-              />
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <label className="block text-xs font-semibold text-[#344054]">
-                  Isi Artikel{' '}
-                  <span className="text-[#667085] font-normal">({autoReadTime})</span>
-                </label>
-
-                <div className="inline-flex rounded-lg bg-[#F2F4F7] p-0.5 border border-[#EAECF0]">
-                  <button
-                    type="button"
-                    onClick={() => setEditorMode('write')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                      editorMode === 'write'
-                        ? 'bg-white text-[#101828] shadow-xs'
-                        : 'text-[#667085] hover:text-[#101828]'
-                    }`}
-                  >
-                    <PenLine className="w-3.5 h-3.5" />
-                    <span>Tulis</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditorMode('preview')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                      editorMode === 'preview'
-                        ? 'bg-white text-[#101828] shadow-xs'
-                        : 'text-[#667085] hover:text-[#101828]'
-                    }`}
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>Preview</span>
-                  </button>
-                </div>
-              </div>
-
-              {editorMode === 'write' && (
-                <div className="flex items-center gap-1 p-1 mb-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] overflow-x-auto scrollbar-none flex-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => insertFormat('\n### ', '\n', 'Subjudul Bagian')}
-                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-white text-xs font-semibold text-[#344054] cursor-pointer whitespace-nowrap shrink-0"
-                    title="Tambah Subjudul"
-                  >
-                    <Heading2 className="w-3.5 h-3.5" />
-                    <span>Subjudul</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => insertFormat('**', '**', 'teks tebal')}
-                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-white text-xs font-semibold text-[#344054] cursor-pointer whitespace-nowrap shrink-0"
-                    title="Cetak Tebal"
-                  >
-                    <Bold className="w-3.5 h-3.5" />
-                    <span>Tebal</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => insertFormat('*', '*', 'teks miring')}
-                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-white text-xs font-semibold text-[#344054] cursor-pointer whitespace-nowrap shrink-0"
-                    title="Cetak Miring"
-                  >
-                    <Italic className="w-3.5 h-3.5" />
-                    <span>Miring</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => insertFormat('\n- ', '', 'Poin pertama')}
-                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-white text-xs font-semibold text-[#344054] cursor-pointer whitespace-nowrap shrink-0"
-                    title="Daftar Poin"
-                  >
-                    <List className="w-3.5 h-3.5" />
-                    <span>Poin</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => insertFormat('\n> ', '\n', 'Kutipan penting')}
-                    className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-white text-xs font-semibold text-[#344054] cursor-pointer whitespace-nowrap shrink-0"
-                    title="Kutipan"
-                  >
-                    <Quote className="w-3.5 h-3.5" />
-                    <span>Kutipan</span>
-                  </button>
-                </div>
-              )}
-
-              {editorMode === 'write' ? (
-                <textarea
-                  ref={contentTextareaRef}
-                  rows={14}
-                  required
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  placeholder="Mulai tulis isi artikel Anda di sini..."
-                  className="w-full px-3.5 py-3 border border-[#D0D5DD] rounded-xl focus:border-[#101828] focus:ring-1 focus:ring-[#101828] outline-none text-sm sm:text-[15px] leading-relaxed text-[#101828]"
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px] gap-6 items-start">
+          {/* LEFT: Main Writing & SEO Column */}
+          <div className="space-y-6 min-w-0">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+              <div>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Tulis judul artikel yang kuat..."
+                  className="w-full text-2xl sm:text-3xl font-extrabold text-slate-900 placeholder:text-slate-300 focus:outline-none"
                 />
-              ) : (
-                <div className="min-h-[320px] p-4 sm:p-5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB]/60 space-y-3">
-                  {renderPreviewBlocks(content)}
-                </div>
-              )}
+              </div>
+
+              {/* Editable Slug Bar */}
+              <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <span className="text-slate-400 font-medium">Permalink:</span>
+                <span className="text-slate-500 font-mono">sardeka.my.id/</span>
+                <input
+                  type="text"
+                  value={slug}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    setSlug(slugifyText(e.target.value));
+                  }}
+                  placeholder="slug-artikel"
+                  className="flex-1 min-w-[160px] bg-white px-2.5 py-1 rounded-lg border border-slate-200 font-mono text-slate-800 focus:outline-none focus:border-[#0044ff]"
+                />
+                <span className="text-slate-400 font-mono">/</span>
+                {slugTouched && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSlugTouched(false);
+                      setSlug(slugifyText(title));
+                    }}
+                    className="text-[11px] font-semibold text-[#0044ff] hover:underline"
+                  >
+                    Ikuti Judul
+                  </button>
+                )}
+              </div>
+
+              {/* TipTap Rich Text Editor */}
+              <RichTextEditor
+                value={content}
+                onChange={setContent}
+                token={authToken}
+                placeholder="Mulai menulis isi artikel... Gunakan H2 dan H3 untuk struktur rapi dan Daftar Isi otomatis."
+              />
+
+              <div className="flex flex-wrap items-center justify-between text-xs text-slate-500 pt-1">
+                <span>Estimasi baca: {autoReadTime}</span>
+                <span>{liveAnalysis.wordCount} kata</span>
+              </div>
             </div>
+
+            {/* Yoast-style 4-Tab SEO & Readability Panel */}
+            <PostSEOPanel
+              title={title}
+              slug={slug}
+              summary={summary}
+              content={content}
+              coverImage={coverImage}
+              coverAlt={coverAlt}
+              seo={seo}
+              onChange={setSeo}
+            />
           </div>
 
-          {!isEdit && isPrivileged && (
-            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-6">
-              <label className="block text-xs font-semibold text-[#344054] mb-1.5">
-                Poin Ringkasan Utama (Opsional, pisahkan per baris)
+          {/* RIGHT SIDEBAR (Desktop always visible, Mobile drawer toggle) */}
+          <aside
+            className={`${
+              mobileSidebarOpen ? 'block' : 'hidden lg:block'
+            } space-y-5 lg:sticky lg:top-20`}
+          >
+            {/* Schedule & Publication (Privileged) */}
+            {isPrivileged && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <CalendarClock className="w-4 h-4 text-[#0044ff]" />
+                  Jadwal Publikasi (WIB)
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPublishIntent('now')}
+                    className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                      publishIntent === 'now'
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    Terbit Langsung
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPublishIntent('scheduled')}
+                    className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                      publishIntent === 'scheduled'
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    Jadwalkan WIB
+                  </button>
+                </div>
+                {publishIntent === 'scheduled' && (
+                  <div className="space-y-1.5 pt-1">
+                    <input
+                      type="datetime-local"
+                      value={scheduleWIB}
+                      onChange={(e) => setScheduleWIB(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                    />
+                    <p className="text-[11px] text-slate-500">
+                      Waktu input dalam WIB (UTC+7), disimpan sebagai UTC di server.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Category & Tags */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Kategori
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#0044ff]"
+                >
+                  {categoryOptions.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Tag Artikel
+                </label>
+                <input
+                  type="text"
+                  value={tagsInput}
+                  onChange={(e) => setTagsInput(e.target.value)}
+                  placeholder="Pisahkan dengan koma, mis. SEO, Go, React"
+                  className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                />
+                {availableTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {availableTags.slice(0, 8).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => addQuickTag(t.name)}
+                        className="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#0044ff]"
+                      >
+                        + {t.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Featured Image + Alt + Caption */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Gambar Sampul
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowUrlInput((v) => !v)}
+                  className="text-[11px] font-semibold text-[#0044ff] hover:underline"
+                >
+                  {showUrlInput ? 'Tutup URL' : 'Tempel URL'}
+                </button>
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleCoverFile(file);
+                  e.target.value = '';
+                }}
+              />
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingCover(true);
+                }}
+                onDragLeave={() => setIsDraggingCover(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingCover(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) void handleCoverFile(file);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                className={`cursor-pointer rounded-xl border-2 border-dashed p-3 text-center transition-colors ${
+                  isDraggingCover
+                    ? 'border-[#0044ff] bg-blue-50/60'
+                    : 'border-slate-200 hover:border-slate-300 bg-slate-50/50'
+                }`}
+              >
+                {coverImage && !coverLoadError ? (
+                  <div className="relative aspect-video rounded-lg overflow-hidden bg-slate-100">
+                    <img
+                      src={coverImage}
+                      alt={coverAlt || title}
+                      onError={() => setCoverLoadError(true)}
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCoverImage('');
+                        setCoverMeta('');
+                      }}
+                      className="absolute top-2 right-2 p-1 rounded-full bg-slate-900/70 text-white hover:bg-slate-900"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="py-5 flex flex-col items-center gap-1.5 text-slate-500">
+                    {coverUploading ? (
+                      <span className="text-xs font-medium">Mengonversi ke WebP...</span>
+                    ) : (
+                      <>
+                        <Upload className="w-5 h-5 text-slate-400" />
+                        <span className="text-xs font-medium">Klik atau seret gambar (otomatis WebP)</span>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {coverMeta && (
+                <p className="text-[11px] text-emerald-700 flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {coverMeta}
+                </p>
+              )}
+              {coverUploadError && <p className="text-[11px] text-rose-600">{coverUploadError}</p>}
+
+              {showUrlInput && (
+                <input
+                  type="url"
+                  value={coverImage}
+                  onChange={(e) => {
+                    setCoverLoadError(false);
+                    setCoverImage(e.target.value);
+                  }}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                />
+              )}
+
+              <input
+                type="text"
+                value={coverAlt}
+                onChange={(e) => setCoverAlt(e.target.value)}
+                placeholder="Alt text gambar sampul (SEO)"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+              />
+              <input
+                type="text"
+                value={coverCaption}
+                onChange={(e) => setCoverCaption(e.target.value)}
+                placeholder="Caption gambar sampul (opsional)"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+              />
+            </div>
+
+            {/* Excerpt / Summary */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Ringkasan / Excerpt
               </label>
               <textarea
                 rows={3}
-                value={keyPoints}
-                onChange={(e) => setKeyPoints(e.target.value)}
-                placeholder={'Poin utama pertama\nPoin utama kedua\nPoin utama ketiga'}
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm text-[#101828] border border-[#D0D5DD] rounded-xl focus:border-[#101828] focus:ring-1 focus:ring-[#101828] outline-none"
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Metadata & Media Column */}
-        <div className="lg:col-span-4 space-y-5">
-          <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-5 space-y-4">
-            <h3 className="text-sm font-bold text-[#101828]">Kategori & Tagar</h3>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#344054] mb-1.5">
-                Pilih Kanal Kategori
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full min-h-[42px] px-3 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none bg-white cursor-pointer"
-              >
-                {categoryOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#344054] mb-1.5">
-                Tagar Topik (pisahkan koma, maks 5)
-              </label>
-              <input
-                type="text"
-                value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
-                placeholder="Contoh: AI, Bisnis, Kampus"
-                className="w-full min-h-[42px] px-3 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+                placeholder="Ringkasan singkat artikel untuk kartu beranda..."
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
               />
             </div>
 
-            {currentUser && (
-              <div className="pt-2 border-t border-[#EAECF0] flex items-center gap-2.5 text-xs text-[#475467]">
-                <span className="w-7 h-7 rounded-full bg-[#101828] text-white flex items-center justify-center font-bold shrink-0">
-                  {currentUser.name.charAt(0).toUpperCase()}
-                </span>
-                <div className="min-w-0">
-                  <div className="font-semibold text-[#101828] truncate">
-                    Penulis: {currentUser.name}
-                  </div>
-                  <div className="text-[11px] text-[#667085]">
-                    {ROLE_LABELS[currentUser.role] || currentUser.role} • {autoReadTime}
-                  </div>
-                </div>
+            {/* Series & Paywall */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                <BookOpen className="w-4 h-4 text-[#0044ff]" />
+                Series &amp; Akses Premium
               </div>
-            )}
-          </div>
-
-          {/* Series & Paid Chapter Card */}
-          <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-5 space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-[#14083F]" />
-                <h3 className="text-sm font-bold text-[#101828]">Series &amp; Akses Chapter</h3>
-              </div>
-              {isPaid && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                  <Lock className="w-3 h-3" />
-                  Berbayar
-                </span>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#344054] mb-1">
-                Nama Series (Opsional)
-              </label>
               <input
                 type="text"
                 value={seriesTitle}
                 onChange={(e) => {
-                  const val = e.target.value;
-                  setSeriesTitle(val);
-                  if (!seriesSlug.trim() || seriesSlug === seriesTitle.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) {
-                    setSeriesSlug(
-                      val
-                        .toLowerCase()
-                        .trim()
-                        .replace(/[^a-z0-9]+/g, '-')
-                        .replace(/^-|-$/g, '')
-                    );
-                  }
+                  setSeriesTitle(e.target.value);
+                  if (!seriesSlug) setSeriesSlug(slugifyText(e.target.value));
                 }}
-                placeholder="Contoh: Panduan Lengkap Membangun Bisnis SaaS"
-                className="w-full min-h-[40px] px-3 py-1.5 text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                placeholder="Judul Series (opsional)"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
               />
-            </div>
-
-            {(seriesTitle.trim() !== '' || seriesSlug.trim() !== '') && (
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Slug Series
-                  </label>
+              {(seriesTitle || seriesSlug) && (
+                <div className="grid grid-cols-2 gap-2">
                   <input
                     type="text"
                     value={seriesSlug}
-                    onChange={(e) => setSeriesSlug(e.target.value)}
-                    placeholder="panduan-bisnis-saas"
-                    className="w-full min-h-[38px] px-2.5 py-1.5 text-xs font-mono border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                    onChange={(e) => setSeriesSlug(slugifyText(e.target.value))}
+                    placeholder="slug-series"
+                    className="px-3 py-2 text-xs border border-slate-200 rounded-xl font-mono focus:outline-none"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#344054] mb-1">
-                    Urutan Part ke-
-                  </label>
                   <input
                     type="number"
                     min={1}
-                    max={99}
                     value={seriesOrder}
                     onChange={(e) => setSeriesOrder(Math.max(1, Number(e.target.value) || 1))}
-                    className="w-full min-h-[38px] px-2.5 py-1.5 text-sm font-semibold border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
+                    placeholder="Urutan"
+                    className="px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none"
                   />
-                </div>
-              </div>
-            )}
-
-            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isPaid}
-                onChange={(e) => setIsPaid(e.target.checked)}
-                className="w-4 h-4 mt-0.5 rounded border-[#D0D5DD] accent-[#14083F] shrink-0"
-              />
-              <div className="text-xs leading-snug">
-                <div className="font-semibold text-[#101828]">
-                  Kunci Sebagai Konten Berbayar (Premium)
-                </div>
-                <div className="text-[#667085] mt-0.5">
-                  Pengunjung gratis hanya melihat pratinjau 2 paragraf sebelum diminta masuk sebagai Member Premium.
-                </div>
-              </div>
-            </label>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#101828]">Gambar Cover</h3>
-              <div className="flex items-center gap-1.5">
-                {coverImage.trim() && (
-                  <button
-                    type="button"
-                    disabled={coverUploading}
-                    onClick={() => {
-                      setCoverImage('');
-                      setCoverLoadError(false);
-                      setCoverMeta('');
-                      setCoverUploadError('');
-                    }}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#EAECF0] bg-white hover:bg-[#FEF3F2] hover:border-[#FECDCA] text-xs font-medium text-[#667085] hover:text-[#B42318] transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Hapus</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={coverUploading}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{coverUploading ? 'Memproses...' : 'Pilih Gambar'}</span>
-                </button>
-              </div>
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const selected = e.target.files?.[0];
-                if (selected) {
-                  handleCoverFile(selected);
-                }
-                e.target.value = '';
-              }}
-            />
-
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDraggingCover(true);
-              }}
-              onDragLeave={(e) => {
-                e.preventDefault();
-                setIsDraggingCover(false);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDraggingCover(false);
-                const dropped = e.dataTransfer.files?.[0];
-                if (dropped) {
-                  handleCoverFile(dropped);
-                }
-              }}
-              onClick={() => {
-                if (!coverUploading) fileInputRef.current?.click();
-              }}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if ((e.key === 'Enter' || e.key === ' ') && !coverUploading) {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-              aria-label="Seret dan lepas gambar atau klik untuk memilih file"
-              className={`relative aspect-video rounded-xl overflow-hidden border-2 border-dashed transition-colors flex items-center justify-center cursor-pointer group ${
-                isDraggingCover
-                  ? 'border-[#101828] bg-[#F2F4F7]'
-                  : 'border-[#D0D5DD] hover:border-[#98A2B3] bg-[#F9FAFB]'
-              }`}
-            >
-              {coverImage.trim() && !coverLoadError ? (
-                <>
-                  <img
-                    src={coverImage}
-                    alt="Preview cover artikel"
-                    onError={() => setCoverLoadError(true)}
-                    className="w-full h-full object-cover"
-                  />
-                  <div
-                    className={`absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center transition-opacity ${
-                      isDraggingCover || coverUploading
-                        ? 'opacity-100 bg-[#101828]/70 text-white'
-                        : 'opacity-0 group-hover:opacity-100 bg-[#101828]/55 text-white'
-                    }`}
-                  >
-                    <Upload className="w-5 h-5" />
-                    <span className="text-xs font-semibold">
-                      {coverUploading
-                        ? 'Mengonversi ke WebP & mengunggah...'
-                        : 'Drop gambar di sini atau klik untuk ganti'}
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <div className="flex flex-col items-center gap-1.5 text-[#667085] px-4 text-center">
-                  <ImageIcon className="w-6 h-6" />
-                  <span className="text-xs font-medium text-[#344054]">
-                    {coverUploading
-                      ? 'Mengonversi ke WebP & mengunggah...'
-                      : 'Drag & drop gambar atau klik untuk pilih file'}
-                  </span>
-                  <span className="text-[11px] text-[#667085]">
-                    Otomatis dikonversi ke WebP agar ringan
-                  </span>
                 </div>
               )}
-            </div>
-
-            {coverMeta && (
-              <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>{coverMeta}</span>
-              </div>
-            )}
-
-            {coverUploadError && (
-              <div className="flex items-center gap-1.5 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>{coverUploadError}</span>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setShowUrlInput((prev) => !prev)}
-              className="text-xs font-medium text-[#475467] hover:text-[#101828] underline cursor-pointer"
-            >
-              {showUrlInput ? 'Sembunyikan input URL' : 'atau tempel link URL gambar'}
-            </button>
-
-            {showUrlInput && (
-              <input
-                type="text"
-                value={coverImage}
-                onChange={(e) => {
-                  setCoverLoadError(false);
-                  setCoverMeta('');
-                  setCoverUploadError('');
-                  setCoverImage(e.target.value);
-                }}
-                placeholder="https://contoh.com/gambar-cover.webp"
-                className="w-full min-h-[42px] px-3 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] outline-none"
-              />
-            )}
-          </div>
-
-          {!isEdit && isReader && (
-            <div className="bg-[#F9FAFB] rounded-2xl border border-[#EAECF0] p-4 space-y-2.5">
-              <label className="flex items-start gap-2.5 text-xs text-[#344054] leading-relaxed cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={agreedTerms}
-                  onChange={(e) => setAgreedTerms(e.target.checked)}
-                  className="w-4 h-4 mt-0.5 rounded border-[#D0D5DD] accent-[#101828] shrink-0"
+                  checked={isPaid}
+                  onChange={(e) => setIsPaid(e.target.checked)}
+                  className="rounded border-slate-300 text-[#0044ff]"
                 />
-                <span>
-                  Saya setuju dengan{' '}
-                  {onOpenTerms ? (
-                    <button
-                      type="button"
-                      onClick={onOpenTerms}
-                      className="font-semibold text-[#101828] underline cursor-pointer"
-                    >
-                      Syarat &amp; Ketentuan Menulis
-                    </button>
-                  ) : (
-                    <strong>Syarat &amp; Ketentuan Menulis</strong>
-                  )}{' '}
-                  dan memahami bahwa artikel akan diperiksa Admin sebelum tayang.
-                </span>
+                <Lock className="w-3.5 h-3.5 text-amber-600" />
+                Khusus Member Premium (Berbayar)
               </label>
             </div>
-          )}
+
+            {/* Key Points (Privileged) */}
+            {isPrivileged && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                  Poin Utama (1 per baris)
+                </label>
+                <textarea
+                  rows={3}
+                  value={keyPoints}
+                  onChange={(e) => setKeyPoints(e.target.value)}
+                  placeholder="Poin penting 1&#10;Poin penting 2"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                />
+              </div>
+            )}
+
+            {/* Revision History (Edit mode) */}
+            {isEdit && revisions.length > 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setShowRevisions((v) => !v)}
+                  className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-700"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <History className="w-4 h-4 text-[#0044ff]" />
+                    Riwayat Revisi ({revisions.length})
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#0044ff]">
+                    {showRevisions ? 'Tutup' : 'Lihat'}
+                  </span>
+                </button>
+                {showRevisions && (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {revisions.map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="p-2.5 rounded-xl border border-slate-100 bg-slate-50 text-xs space-y-1"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-800">v{rev.version}</span>
+                          <span className="text-[10px] text-slate-400">
+                            {new Date(rev.createdAt).toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        <div className="text-slate-600 truncate">{rev.title}</div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTitle(rev.title);
+                            setSummary(rev.summary);
+                            setContent(rev.content);
+                          }}
+                          className="text-[11px] font-semibold text-[#0044ff] hover:underline"
+                        >
+                          Pulihkan ke editor
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Terms for Readers */}
+            {!isEdit && isReader && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <label className="flex items-start gap-2 text-xs text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={agreedTerms}
+                    onChange={(e) => setAgreedTerms(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-300 text-[#0044ff]"
+                  />
+                  <span>
+                    Saya menyetujui{' '}
+                    {onOpenTerms ? (
+                      <button
+                        type="button"
+                        onClick={onOpenTerms}
+                        className="text-[#0044ff] font-semibold hover:underline"
+                      >
+                        Syarat &amp; Ketentuan Penulis
+                      </button>
+                    ) : (
+                      'Syarat & Ketentuan Penulis'
+                    )}
+                    .
+                  </span>
+                </label>
+              </div>
+            )}
+          </aside>
         </div>
       </div>
-    </form>
+    </div>
   );
 };

@@ -148,6 +148,7 @@ func (h *APIHandler) resolveLikeActorKeyForViewer(r *http.Request, viewer *model
 }
 
 func (h *APIHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
+	_, _ = h.store.PublishDueScheduledArticles()
 	query := r.URL.Query().Get("q")
 	category := r.URL.Query().Get("category")
 
@@ -182,6 +183,7 @@ func (h *APIHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
+	_, _ = h.store.PublishDueScheduledArticles()
 	slug := r.PathValue("slug")
 	if slug == "" {
 		// Fallback for query param or manual parsing if needed
@@ -191,17 +193,54 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	viewer, _, _ := h.extractUser(r)
+	previewToken := strings.TrimSpace(r.URL.Query().Get("previewToken"))
+
 	article, err := h.store.GetArticleBySlug(slug)
 	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "tidak ditemukan") {
-			h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Artikel tidak ditemukan"})
+		// 1. Check authorized preview token (noindex + private cache)
+		if previewToken != "" {
+			if pt, pErr := h.store.GetPreviewToken(previewToken); pErr == nil && pt != nil {
+				if pArt, aErr := h.store.GetArticleByID(pt.ArticleID); aErr == nil && pArt != nil {
+					w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+					w.Header().Set("Cache-Control", "private, no-store")
+					article = pArt
+					err = nil
+				}
+			}
+		}
+		// 2. Or owner/editor logged-in preview
+		if err != nil && viewer != nil {
+			if pArt, aErr := h.store.GetArticleByID(slug); aErr == nil && pArt != nil {
+				isMgr := isAdminRole(viewer.Role) || h.hasPermission(viewer.Role, "articles:manage")
+				if isMgr || pArt.SubmittedBy == viewer.ID {
+					w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+					w.Header().Set("Cache-Control", "private, no-store")
+					article = pArt
+					err = nil
+				}
+			}
+		}
+		// 3. Or 301 redirect from historical published slug
+		if err != nil {
+			if redir, rErr := h.store.ResolveSlugRedirect(slug); rErr == nil && redir != nil {
+				if targetArt, tErr := h.store.GetArticleBySlug(redir.NewSlug); tErr == nil && targetArt != nil && targetArt.Status == "published" {
+					h.writeJSON(w, http.StatusOK, map[string]interface{}{
+						"success":    true,
+						"redirectTo": fmt.Sprintf("/%s/", targetArt.Slug),
+						"targetSlug": targetArt.Slug,
+					})
+					return
+				}
+			}
+			if strings.Contains(strings.ToLower(err.Error()), "tidak ditemukan") {
+				h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Artikel tidak ditemukan"})
+				return
+			}
+			h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat artikel"})
 			return
 		}
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat artikel"})
-		return
 	}
-
-	viewer, _, _ := h.extractUser(r)
 	actorKey := h.resolveLikeActorKeyForViewer(r, viewer, "")
 	if likedMap, err := h.store.GetLikedArticleIDs(actorKey); err == nil && likedMap[article.ID] {
 		article.LikedByMe = true
@@ -477,6 +516,32 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	if existing.Status == "published" && updated.Slug != "" && existing.Slug != "" && updated.Slug != existing.Slug {
+		_ = h.store.RecordSlugRedirect(model.SlugRedirect{
+			OldSlug:   existing.Slug,
+			NewSlug:   updated.Slug,
+			ArticleID: updated.ID,
+			TargetURL: fmt.Sprintf("/%s/", updated.Slug),
+		})
+	}
+	var seoSnap model.PostSEO
+	if updated.SEO != nil {
+		seoSnap = *updated.SEO
+	}
+	_ = h.store.SavePostRevision(model.PostRevision{
+		ArticleID:    updated.ID,
+		Version:      updated.Version,
+		Title:        updated.Title,
+		Slug:         updated.Slug,
+		Summary:      updated.Summary,
+		Content:      updated.Content,
+		Category:     updated.Category,
+		Tags:         updated.Tags,
+		SEO:          seoSnap,
+		EditedBy:     user.ID,
+		EditedByName: user.Name,
+		Note:         "Pembaruan oleh penulis",
+	})
 	if cleared, reviewErr := h.store.ReviewArticle(existing.ID, nextStatus, ""); reviewErr == nil {
 		updated = cleared
 	}
@@ -1307,13 +1372,22 @@ func (h *APIHandler) AdminReviewArticle(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *APIHandler) AdminUpdateArticle(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requirePermission(w, r, "articles:manage"); !ok {
+	admin, ok := h.requirePermission(w, r, "articles:manage")
+	if !ok {
 		return
 	}
 	id := r.PathValue("id")
+	existing, _ := h.store.GetArticleByID(id)
 	var payload model.Article
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
+		return
+	}
+	if existing != nil && payload.Version > 0 && existing.Version > 0 && payload.Version != existing.Version {
+		h.writeJSON(w, http.StatusConflict, map[string]interface{}{
+			"error":         "Artikel telah diperbarui oleh editor lain. Muat ulang versi terbaru terlebih dahulu.",
+			"latestVersion": existing.Version,
+		})
 		return
 	}
 	updated, err := h.store.UpdateArticle(id, payload)
@@ -1321,6 +1395,32 @@ func (h *APIHandler) AdminUpdateArticle(w http.ResponseWriter, r *http.Request) 
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
+	if existing != nil && existing.Status == "published" && updated.Slug != "" && existing.Slug != "" && updated.Slug != existing.Slug {
+		_ = h.store.RecordSlugRedirect(model.SlugRedirect{
+			OldSlug:   existing.Slug,
+			NewSlug:   updated.Slug,
+			ArticleID: updated.ID,
+			TargetURL: fmt.Sprintf("/%s/", updated.Slug),
+		})
+	}
+	var seoSnap model.PostSEO
+	if updated.SEO != nil {
+		seoSnap = *updated.SEO
+	}
+	_ = h.store.SavePostRevision(model.PostRevision{
+		ArticleID:    updated.ID,
+		Version:      updated.Version,
+		Title:        updated.Title,
+		Slug:         updated.Slug,
+		Summary:      updated.Summary,
+		Content:      updated.Content,
+		Category:     updated.Category,
+		Tags:         updated.Tags,
+		SEO:          seoSnap,
+		EditedBy:     admin.ID,
+		EditedByName: admin.Name,
+		Note:         "Pembaruan editorial",
+	})
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    updated,

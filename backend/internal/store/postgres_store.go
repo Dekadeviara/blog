@@ -491,6 +491,68 @@ func (ps *PostgresStore) migrate() error {
 		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 	);
 	CREATE INDEX IF NOT EXISTS idx_ad_audit_campaign ON ad_audit_logs(campaign_id);
+
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE;
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS scheduled_at TIMESTAMP WITH TIME ZONE;
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1;
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS cover_alt TEXT NOT NULL DEFAULT '';
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS cover_caption TEXT NOT NULL DEFAULT '';
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS seo_json JSONB;
+	ALTER TABLE categories ADD COLUMN IF NOT EXISTS parent_id VARCHAR(64) NOT NULL DEFAULT '';
+
+	CREATE TABLE IF NOT EXISTS tags (
+		id VARCHAR(64) PRIMARY KEY,
+		name VARCHAR(120) NOT NULL,
+		slug VARCHAR(120) UNIQUE NOT NULL,
+		description TEXT NOT NULL DEFAULT ''
+	);
+
+	CREATE TABLE IF NOT EXISTS media_assets (
+		id VARCHAR(64) PRIMARY KEY,
+		url TEXT NOT NULL,
+		title VARCHAR(255) NOT NULL DEFAULT '',
+		alt_text TEXT NOT NULL DEFAULT '',
+		caption TEXT NOT NULL DEFAULT '',
+		content_type VARCHAR(64) NOT NULL DEFAULT '',
+		width INTEGER NOT NULL DEFAULT 0,
+		height INTEGER NOT NULL DEFAULT 0,
+		size_bytes INTEGER NOT NULL DEFAULT 0,
+		uploaded_by VARCHAR(64) NOT NULL DEFAULT '',
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+	);
+
+	CREATE TABLE IF NOT EXISTS post_revisions (
+		id VARCHAR(64) PRIMARY KEY,
+		article_id VARCHAR(64) NOT NULL,
+		version INTEGER NOT NULL,
+		title TEXT NOT NULL,
+		slug VARCHAR(255) NOT NULL,
+		summary TEXT NOT NULL DEFAULT '',
+		content TEXT NOT NULL DEFAULT '',
+		category VARCHAR(120) NOT NULL DEFAULT '',
+		tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+		seo JSONB,
+		edited_by VARCHAR(64) NOT NULL DEFAULT '',
+		edited_by_name VARCHAR(255) NOT NULL DEFAULT '',
+		note TEXT NOT NULL DEFAULT '',
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_post_revisions_article ON post_revisions(article_id, version DESC);
+
+	CREATE TABLE IF NOT EXISTS slug_redirects (
+		old_slug VARCHAR(255) PRIMARY KEY,
+		new_slug VARCHAR(255) NOT NULL DEFAULT '',
+		article_id VARCHAR(64) NOT NULL DEFAULT '',
+		target_url TEXT NOT NULL DEFAULT '',
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+	);
+
+	CREATE TABLE IF NOT EXISTS preview_tokens (
+		token VARCHAR(128) PRIMARY KEY,
+		article_id VARCHAR(64) NOT NULL,
+		expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+	);
 	`
 	_, err := ps.db.Exec(query)
 	if err != nil {
@@ -1008,18 +1070,37 @@ func (ps *PostgresStore) seedIfEmpty() error {
 
 func scanArticle(scanner interface{ Scan(...interface{}) error }) (*model.Article, error) {
 	var a model.Article
-	var keyPointsJSON, tagsJSON []byte
+	var keyPointsJSON, tagsJSON, seoJSON []byte
+	var updatedAt, scheduledAt sql.NullTime
 	err := scanner.Scan(
 		&a.ID, &a.Title, &a.Slug, &a.Summary, &a.Content, &a.Category,
 		&a.Author.Name, &a.Author.Role, &a.Author.Avatar, &a.Author.Bio,
 		&a.CoverImage, &a.ReadTime, &a.Views, &a.Likes, &keyPointsJSON, &tagsJSON, &a.Featured,
 		&a.Status, &a.SubmittedBy, &a.ReviewNote, &a.SeriesSlug, &a.SeriesTitle, &a.SeriesOrder, &a.IsPaid, &a.PublishedAt,
+		&updatedAt, &scheduledAt, &a.Version, &a.CoverAlt, &a.CoverCaption, &seoJSON,
 	)
 	if err != nil {
 		return nil, err
 	}
 	_ = json.Unmarshal(keyPointsJSON, &a.KeyPoints)
 	_ = json.Unmarshal(tagsJSON, &a.Tags)
+	if len(seoJSON) > 0 && string(seoJSON) != "null" {
+		var seo model.PostSEO
+		if err := json.Unmarshal(seoJSON, &seo); err == nil {
+			a.SEO = &seo
+		}
+	}
+	if updatedAt.Valid {
+		t := updatedAt.Time
+		a.UpdatedAt = &t
+	}
+	if scheduledAt.Valid {
+		t := scheduledAt.Time
+		a.ScheduledAt = &t
+	}
+	if a.Version < 1 {
+		a.Version = 1
+	}
 	a.Status = effectiveArticleStatus(a.Status)
 	return &a, nil
 }
@@ -1028,7 +1109,8 @@ const articleSelectCols = `
 	id, title, slug, summary, content, category,
 	author_name, author_role, author_avatar, author_bio,
 	cover_image, read_time, views, likes, key_points, tags, featured,
-	status, submitted_by, review_note, series_slug, series_title, series_order, is_paid, published_at
+	status, submitted_by, review_note, series_slug, series_title, series_order, is_paid, published_at,
+	updated_at, scheduled_at, COALESCE(version, 1), COALESCE(cover_alt, ''), COALESCE(cover_caption, ''), seo_json
 `
 
 func (ps *PostgresStore) ListArticles(query, category string) ([]model.Article, error) {
@@ -1236,18 +1318,30 @@ func (ps *PostgresStore) CreateArticle(article model.Article) (*model.Article, e
 	if err != nil {
 		tagsJSON = []byte("[]")
 	}
+	var seoJSON interface{}
+	if article.SEO != nil {
+		if b, sErr := json.Marshal(article.SEO); sErr == nil {
+			seoJSON = string(b)
+		}
+	}
+	now := time.Now().UTC()
+	if article.Version < 1 {
+		article.Version = 1
+	}
 
 	query := `
 		INSERT INTO articles (
 			id, title, slug, summary, content, category,
 			author_name, author_role, author_avatar, author_bio,
 			cover_image, read_time, views, key_points, tags, featured,
-			status, submitted_by, review_note, series_slug, series_title, series_order, is_paid, published_at
+			status, submitted_by, review_note, series_slug, series_title, series_order, is_paid, published_at,
+			updated_at, scheduled_at, version, cover_alt, cover_caption, seo_json
 		) VALUES (
 			$1, $2, $3, $4, $5, $6,
 			$7, $8, $9, $10,
 			$11, $12, $13, $14, $15, $16,
-			$17, $18, $19, $20, $21, $22, $23, $24
+			$17, $18, $19, $20, $21, $22, $23, $24,
+			$25, $26, $27, $28, $29, $30::jsonb
 		)
 	`
 
@@ -1257,6 +1351,7 @@ func (ps *PostgresStore) CreateArticle(article model.Article) (*model.Article, e
 		article.Author.Name, article.Author.Role, article.Author.Avatar, article.Author.Bio,
 		article.CoverImage, article.ReadTime, article.Views, string(keyPointsJSON), string(tagsJSON), article.Featured,
 		article.Status, article.SubmittedBy, article.ReviewNote, article.SeriesSlug, article.SeriesTitle, article.SeriesOrder, article.IsPaid, article.PublishedAt,
+		now, article.ScheduledAt, article.Version, article.CoverAlt, article.CoverCaption, seoJSON,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("gagal insert artikel ke postgres: %w", err)
@@ -1286,7 +1381,7 @@ func (ps *PostgresStore) ListCategories() ([]model.Category, error) {
 		return nil, err
 	}
 
-	catRows, err := ps.db.Query(`SELECT id, name, slug, description FROM categories ORDER BY created_at ASC, name ASC`)
+	catRows, err := ps.db.Query(`SELECT id, name, slug, description, COALESCE(parent_id, '') FROM categories ORDER BY created_at ASC, name ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -1298,7 +1393,7 @@ func (ps *PostgresStore) ListCategories() ([]model.Category, error) {
 
 	for catRows.Next() {
 		var c model.Category
-		if err := catRows.Scan(&c.ID, &c.Name, &c.Slug, &c.Description); err != nil {
+		if err := catRows.Scan(&c.ID, &c.Name, &c.Slug, &c.Description, &c.ParentID); err != nil {
 			return nil, err
 		}
 		c.Count = counts[strings.ToLower(c.Name)]
@@ -1404,10 +1499,22 @@ func (ps *PostgresStore) UpdateArticle(id string, article model.Article) (*model
 		seriesOrder = 0
 	}
 
+	var seoJSON interface{}
+	if article.SEO != nil {
+		if b, sErr := json.Marshal(article.SEO); sErr == nil {
+			seoJSON = string(b)
+		}
+	}
+	cleanSlug := strings.TrimSpace(article.Slug)
+	if cleanSlug != "" {
+		cleanSlug = slugifyCategory(cleanSlug)
+	}
+
 	query := `
 		UPDATE articles
 		SET
 			title = COALESCE(NULLIF($2, ''), title),
+			slug = COALESCE(NULLIF($15, ''), slug),
 			summary = COALESCE(NULLIF($3, ''), summary),
 			content = COALESCE(NULLIF($4, ''), content),
 			category = COALESCE(NULLIF($5, ''), category),
@@ -1419,11 +1526,17 @@ func (ps *PostgresStore) UpdateArticle(id string, article model.Article) (*model
 			series_slug = $11,
 			series_title = $12,
 			series_order = $13,
-			is_paid = $14
+			is_paid = $14,
+			scheduled_at = $16,
+			cover_alt = $17,
+			cover_caption = $18,
+			seo_json = COALESCE($19::jsonb, seo_json),
+			version = COALESCE(version, 1) + 1,
+			updated_at = NOW()
 		WHERE id = $1 OR slug = $1
 		RETURNING ` + articleSelectCols + `
 	`
-	row := ps.db.QueryRow(query, id, article.Title, article.Summary, article.Content, article.Category, article.CoverImage, article.ReadTime, string(tagsJSON), article.Featured, article.Status, seriesSlug, seriesTitle, seriesOrder, article.IsPaid)
+	row := ps.db.QueryRow(query, id, article.Title, article.Summary, article.Content, article.Category, article.CoverImage, article.ReadTime, string(tagsJSON), article.Featured, article.Status, seriesSlug, seriesTitle, seriesOrder, article.IsPaid, cleanSlug, article.ScheduledAt, article.CoverAlt, article.CoverCaption, seoJSON)
 	a, err := scanArticle(row)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

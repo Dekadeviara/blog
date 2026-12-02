@@ -19,8 +19,11 @@ import type {
   SiteCMSConfig,
   TrafficAnalyticsSummary,
   CreatorPayout,
+  TagItem,
+  MediaAsset,
 } from '../types';
 import { ROLE_LABELS, isAdminRole, hasPermission } from '../types';
+import { seoStatusLabel } from '../utils/seoAnalyzer';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import { AdminCMSPanel } from './AdminCMSPanel';
 import { ArticleEditor, ARTICLE_CATEGORY_OPTIONS } from './ArticleEditor';
@@ -305,9 +308,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Search & filter state
   const [userSearch, setUserSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
-  const [articleSearch, setArticleSearch] = useState('');
-  const [articleCategoryFilter, setArticleCategoryFilter] = useState('all');
-  const [articleStatusFilter, setArticleStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [articleSearch, setArticleSearch] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('q') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [articleCategoryFilter, setArticleCategoryFilter] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('category') || 'all';
+    } catch {
+      return 'all';
+    }
+  });
+  const [articleStatusFilter, setArticleStatusFilter] = useState<
+    'all' | 'published' | 'scheduled' | 'draft' | 'trash'
+  >(() => {
+    try {
+      const s = new URLSearchParams(window.location.search).get('status');
+      if (s === 'published' || s === 'scheduled' || s === 'draft' || s === 'trash') return s;
+    } catch {
+      // ignore
+    }
+    return 'all';
+  });
+  const [selectedArticleIds, setSelectedArticleIds] = useState<string[]>([]);
+  const [bulkActionLoading, setBulkActionLoading] = useState(false);
+  const [replacementCategoryId, setReplacementCategoryId] = useState('');
+  const [tagsList, setTagsList] = useState<TagItem[]>([]);
+  const [newTagName, setNewTagName] = useState('');
+  const [tagSubmitting, setTagSubmitting] = useState(false);
+  const [mediaLibrary, setMediaLibrary] = useState<MediaAsset[]>([]);
   const [articlePeriodFilter, setArticlePeriodFilter] = useState<
     'all' | 'today' | '7d' | 'this_month' | 'last_month' | '3m'
   >('all');
@@ -841,7 +873,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         a.title.toLowerCase().includes(articleSearch.toLowerCase()) ||
         a.author.name.toLowerCase().includes(articleSearch.toLowerCase());
       const matchCat = articleCategoryFilter === 'all' || a.category === articleCategoryFilter;
-      const matchStatus = articleStatusFilter === 'all' || st === articleStatusFilter;
+      const matchStatus =
+        articleStatusFilter === 'all' ? st !== 'trash' : st === articleStatusFilter;
       const matchPeriod = matchesPeriodFilter(a.publishedAt, articlePeriodFilter);
       const matchAccess =
         articleAccessFilter === 'all' ||
@@ -886,9 +919,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     });
 
   const draftArticlesCount = editorialArticles.filter((a) => a.status === 'draft').length;
+  const scheduledArticlesCount = editorialArticles.filter((a) => a.status === 'scheduled').length;
+  const trashArticlesCount = editorialArticles.filter((a) => a.status === 'trash').length;
   const pendingArticlesCount = articles.filter((a) => a.status === 'pending').length;
   const publishedArticlesCount = editorialArticles.filter((a) => !a.status || a.status === 'published').length;
+  const activeEditorialArticlesCount = editorialArticles.filter((a) => a.status !== 'trash').length;
   const rejectedArticlesCount = articles.filter((a) => a.status === 'rejected').length;
+
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (articleStatusFilter !== 'all') url.searchParams.set('status', articleStatusFilter);
+      else url.searchParams.delete('status');
+      if (articleCategoryFilter !== 'all') url.searchParams.set('category', articleCategoryFilter);
+      else url.searchParams.delete('category');
+      if (articleSearch.trim()) url.searchParams.set('q', articleSearch.trim());
+      else url.searchParams.delete('q');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // ignore
+    }
+  }, [articleStatusFilter, articleCategoryFilter, articleSearch]);
+
+  useEffect(() => {
+    if (activeTab !== 'categories') return;
+    fetch('/api/tags')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setTagsList(Array.isArray(d) ? d : []))
+      .catch(() => {});
+    fetch('/api/media', { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setMediaLibrary(Array.isArray(d) ? d : []))
+      .catch(() => {});
+  }, [activeTab, token]);
 
   const filteredSubs = subscribers.filter(
     (s) => !subSearch || s.email.toLowerCase().includes(subSearch.toLowerCase())
@@ -1303,13 +1366,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleDeleteCategory = async (id: string) => {
     setDeletingCategory(true);
     try {
-      const res = await fetch(`/api/admin/categories/${id}`, {
+      const qs = replacementCategoryId ? `?replacementId=${encodeURIComponent(replacementCategoryId)}` : '';
+      const res = await fetch(`/api/admin/categories/${id}${qs}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Gagal menghapus kategori');
       setConfirmDeleteCategoryId(null);
+      setReplacementCategoryId('');
       showToast('Kategori berhasil dihapus.');
       await loadDashboardData();
       onArticlesChanged();
@@ -1317,6 +1382,67 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       showToast(err instanceof Error ? err.message : 'Gagal menghapus kategori');
     } finally {
       setDeletingCategory(false);
+    }
+  };
+
+  const handleBulkArticleAction = async (
+    action: 'publish' | 'draft' | 'trash' | 'restore' | 'delete_permanent'
+  ) => {
+    if (selectedArticleIds.length === 0) return;
+    setBulkActionLoading(true);
+    try {
+      const res = await fetch('/api/admin/articles/bulk', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ ids: selectedArticleIds, action }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Aksi massal gagal');
+      setSelectedArticleIds([]);
+      showToast(`Aksi massal berhasil diterapkan (${json.updated || selectedArticleIds.length} artikel).`);
+      await loadDashboardData();
+      onArticlesChanged();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Aksi massal gagal');
+    } finally {
+      setBulkActionLoading(false);
+    }
+  };
+
+  const handleCreateTag = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTagName.trim()) return;
+    setTagSubmitting(true);
+    try {
+      const res = await fetch('/api/admin/tags', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ name: newTagName.trim(), description: '' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Gagal membuat tag');
+      setNewTagName('');
+      const refreshed = await fetch('/api/tags').then((r) => (r.ok ? r.json() : []));
+      setTagsList(Array.isArray(refreshed) ? refreshed : []);
+      showToast('Tag berhasil disimpan.');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Gagal membuat tag');
+    } finally {
+      setTagSubmitting(false);
+    }
+  };
+
+  const handleDeleteTag = async (id: string) => {
+    try {
+      const res = await fetch(`/api/admin/tags/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('Gagal menghapus tag');
+      setTagsList((prev) => prev.filter((t) => t.id !== id));
+      showToast('Tag dihapus.');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Gagal menghapus tag');
     }
   };
 
@@ -3328,9 +3454,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div className="flex items-center gap-4 overflow-x-auto scrollbar-none">
                         {(
                           [
-                            { id: 'all', label: 'Semua', count: editorialArticles.length },
+                            { id: 'all', label: 'Semua', count: activeEditorialArticlesCount },
                             { id: 'published', label: 'Tayang', count: publishedArticlesCount },
+                            { id: 'scheduled', label: 'Terjadwal', count: scheduledArticlesCount },
                             { id: 'draft', label: 'Draf', count: draftArticlesCount },
+                            { id: 'trash', label: 'Sampah', count: trashArticlesCount },
                           ] as const
                         ).map((st) => {
                           const active = articleStatusFilter === st.id;
@@ -3480,9 +3608,94 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </button>
                         </div>
                       </div>
-                      <div className="text-xs text-[#667085]">
-                        Menampilkan <strong className="text-[#101828]">{filteredArticles.length}</strong> artikel
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#667085]">
+                        <span>
+                          Menampilkan <strong className="text-[#101828]">{filteredArticles.length}</strong> artikel
+                        </span>
+                        {filteredArticles.length > 0 && (
+                          <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-[#344054]">
+                            <input
+                              type="checkbox"
+                              checked={
+                                filteredArticles.length > 0 &&
+                                filteredArticles.every((a) => selectedArticleIds.includes(a.id))
+                              }
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedArticleIds(filteredArticles.map((a) => a.id));
+                                } else {
+                                  setSelectedArticleIds([]);
+                                }
+                              }}
+                              className="w-4 h-4 rounded accent-[#101828]"
+                            />
+                            Pilih Semua
+                          </label>
+                        )}
                       </div>
+                      {selectedArticleIds.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs">
+                          <span className="font-semibold">
+                            {selectedArticleIds.length} artikel dipilih
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {articleStatusFilter !== 'trash' ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={bulkActionLoading}
+                                  onClick={() => void handleBulkArticleAction('publish')}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  Terbitkan
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={bulkActionLoading}
+                                  onClick={() => void handleBulkArticleAction('draft')}
+                                  className="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  Jadikan Draf
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={bulkActionLoading}
+                                  onClick={() => void handleBulkArticleAction('trash')}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  Pindah ke Sampah
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={bulkActionLoading}
+                                  onClick={() => void handleBulkArticleAction('restore')}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  Pulihkan ke Draf
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={bulkActionLoading}
+                                  onClick={() => void handleBulkArticleAction('delete_permanent')}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  Hapus Permanen
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedArticleIds([])}
+                              className="px-2 py-1 text-slate-300 hover:text-white cursor-pointer"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {filteredArticles.length === 0 ? (
@@ -3529,6 +3742,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 }`}
                             >
                               <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedArticleIds.includes(art.id)}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedArticleIds((prev) => [...prev, art.id]);
+                                    } else {
+                                      setSelectedArticleIds((prev) => prev.filter((id) => id !== art.id));
+                                    }
+                                  }}
+                                  aria-label={`Pilih artikel ${art.title}`}
+                                  className="w-4 h-4 rounded accent-[#101828] shrink-0 mt-1 sm:mt-0 cursor-pointer"
+                                />
                                 {isManualMode && canCheckSlide && (
                                   <label
                                     className="flex flex-col items-center gap-1 shrink-0 cursor-pointer select-none pt-1 sm:pt-0"
@@ -3567,20 +3793,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     <span
                                       className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${art.status === 'draft'
                                         ? 'bg-slate-100 text-slate-700 border-slate-200'
-                                        : art.status === 'pending'
-                                          ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                          : art.status === 'rejected'
+                                        : art.status === 'scheduled'
+                                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                          : art.status === 'trash'
                                             ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            : art.status === 'pending'
+                                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                              : art.status === 'rejected'
+                                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                         }`}
                                     >
                                       {art.status === 'draft'
                                         ? 'Draf'
-                                        : art.status === 'pending'
-                                          ? 'Menunggu Konfirmasi'
-                                          : art.status === 'rejected'
-                                            ? 'Ditolak'
-                                            : 'Tayang'}
+                                        : art.status === 'scheduled'
+                                          ? 'Terjadwal'
+                                          : art.status === 'trash'
+                                            ? 'Sampah'
+                                            : art.status === 'pending'
+                                              ? 'Menunggu Konfirmasi'
+                                              : art.status === 'rejected'
+                                                ? 'Ditolak'
+                                                : 'Tayang'}
+                                    </span>
+                                    <span
+                                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
+                                        art.seo?.seoStatus === 'good'
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : art.seo?.seoStatus === 'ok'
+                                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                            : art.seo?.seoStatus === 'problem'
+                                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                              : 'bg-slate-50 text-slate-500 border-slate-200'
+                                      }`}
+                                      title="Status SEO Artikel"
+                                    >
+                                      SEO: {seoStatusLabel(art.seo?.seoStatus)}
                                     </span>
                                     <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#F2F4F7] text-[#344054]">
                                       {art.category}
@@ -3725,6 +3973,97 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                           );
                         })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Manajemen Tag */}
+                  <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-6 space-y-4">
+                    <div>
+                      <h2 className="text-sm sm:text-base font-bold text-[#101828]">
+                        Manajemen Tag ({tagsList.length})
+                      </h2>
+                      <p className="text-xs text-[#667085] mt-0.5">
+                        Tambahkan atau bersihkan tag artikel untuk membantu pengelompokan topik.
+                      </p>
+                    </div>
+                    <form onSubmit={handleCreateTag} className="flex flex-wrap items-center gap-2.5">
+                      <input
+                        type="text"
+                        value={newTagName}
+                        onChange={(e) => setNewTagName(e.target.value)}
+                        placeholder="Nama tag baru, mis. SEO Teknis"
+                        className="flex-1 min-w-[200px] min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828] focus:bg-white"
+                      />
+                      <button
+                        type="submit"
+                        disabled={tagSubmitting || !newTagName.trim()}
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        {tagSubmitting ? 'Menambah...' : 'Tambah Tag'}
+                      </button>
+                    </form>
+                    {tagsList.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {tagsList.map((tag) => (
+                          <span
+                            key={tag.id}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F2F4F7] text-xs font-medium text-[#344054]"
+                          >
+                            <span>#{tag.name}</span>
+                            <span className="text-[10px] text-[#667085]">({tag.count})</span>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteTag(tag.id)}
+                              className="ml-0.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              title={`Hapus tag ${tag.name}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pustaka Media */}
+                  <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-6 space-y-4">
+                    <div>
+                      <h2 className="text-sm sm:text-base font-bold text-[#101828]">
+                        Pustaka Media ({mediaLibrary.length})
+                      </h2>
+                      <p className="text-xs text-[#667085] mt-0.5">
+                        Aset gambar yang pernah diunggah melalui editor artikel beserta alt text-nya.
+                      </p>
+                    </div>
+                    {mediaLibrary.length === 0 ? (
+                      <p className="text-xs text-[#667085]">
+                        Belum ada aset media tercatat. Unggah gambar lewat editor artikel untuk mengisinya.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                        {mediaLibrary.slice(0, 24).map((m) => (
+                          <div
+                            key={m.id}
+                            className="rounded-xl border border-[#EAECF0] overflow-hidden bg-[#F9FAFB]"
+                          >
+                            <div className="aspect-video bg-slate-100 overflow-hidden">
+                              <img
+                                src={m.url}
+                                alt={m.altText || m.title}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="p-2">
+                              <div className="text-[11px] font-semibold text-[#101828] truncate">
+                                {m.title || 'Media'}
+                              </div>
+                              <div className="text-[10px] text-[#667085] truncate">
+                                Alt: {m.altText || '-'}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -4122,6 +4461,97 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Manajemen Tag */}
+                  <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-6 space-y-4">
+                    <div>
+                      <h2 className="text-sm sm:text-base font-bold text-[#101828]">
+                        Manajemen Tag ({tagsList.length})
+                      </h2>
+                      <p className="text-xs text-[#667085] mt-0.5">
+                        Tambahkan atau bersihkan tag artikel untuk membantu pengelompokan topik.
+                      </p>
+                    </div>
+                    <form onSubmit={handleCreateTag} className="flex flex-wrap items-center gap-2.5">
+                      <input
+                        type="text"
+                        value={newTagName}
+                        onChange={(e) => setNewTagName(e.target.value)}
+                        placeholder="Nama tag baru, mis. SEO Teknis"
+                        className="flex-1 min-w-[200px] min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828] focus:bg-white"
+                      />
+                      <button
+                        type="submit"
+                        disabled={tagSubmitting || !newTagName.trim()}
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        {tagSubmitting ? 'Menambah...' : 'Tambah Tag'}
+                      </button>
+                    </form>
+                    {tagsList.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {tagsList.map((tag) => (
+                          <span
+                            key={tag.id}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F2F4F7] text-xs font-medium text-[#344054]"
+                          >
+                            <span>#{tag.name}</span>
+                            <span className="text-[10px] text-[#667085]">({tag.count})</span>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteTag(tag.id)}
+                              className="ml-0.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                              title={`Hapus tag ${tag.name}`}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Pustaka Media */}
+                  <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-6 space-y-4">
+                    <div>
+                      <h2 className="text-sm sm:text-base font-bold text-[#101828]">
+                        Pustaka Media ({mediaLibrary.length})
+                      </h2>
+                      <p className="text-xs text-[#667085] mt-0.5">
+                        Aset gambar yang pernah diunggah melalui editor artikel beserta alt text-nya.
+                      </p>
+                    </div>
+                    {mediaLibrary.length === 0 ? (
+                      <p className="text-xs text-[#667085]">
+                        Belum ada aset media tercatat. Unggah gambar lewat editor artikel untuk mengisinya.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                        {mediaLibrary.slice(0, 24).map((m) => (
+                          <div
+                            key={m.id}
+                            className="rounded-xl border border-[#EAECF0] overflow-hidden bg-[#F9FAFB]"
+                          >
+                            <div className="aspect-video bg-slate-100 overflow-hidden">
+                              <img
+                                src={m.url}
+                                alt={m.altText || m.title}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="p-2">
+                              <div className="text-[11px] font-semibold text-[#101828] truncate">
+                                {m.title || 'Media'}
+                              </div>
+                              <div className="text-[10px] text-[#667085] truncate">
+                                Alt: {m.altText || '-'}
+                              </div>
                             </div>
                           </div>
                         ))}
@@ -4955,17 +5385,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         if (confirmDeleteCategoryId) {
           const target = categories.find((c) => c.id === confirmDeleteCategoryId);
           if (!target) return null;
+          const otherCats = categories.filter((c) => c.id !== target.id);
           return (
             <DeleteConfirmModal
               isOpen
               title={`Hapus Kategori "${target.name}"?`}
               description={
-                <>
-                  Kategori <span className="font-mono text-[#101828]">/{target.slug}</span> akan dihapus dari daftar topik blog. Tindakan ini tidak dapat dibatalkan.
-                </>
+                <div className="space-y-3">
+                  <p>
+                    Kategori <span className="font-mono text-[#101828]">/{target.slug}</span> ({target.count} artikel) akan dihapus.
+                  </p>
+                  {target.count > 0 && otherCats.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-semibold text-[#344054] mb-1">
+                        Pindahkan artikel ke kategori pengganti:
+                      </label>
+                      <select
+                        value={replacementCategoryId}
+                        onChange={(e) => setReplacementCategoryId(e.target.value)}
+                        className="w-full px-3 py-2 text-xs border border-[#D0D5DD] rounded-lg bg-white"
+                      >
+                        <option value="">-- Jangan pindahkan --</option>
+                        {otherCats.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
               }
               loading={deletingCategory}
-              onCancel={() => setConfirmDeleteCategoryId(null)}
+              onCancel={() => {
+                setConfirmDeleteCategoryId(null);
+                setReplacementCategoryId('');
+              }}
               onConfirm={() => handleDeleteCategory(target.id)}
             />
           );

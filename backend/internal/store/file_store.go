@@ -140,6 +140,24 @@ type Store interface {
 	IssueAdValidToken(token model.AdValidToken) error
 	ConsumeAdValidImpression(token, campaignID string) (*model.AdCampaign, bool, error)
 	RecordAdValidClick(campaignID string) (*model.AdCampaign, error)
+
+	GetArticleByID(id string) (*model.Article, error)
+	PublishDueScheduledArticles() (int, error)
+	UpdateCategoryWithParent(id, name, description, parentID string) (*model.Category, error)
+	DeleteCategoryWithReplacement(id, replacementID string) error
+	ListTags() ([]model.Tag, error)
+	UpsertTag(name, description string) (*model.Tag, error)
+	DeleteTag(id string) error
+	ListMediaAssets() ([]model.MediaAsset, error)
+	CreateMediaAsset(m model.MediaAsset) (*model.MediaAsset, error)
+	UpdateMediaAsset(id, title, altText, caption string) (*model.MediaAsset, error)
+	ListPostRevisions(articleID string) ([]model.PostRevision, error)
+	SavePostRevision(rev model.PostRevision) error
+	RecordSlugRedirect(r model.SlugRedirect) error
+	ResolveSlugRedirect(oldSlug string) (*model.SlugRedirect, error)
+	ListSlugRedirects() ([]model.SlugRedirect, error)
+	CreatePreviewToken(pt model.PreviewToken) error
+	GetPreviewToken(token string) (*model.PreviewToken, error)
 }
 
 type userRecord struct {
@@ -791,8 +809,12 @@ func effectiveArticleStatus(status string) string {
 		return "draft"
 	case "pending":
 		return "pending"
+	case "scheduled":
+		return "scheduled"
 	case "rejected":
 		return "rejected"
+	case "trash":
+		return "trash"
 	case "published", "":
 		return "published"
 	default:
@@ -1006,6 +1028,9 @@ func (fs *FileStore) UpdateArticle(id string, article model.Article) (*model.Art
 			if article.Title != "" {
 				fs.articles[i].Title = article.Title
 			}
+			if strings.TrimSpace(article.Slug) != "" && article.Slug != fs.articles[i].Slug {
+				fs.articles[i].Slug = slugifyCategory(article.Slug)
+			}
 			if article.Summary != "" {
 				fs.articles[i].Summary = article.Summary
 			}
@@ -1018,6 +1043,12 @@ func (fs *FileStore) UpdateArticle(id string, article model.Article) (*model.Art
 			if article.CoverImage != "" {
 				fs.articles[i].CoverImage = article.CoverImage
 			}
+			if article.CoverAlt != "" || article.CoverImage != "" {
+				fs.articles[i].CoverAlt = article.CoverAlt
+			}
+			if article.CoverCaption != "" || article.CoverImage != "" {
+				fs.articles[i].CoverCaption = article.CoverCaption
+			}
 			if article.ReadTime != "" {
 				fs.articles[i].ReadTime = article.ReadTime
 			}
@@ -1027,6 +1058,21 @@ func (fs *FileStore) UpdateArticle(id string, article model.Article) (*model.Art
 			if article.Status != "" {
 				fs.articles[i].Status = effectiveArticleStatus(article.Status)
 			}
+			if article.ScheduledAt != nil {
+				t := article.ScheduledAt.UTC()
+				fs.articles[i].ScheduledAt = &t
+			} else if fs.articles[i].Status != "scheduled" {
+				fs.articles[i].ScheduledAt = nil
+			}
+			if article.SEO != nil {
+				fs.articles[i].SEO = article.SEO
+			}
+			if fs.articles[i].Version < 1 {
+				fs.articles[i].Version = 1
+			}
+			fs.articles[i].Version++
+			now := time.Now().UTC()
+			fs.articles[i].UpdatedAt = &now
 			if article.ReviewNote != "" {
 				fs.articles[i].ReviewNote = article.ReviewNote
 			}
