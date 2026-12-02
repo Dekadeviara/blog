@@ -26,4 +26,14 @@ func TestNewHandlerDoesNotPanic(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on /api/articles, got %d: %s", rec.Code, rec.Body.String())
 	}
+
+	for _, path := range []string{"/sitemap.xml", "/sitemap-pages.xml", "/sitemap-posts-1.xml", "/robots.txt"} {
+		sReq := httptest.NewRequest(http.MethodGet, path, nil)
+		sReq.Host = "www.sardeka.my.id"
+		sRec := httptest.NewRecorder()
+		handler.ServeHTTP(sRec, sReq)
+		if sRec.Code != http.StatusOK {
+			t.Fatalf("expected 200 on %s, got %d: %s", path, sRec.Code, sRec.Body.String())
+		}
+	}
 }

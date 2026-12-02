@@ -208,6 +208,9 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("GET /api/sitemap-pages.xml", api.ServeSitemapPagesXML)
 	mux.HandleFunc("GET /api/sitemap-posts/{page}", api.ServeSitemapPostsXML)
 	mux.HandleFunc("GET /api/robots.txt", api.ServeRobotsTxt)
+	mux.HandleFunc("GET /sitemap.xml", api.ServeSitemapXML)
+	mux.HandleFunc("GET /sitemap-pages.xml", api.ServeSitemapPagesXML)
+	mux.HandleFunc("GET /robots.txt", api.ServeRobotsTxt)
 	mux.HandleFunc("GET /api/seo/resolve", api.ResolveArticleSEOOrRedirect)
 	mux.HandleFunc("GET /api/ssr/article", api.ServeSSRArticleMeta)
 	mux.HandleFunc("GET /api/tags", api.ListPublicTags)
@@ -399,5 +402,16 @@ func NewHandler(serveSPA bool) http.Handler {
 		}
 	}
 
-	return loggingMiddleware(corsMiddleware(mux))
+	rootHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/sitemap-posts-") && strings.HasSuffix(r.URL.Path, ".xml") {
+			page := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/sitemap-posts-"), ".xml")
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = "/api/sitemap-posts/" + page
+			mux.ServeHTTP(w, r2)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+
+	return loggingMiddleware(corsMiddleware(rootHandler))
 }

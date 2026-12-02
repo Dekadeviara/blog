@@ -36,19 +36,19 @@
   "rewrites": [
     {
       "source": "/sitemap.xml",
-      "destination": "/api/sitemap.xml"
+      "destination": "/api/index.go"
     },
     {
       "source": "/sitemap-pages.xml",
-      "destination": "/api/sitemap-pages.xml"
+      "destination": "/api/index.go"
     },
     {
       "source": "/sitemap-posts-:page.xml",
-      "destination": "/api/sitemap-posts/:page"
+      "destination": "/api/index.go"
     },
     {
       "source": "/robots.txt",
-      "destination": "/api/robots.txt"
+      "destination": "/api/index.go"
     },
     {
       "source": "/api/(.*)",
