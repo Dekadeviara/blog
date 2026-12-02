@@ -44,7 +44,7 @@
     },
     {
       "source": "/sitemap-posts-:page.xml",
-      "destination": "/api/sitemap-posts-:page.xml"
+      "destination": "/api/sitemap-posts/:page"
     },
     {
       "source": "/robots.txt",

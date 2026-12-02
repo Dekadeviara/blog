@@ -266,7 +266,7 @@ func (h *APIHandler) ServeSitemapPagesXML(w http.ResponseWriter, r *http.Request
 }
 
 func (h *APIHandler) ServeSitemapPostsXML(w http.ResponseWriter, r *http.Request) {
-	pageStr := strings.TrimSpace(r.PathValue("page"))
+	pageStr := strings.TrimSuffix(strings.TrimSpace(r.PathValue("page")), ".xml")
 	pageNum, err := strconv.Atoi(pageStr)
 	if err != nil || pageNum < 1 {
 		pageNum = 1

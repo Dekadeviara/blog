@@ -206,7 +206,7 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("GET /api/articles/{id}/revisions", api.ListArticleRevisions)
 	mux.HandleFunc("GET /api/sitemap.xml", api.ServeSitemapXML)
 	mux.HandleFunc("GET /api/sitemap-pages.xml", api.ServeSitemapPagesXML)
-	mux.HandleFunc("GET /api/sitemap-posts-{page}.xml", api.ServeSitemapPostsXML)
+	mux.HandleFunc("GET /api/sitemap-posts/{page}", api.ServeSitemapPostsXML)
 	mux.HandleFunc("GET /api/robots.txt", api.ServeRobotsTxt)
 	mux.HandleFunc("GET /api/seo/resolve", api.ResolveArticleSEOOrRedirect)
 	mux.HandleFunc("GET /api/ssr/article", api.ServeSSRArticleMeta)
