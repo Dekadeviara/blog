@@ -202,19 +202,17 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
     return (
       <div className="space-y-1.5">
         <div
-          className={`w-full flex items-center justify-center min-h-[44px] transition-opacity ${disabled || authenticating ? 'opacity-60 pointer-events-none' : ''
+          className={`w-full flex items-center justify-center h-[44px] overflow-hidden ${disabled || authenticating ? 'opacity-60 pointer-events-none' : ''
             }`}
         >
-          <div ref={buttonContainerRef} className="w-full flex justify-center" />
+          <div ref={buttonContainerRef} className="w-full flex justify-center min-h-[40px]" />
+          {!gsiReady && !authenticating && (
+            <span className="sr-only">Memuat tombol Google...</span>
+          )}
         </div>
         {authenticating && (
           <p className="text-[11px] text-center text-[#475467] font-medium">
             Memverifikasi akun Google Anda...
-          </p>
-        )}
-        {!gsiReady && !authenticating && (
-          <p className="text-[11px] text-center text-[#98A2B3]">
-            Memuat tombol Google...
           </p>
         )}
       </div>

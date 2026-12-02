@@ -158,6 +158,7 @@ function AppContent({
   onCMSUpdated: (next?: SiteCMSConfig) => void;
 }) {
   const [currentRoute, setCurrentRoute] = useState<string>(() => window.location.pathname);
+  const [authReturnTo, setAuthReturnTo] = useState<string>('');
 
   useEffect(() => {
     if (previewRoute) {
@@ -313,6 +314,17 @@ function AppContent({
   }, []);
 
   const navigate = (path: string) => {
+    const goingToAuth = path === '/login' || path.startsWith('/login') || path === '/register' || path.startsWith('/register');
+    const currentlyInAuth =
+      currentRoute === '/login' ||
+      currentRoute.startsWith('/login') ||
+      currentRoute === '/register' ||
+      currentRoute.startsWith('/register');
+    if (goingToAuth && !currentlyInAuth) {
+      setAuthReturnTo(currentRoute || '/');
+    } else if (!goingToAuth) {
+      setAuthReturnTo('');
+    }
     if (extractArticleSlug(path)) {
       setArticleLoading(true);
       setDirectArticle(null);
@@ -795,12 +807,35 @@ function AppContent({
   );
 
   // Dedicated routes for /login, /register, and /admin
+  const handleAuthExit = () => {
+    const target =
+      authReturnTo && !authReturnTo.startsWith('/login') && !authReturnTo.startsWith('/register')
+        ? authReturnTo
+        : '/';
+    setAuthReturnTo('');
+    navigate(target);
+  };
+
   if (currentRoute === '/login' || currentRoute.startsWith('/login')) {
-    return <LoginPage onNavigate={navigate} onLoginSuccess={handleAuthSuccess} />;
+    return (
+      <LoginPage
+        onNavigate={navigate}
+        onLoginSuccess={handleAuthSuccess}
+        onBack={handleAuthExit}
+        returnTo={authReturnTo}
+      />
+    );
   }
 
   if (currentRoute === '/register' || currentRoute.startsWith('/register')) {
-    return <RegisterPage onNavigate={navigate} onRegisterSuccess={handleAuthSuccess} />;
+    return (
+      <RegisterPage
+        onNavigate={navigate}
+        onRegisterSuccess={handleAuthSuccess}
+        onBack={handleAuthExit}
+        returnTo={authReturnTo}
+      />
+    );
   }
 
   if (

@@ -8,10 +8,18 @@ import { useSiteCMS } from '../context/SiteCMSContext';
 interface LoginPageProps {
   onNavigate: (path: string) => void;
   onLoginSuccess: (token: string, user: User, remember?: boolean, isNewUser?: boolean) => void;
+  onBack?: () => void;
+  returnTo?: string;
   isPreview?: boolean;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess, isPreview = false }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({
+  onNavigate,
+  onLoginSuccess,
+  onBack,
+  returnTo,
+  isPreview = false,
+}) => {
   const cms = useSiteCMS();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -219,7 +227,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
       onLoginSuccess(json.data.token, json.data.user, rememberMe);
       setTimeout(() => {
         setLoginSuccess(false);
-        onNavigate(getRoleHomePath(json.data.user.role));
+        onNavigate(returnTo || getRoleHomePath(json.data.user.role));
       }, 450);
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Gagal masuk ke akun');
@@ -234,18 +242,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
       {/* Top Left Exit Button (Flows cleanly above card on mobile, floats top-left on desktop) */}
       <button
         type="button"
-        onClick={() => onNavigate('/')}
-        className={`self-start mb-3 md:mb-0 ${isPreview ? 'md:absolute' : 'md:fixed'} md:top-6 md:left-6 z-30 min-h-[40px] inline-flex items-center gap-2.5 px-3.5 py-1.5 sm:px-4 sm:py-2 bg-white hover:bg-gray-50 border border-[#EAECF0] rounded-full shadow-xs hover:shadow-sm text-xs sm:text-[13px] font-semibold text-[#344054] transition-all cursor-pointer group select-none`}
-        title="Kembali ke Beranda Blog"
+        onClick={() => (onBack ? onBack() : onNavigate(returnTo || '/'))}
+        className={`self-start mb-3 md:mb-0 ${isPreview ? 'md:absolute' : 'md:fixed'} md:top-6 md:left-6 z-30 min-h-[40px] inline-flex items-center gap-2.5 px-3.5 py-1.5 sm:px-4 sm:py-2 bg-white hover:bg-gray-50 border border-[#EAECF0] rounded-full shadow-xs hover:shadow-sm text-xs sm:text-[13px] font-semibold text-[#344054] transition-colors cursor-pointer group select-none`}
+        title={returnTo && returnTo !== '/' ? 'Kembali ke halaman sebelumnya' : 'Kembali ke Beranda Blog'}
       >
         <span className="w-5 h-5 rounded-full bg-[#101828] text-white flex items-center justify-center group-hover:-translate-x-0.5 transition-transform">
           <ArrowLeft className="w-3 h-3 stroke-[2.5]" />
         </span>
-        <span>Keluar</span>
+        <span>{returnTo && returnTo !== '/' ? 'Kembali' : 'Keluar'}</span>
       </button>
 
       {/* Outer Card Container */}
-      <div className="w-full max-w-[880px] bg-white rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden border border-[#EAECF0] flex flex-col md:flex-row my-auto transition-all">
+      <div className="w-full max-w-[880px] bg-white rounded-2xl sm:rounded-3xl shadow-xl overflow-hidden border border-[#EAECF0] flex flex-col md:flex-row my-auto">
         
         {/* LEFT COLUMN: Visual Image Showcase Card (Using gambarlogin.jpg) */}
         <div className="w-auto md:w-[48%] relative min-h-[160px] sm:min-h-[200px] md:min-h-[480px] overflow-hidden rounded-xl sm:rounded-2xl md:rounded-[22px] m-2 sm:m-2.5 bg-slate-900 shadow-inner flex flex-col justify-between">
@@ -426,7 +434,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, onLoginSuccess
                   onLoginSuccess(token, user, true, isNewUser);
                   setTimeout(() => {
                     setLoginSuccess(false);
-                    onNavigate(getRoleHomePath(user.role));
+                    onNavigate(returnTo || getRoleHomePath(user.role));
                   }, 450);
                 }}
                 onError={(msg) => setErrorMessage(msg)}
