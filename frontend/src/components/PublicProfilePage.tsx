@@ -538,51 +538,6 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
               Artikel
               <sup className="ml-1 text-[11px] font-bold text-[#667085]">{articles.length}</sup>
             </button>
-
-            {profile.followable && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('followers')}
-                  className={`pb-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                    activeTab === 'followers'
-                      ? 'border-[#101828] text-[#101828]'
-                      : 'border-transparent text-[#667085] hover:text-[#101828]'
-                  }`}
-                >
-                  Pengikut
-                  <sup className="ml-1 text-[11px] font-bold text-[#667085]">
-                    {profile.followersCount}
-                  </sup>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('following')}
-                  className={`pb-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                    activeTab === 'following'
-                      ? 'border-[#101828] text-[#101828]'
-                      : 'border-transparent text-[#667085] hover:text-[#101828]'
-                  }`}
-                >
-                  Mengikuti
-                  <sup className="ml-1 text-[11px] font-bold text-[#667085]">
-                    {profile.followingCount}
-                  </sup>
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('about')}
-              className={`pb-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                activeTab === 'about'
-                  ? 'border-[#101828] text-[#101828]'
-                  : 'border-transparent text-[#667085] hover:text-[#101828]'
-              }`}
-            >
-              Tentang
-            </button>
           </div>
 
           {activeTab === 'articles' && articles.length > 1 && (
