@@ -87,6 +87,10 @@ type User struct {
 	SubscriptionTier      string     `json:"subscriptionTier"` // "free" | "premium"
 	SubscriptionExpiresAt *time.Time `json:"subscriptionExpiresAt,omitempty"`
 	Avatar                string     `json:"avatar"`
+	Username              string     `json:"username,omitempty"`
+	Bio                   string     `json:"bio,omitempty"`
+	Location              string     `json:"location,omitempty"`
+	Website               string     `json:"website,omitempty"`
 	CreatedAt             time.Time  `json:"createdAt"`
 	LastLoginAt           *time.Time `json:"lastLoginAt,omitempty"`
 	Permissions           []string   `json:"permissions,omitempty"`
@@ -109,6 +113,10 @@ type UserUpdate struct {
 	SubscriptionExpiresAt *time.Time `json:"subscriptionExpiresAt,omitempty"`
 	ClearSubscriptionExp  bool       `json:"-"`
 	Avatar                *string    `json:"avatar,omitempty"`
+	Username              *string    `json:"username,omitempty"`
+	Bio                   *string    `json:"bio,omitempty"`
+	Location              *string    `json:"location,omitempty"`
+	Website               *string    `json:"website,omitempty"`
 	PasswordHash          *string    `json:"-"`
 }
 

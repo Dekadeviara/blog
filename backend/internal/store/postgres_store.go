@@ -150,6 +150,19 @@ func (ps *PostgresStore) migrate() error {
 
 	CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 
+	ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(80) NOT NULL DEFAULT '';
+	ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '';
+	ALTER TABLE users ADD COLUMN IF NOT EXISTS location VARCHAR(120) NOT NULL DEFAULT '';
+	ALTER TABLE users ADD COLUMN IF NOT EXISTS website TEXT NOT NULL DEFAULT '';
+
+	CREATE TABLE IF NOT EXISTS user_follows (
+		follower_id VARCHAR(64) NOT NULL,
+		following_id VARCHAR(64) NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+		PRIMARY KEY (follower_id, following_id)
+	);
+	CREATE INDEX IF NOT EXISTS idx_user_follows_following ON user_follows(following_id);
+
 	CREATE TABLE IF NOT EXISTS subscribers (
 		id VARCHAR(64) PRIMARY KEY,
 		email VARCHAR(160) UNIQUE NOT NULL,
@@ -1582,7 +1595,7 @@ func scanUser(scanner interface{ Scan(...interface{}) error }) (*model.User, err
 	var u model.User
 	var lastLogin sql.NullTime
 	var subExpiresAt sql.NullTime
-	err := scanner.Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.Status, &u.SubscriptionTier, &subExpiresAt, &u.Avatar, &u.CreatedAt, &lastLogin)
+	err := scanner.Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.Status, &u.SubscriptionTier, &subExpiresAt, &u.Avatar, &u.Username, &u.Bio, &u.Location, &u.Website, &u.CreatedAt, &lastLogin)
 	if err != nil {
 		return nil, err
 	}
@@ -1603,7 +1616,7 @@ func scanUser(scanner interface{ Scan(...interface{}) error }) (*model.User, err
 
 func (ps *PostgresStore) ListUsers() ([]model.User, error) {
 	rows, err := ps.db.Query(`
-		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, created_at, last_login_at
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, username, bio, location, website, created_at, last_login_at
 		FROM users
 		ORDER BY created_at DESC
 	`)
@@ -1625,7 +1638,7 @@ func (ps *PostgresStore) ListUsers() ([]model.User, error) {
 
 func (ps *PostgresStore) GetUserByEmail(email string) (*model.User, error) {
 	q := `
-		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, created_at, last_login_at
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, username, bio, location, website, created_at, last_login_at
 		FROM users
 		WHERE LOWER(email) = LOWER($1)
 		LIMIT 1
@@ -1648,7 +1661,7 @@ func (ps *PostgresStore) GetUserByEmail(email string) (*model.User, error) {
 
 func (ps *PostgresStore) GetUserByID(id string) (*model.User, error) {
 	q := `
-		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, created_at, last_login_at
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, username, bio, location, website, created_at, last_login_at
 		FROM users
 		WHERE id = $1
 		LIMIT 1
@@ -1746,6 +1759,29 @@ func (ps *PostgresStore) UpdateUser(id string, updates model.UserUpdate) (*model
 	if updates.Avatar != nil && strings.TrimSpace(*updates.Avatar) != "" {
 		avatar = strings.TrimSpace(*updates.Avatar)
 	}
+	username := existing.Username
+	if updates.Username != nil {
+		uname := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(*updates.Username), "@"))
+		if uname != "" && !strings.EqualFold(uname, existing.Username) {
+			var clashID string
+			if err := ps.db.QueryRow(`SELECT id FROM users WHERE LOWER(username) = LOWER($1) AND id <> $2 LIMIT 1`, uname, id).Scan(&clashID); err == nil && clashID != "" {
+				return nil, errors.New("username sudah digunakan akun lain")
+			}
+		}
+		username = uname
+	}
+	bio := existing.Bio
+	if updates.Bio != nil {
+		bio = strings.TrimSpace(*updates.Bio)
+	}
+	location := existing.Location
+	if updates.Location != nil {
+		location = strings.TrimSpace(*updates.Location)
+	}
+	website := existing.Website
+	if updates.Website != nil {
+		website = strings.TrimSpace(*updates.Website)
+	}
 	pwHash := existing.PasswordHash
 	if updates.PasswordHash != nil && *updates.PasswordHash != "" {
 		pwHash = *updates.PasswordHash
@@ -1753,9 +1789,9 @@ func (ps *PostgresStore) UpdateUser(id string, updates model.UserUpdate) (*model
 
 	_, err = ps.db.Exec(`
 		UPDATE users
-		SET name = $2, email = $3, role = $4, status = $5, subscription_tier = $6, subscription_expires_at = $7, password_hash = $8, avatar = $9
+		SET name = $2, email = $3, role = $4, status = $5, subscription_tier = $6, subscription_expires_at = $7, password_hash = $8, avatar = $9, username = $10, bio = $11, location = $12, website = $13
 		WHERE id = $1
-	`, id, name, email, role, status, subTier, subExp, pwHash, avatar)
+	`, id, name, email, role, status, subTier, subExp, pwHash, avatar, username, bio, location, website)
 	if err != nil {
 		return nil, err
 	}

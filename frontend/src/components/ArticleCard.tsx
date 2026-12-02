@@ -6,12 +6,14 @@ interface ArticleCardProps {
   article: Article;
   seriesCount?: number;
   onSelectArticle: (slug: string) => void;
+  onSelectAuthor?: (identifier: string) => void;
 }
 
 export const ArticleCard: React.FC<ArticleCardProps> = ({
   article,
   seriesCount,
   onSelectArticle,
+  onSelectAuthor,
 }) => {
   const formattedDate = new Date(article.publishedAt).toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -54,9 +56,23 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
         {/* Frosted Glass Overlay Bar at Bottom of Image */}
         <div className="absolute inset-x-0 bottom-0 bg-white/20 backdrop-blur-md border-t border-white/25 px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 text-white">
           <div className="flex flex-col min-w-0">
-            <span className="text-sm sm:text-[15px] font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)] leading-tight truncate">
-              {article.author.name}
-            </span>
+            {onSelectAuthor ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onSelectAuthor(article.submittedBy || article.author.name);
+                }}
+                className="text-left text-sm sm:text-[15px] font-semibold text-white hover:underline drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)] leading-tight truncate cursor-pointer"
+              >
+                {article.author.name}
+              </button>
+            ) : (
+              <span className="text-sm sm:text-[15px] font-semibold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)] leading-tight truncate">
+                {article.author.name}
+              </span>
+            )}
             <span className="text-xs sm:text-[13px] text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)] leading-tight mt-0.5">
               {formattedDate}
             </span>

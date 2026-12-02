@@ -30,6 +30,7 @@ interface ArticleDetailProps {
   article: Article;
   onBack: () => void;
   onSelectArticle: (slug: string, options?: { fromRelated?: boolean }) => void;
+  onSelectAuthor?: (identifier: string) => void;
   onSelectTag?: (tag: string) => void;
   allArticles: Article[];
   readSlugs?: string[];
@@ -48,6 +49,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
   article,
   onBack,
   onSelectArticle,
+  onSelectAuthor,
   onSelectTag,
   allArticles,
   readSlugs = [],
@@ -693,7 +695,11 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
               {/* Desktop: single horizontal bar */}
               <div className="hidden sm:flex items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-sm text-[#475467] min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelectAuthor?.(article.submittedBy || article.author.name)}
+                    className={`flex items-center gap-2 min-w-0 text-left ${onSelectAuthor ? 'hover:underline cursor-pointer' : 'cursor-default'}`}
+                  >
                     <img
                       src={article.author.avatar}
                       alt={article.author.name}
@@ -702,7 +708,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                     <span className="font-semibold text-[#101828] truncate">
                       {article.author.name}
                     </span>
-                  </div>
+                  </button>
                   <span className="text-[#D0D5DD]" aria-hidden="true">·</span>
                   <span className="font-medium text-[#475467]">{article.category}</span>
                   <span className="text-[#D0D5DD]" aria-hidden="true">·</span>
@@ -722,7 +728,11 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
               {/* Mobile: 2 tidy rows — Author + Category on top, ReadTime + Date left & Like + Comment pill right */}
               <div className="sm:hidden space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelectAuthor?.(article.submittedBy || article.author.name)}
+                    className={`flex items-center gap-2 min-w-0 text-left ${onSelectAuthor ? 'hover:underline cursor-pointer' : 'cursor-default'}`}
+                  >
                     <img
                       src={article.author.avatar}
                       alt={article.author.name}
@@ -731,7 +741,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                     <span className="text-xs font-semibold text-[#101828] truncate">
                       {article.author.name}
                     </span>
-                  </div>
+                  </button>
                   <span className="px-2.5 py-0.5 rounded-full bg-[#F2F4F7] text-[#344054] text-[11px] font-semibold shrink-0">
                     {article.category}
                   </span>

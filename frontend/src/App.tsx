@@ -26,6 +26,7 @@ import { CampaignAdSlot } from './components/CampaignAdSlot';
 import { Footer } from './components/Footer';
 import { InfoPage, INFO_PAGES } from './components/InfoPage';
 import { ProfilePage } from './components/ProfilePage';
+import { PublicProfilePage } from './components/PublicProfilePage';
 import { ReadingQuotaBadge } from './components/ReadingQuotaBadge';
 import {
   ShortcutPromptBanner,
@@ -282,6 +283,8 @@ function AppContent({
       !pathname.startsWith('/reader') &&
       !pathname.startsWith('/write') &&
       !pathname.startsWith('/profile') &&
+      !pathname.startsWith('/u/') &&
+      pathname !== '/u' &&
       !pathname.startsWith('/halaman') &&
       !pathname.startsWith('/sponsor') &&
       !pathname.startsWith('/api')
@@ -645,6 +648,19 @@ function AppContent({
   }, [authToken]);
 
   const activeArticleSlug = extractArticleSlug(currentRoute);
+  const activeProfileIdentifier = currentRoute.startsWith('/u/')
+    ? decodeURIComponent(currentRoute.slice(3).split('/')[0] || '')
+    : '';
+  const handleSelectAuthor = useCallback(
+    (identifier: string) => {
+      const clean = identifier.trim();
+      if (!clean) return;
+      setSelectedArticleSlug(null);
+      setDirectArticle(null);
+      navigate(`/u/${encodeURIComponent(clean)}`);
+    },
+    [navigate]
+  );
   const activeArticle = directArticle;
 
   useEffect(() => {
@@ -947,6 +963,22 @@ function AppContent({
             onSelectArticle={handleSelectArticle}
             onLogout={handleLogout}
           />
+        ) : activeProfileIdentifier ? (
+          <PublicProfilePage
+            identifier={activeProfileIdentifier}
+            currentUser={currentUser}
+            authToken={authToken}
+            onBack={handleGoHome}
+            onSelectArticle={handleSelectArticle}
+            onSelectProfile={handleSelectAuthor}
+            onRequireLogin={() => navigate('/login')}
+            onProfileUpdated={(updatedUser) => {
+              setCurrentUser(updatedUser);
+              localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
+              fetchArticles(searchQuery, selectedCategory);
+              fetchBannerArticles();
+            }}
+          />
         ) : infoPageSlug !== null ? (
           <InfoPage
             slug={infoPageSlug}
@@ -1154,6 +1186,7 @@ function AppContent({
               article={activeArticle}
               onBack={handleGoHome}
               onSelectArticle={handleSelectArticle}
+              onSelectAuthor={handleSelectAuthor}
               onSelectTag={(tag) => {
                 setSearchQuery(tag);
                 setSelectedCategory('View all');
@@ -1397,6 +1430,7 @@ function AppContent({
                           : undefined
                       }
                       onSelectArticle={handleSelectArticle}
+                      onSelectAuthor={handleSelectAuthor}
                     />
                   ))}
                 </div>
@@ -1418,6 +1452,7 @@ function AppContent({
                             : undefined
                         }
                         onSelectArticle={handleSelectArticle}
+                        onSelectAuthor={handleSelectAuthor}
                       />
                     ))}
                   </div>

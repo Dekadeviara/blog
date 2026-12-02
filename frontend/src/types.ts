@@ -215,10 +215,45 @@ export interface User {
   subscriptionTier?: 'free' | 'premium';
   subscriptionExpiresAt?: string;
   avatar: string;
+  username?: string;
+  bio?: string;
+  location?: string;
+  website?: string;
   hasPassword?: boolean;
   createdAt: string;
   lastLoginAt?: string;
   permissions?: string[];
+}
+
+export interface PublicProfileData {
+  id: string;
+  name: string;
+  username: string;
+  role: UserRole | string;
+  avatar: string;
+  bio: string;
+  location: string;
+  website: string;
+  createdAt: string;
+  followersCount: number;
+  followingCount: number;
+  totalArticles: number;
+  totalLikes: number;
+  totalViews: number;
+  isFollowing: boolean;
+  isSelf: boolean;
+  followable: boolean;
+}
+
+export interface FollowUserSummary {
+  id: string;
+  name: string;
+  username: string;
+  role: UserRole | string;
+  avatar: string;
+  bio: string;
+  location: string;
+  isFollowing: boolean;
 }
 
 export interface MembershipPlan {

@@ -1050,6 +1050,10 @@ func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 		Name            *string `json:"name"`
 		Email           *string `json:"email"`
 		Avatar          *string `json:"avatar"`
+		Username        *string `json:"username"`
+		Bio             *string `json:"bio"`
+		Location        *string `json:"location"`
+		Website         *string `json:"website"`
 		CurrentPassword string  `json:"currentPassword"`
 		NewPassword     string  `json:"newPassword"`
 	}
@@ -1066,11 +1070,22 @@ func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		req.Avatar = &cleanAv
 	}
+	if req.Website != nil {
+		wStr := strings.TrimSpace(*req.Website)
+		if wStr != "" && !strings.HasPrefix(wStr, "http://") && !strings.HasPrefix(wStr, "https://") {
+			wStr = "https://" + wStr
+		}
+		req.Website = &wStr
+	}
 
 	updates := model.UserUpdate{
-		Name:   req.Name,
-		Email:  req.Email,
-		Avatar: req.Avatar,
+		Name:     req.Name,
+		Email:    req.Email,
+		Avatar:   req.Avatar,
+		Username: req.Username,
+		Bio:      req.Bio,
+		Location: req.Location,
+		Website:  req.Website,
 	}
 
 	if strings.TrimSpace(req.NewPassword) != "" {

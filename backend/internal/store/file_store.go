@@ -158,6 +158,14 @@ type Store interface {
 	ListSlugRedirects() ([]model.SlugRedirect, error)
 	CreatePreviewToken(pt model.PreviewToken) error
 	GetPreviewToken(token string) (*model.PreviewToken, error)
+
+	GetUserByUsernameOrID(identifier string) (*model.User, error)
+	FollowUser(followerID, followingID string) error
+	UnfollowUser(followerID, followingID string) error
+	IsFollowing(followerID, followingID string) bool
+	GetFollowCounts(userID string) (int, int)
+	ListFollowers(userID, viewerID string) ([]model.FollowUserSummary, error)
+	ListFollowing(userID, viewerID string) ([]model.FollowUserSummary, error)
 }
 
 type userRecord struct {
@@ -170,6 +178,10 @@ type userRecord struct {
 	SubscriptionTier      string     `json:"subscriptionTier"`
 	SubscriptionExpiresAt *time.Time `json:"subscriptionExpiresAt,omitempty"`
 	Avatar                string     `json:"avatar"`
+	Username              string     `json:"username,omitempty"`
+	Bio                   string     `json:"bio,omitempty"`
+	Location              string     `json:"location,omitempty"`
+	Website               string     `json:"website,omitempty"`
 	CreatedAt             time.Time  `json:"createdAt"`
 	LastLoginAt           *time.Time `json:"lastLoginAt,omitempty"`
 }
@@ -194,6 +206,10 @@ func toUserRecord(u model.User) userRecord {
 		SubscriptionTier:      NormalizeSubscriptionTier(u.SubscriptionTier),
 		SubscriptionExpiresAt: u.SubscriptionExpiresAt,
 		Avatar:                u.Avatar,
+		Username:              u.Username,
+		Bio:                   u.Bio,
+		Location:              u.Location,
+		Website:               u.Website,
 		CreatedAt:             u.CreatedAt,
 		LastLoginAt:           u.LastLoginAt,
 	}
@@ -214,6 +230,10 @@ func (r userRecord) toModel() model.User {
 		SubscriptionTier:      tier,
 		SubscriptionExpiresAt: r.SubscriptionExpiresAt,
 		Avatar:                r.Avatar,
+		Username:              r.Username,
+		Bio:                   r.Bio,
+		Location:              r.Location,
+		Website:               r.Website,
 		CreatedAt:             r.CreatedAt,
 		LastLoginAt:           r.LastLoginAt,
 	}
@@ -1239,6 +1259,27 @@ func (fs *FileStore) UpdateUser(id string, updates model.UserUpdate) (*model.Use
 			}
 			if updates.Avatar != nil && strings.TrimSpace(*updates.Avatar) != "" {
 				fs.users[i].Avatar = strings.TrimSpace(*updates.Avatar)
+			}
+			if updates.Username != nil {
+				uname := strings.ToLower(strings.TrimSpace(*updates.Username))
+				uname = strings.TrimPrefix(uname, "@")
+				if uname != "" && uname != strings.ToLower(fs.users[i].Username) {
+					for j, other := range fs.users {
+						if j != i && strings.EqualFold(other.Username, uname) {
+							return nil, errors.New("username sudah digunakan akun lain")
+						}
+					}
+				}
+				fs.users[i].Username = uname
+			}
+			if updates.Bio != nil {
+				fs.users[i].Bio = strings.TrimSpace(*updates.Bio)
+			}
+			if updates.Location != nil {
+				fs.users[i].Location = strings.TrimSpace(*updates.Location)
+			}
+			if updates.Website != nil {
+				fs.users[i].Website = strings.TrimSpace(*updates.Website)
 			}
 			if updates.PasswordHash != nil && *updates.PasswordHash != "" {
 				fs.users[i].PasswordHash = *updates.PasswordHash

@@ -43,10 +43,11 @@ Dokumen ini menyusun seluruh permintaan fitur baru, perbaikan bug, dan integrasi
 
 9. **[x] Komentar + Balas 1 Tingkat & Like Wajib Login di Halaman Artikel**
    - Menambahkan sistem komentar artikel (tulis komentar, balas komentar 1 tingkat, hapus komentar milik sendiri/admin) berdampingan dengan fitur **Like** yang sudah ada — **wajib login** untuk Like dan Komen agar bebas spam.
-10. **[ ] Halaman Profil Publik Pembuat + Daftar Artikelnya** *(Antrean Berikutnya)*
-    - Mengklik nama atau foto penulis (di kartu artikel maupun halaman detail) akan membuka **Halaman Profil Kreator** yang menampilkan bio, statistik, tombol Follow, dan **khusus artikel yang dibuat oleh akun tersebut saja**.
-11. **[ ] Sistem Saling Follow Antar Akun** *(Antrean Berikutnya)*
-    - Fitur **Follow / Unfollow** antar pengguna (Reader ke Author, maupun Author ke Author — wajib login), lengkap dengan jumlah *Followers* & *Following*.
+10. **[x] Halaman Profil User & Profil Publik Pembuat + Daftar Artikelnya** *(Selesai)*
+    - Setiap user memiliki halaman profil yang rapi (biodata, avatar, domisili/kota, tautan website, statistik, dan tombol Follow).
+    - Mengklik nama atau foto penulis (di kartu artikel maupun halaman detail) akan membuka **Halaman Profil Publik** (`/u/:identifier`) yang menampilkan bio, statistik, tombol Follow, dan **khusus artikel yang dibuat oleh akun tersebut saja**.
+11. **[x] Sistem Saling Follow Antar Akun** *(Selesai)*
+    - Fitur **Follow / Unfollow** antar pengguna (Reader ke Author, maupun Author ke Author — wajib login), lengkap dengan jumlah *Followers* & *Following*, daftar pengikut/mengikuti, dan notifikasi lonceng saat ada pengikut baru.
 12. **[x] Ikon Lonceng Notifikasi (Bell Notification) untuk Semua Role**
     - **Semua Role (Super Admin, Admin, Editor, Author/Penulis, Pembaca, Sponsor)** memiliki ikon lonceng di Navbar publik maupun di Admin Dashboard & User/Author Dashboard.
     - Notifikasi realtime mencakup: artikel menunggu review, artikel disetujui/ditolak (+ alasan), komentar & balasan komentar, like artikel, pengajuan/pencairan withdraw, order/status iklan sponsor, dan aktivasi membership.
@@ -79,4 +80,5 @@ Dokumen ini menyusun seluruh permintaan fitur baru, perbaikan bug, dan integrasi
 
 ## Parkir / Pending Klarifikasi Ulang (Dibahas Nanti di Akhir)
 - **[ ] Iklan Lead (Pak Asep)**: Menunggu konfirmasi ulang dengan Pak Asep apakah maksudnya form pengumpulan prospek (*lead generation form*), banner *Leaderboard* di atas, atau format iklan lain.
+- **[ ] Lokasi User saat Login / Akun (Permintaan Bos)**: Menunggu konfirmasi tujuan & bentuk dari Bos antara: (1) catat kota/wilayah otomatis dari IP/header Vercel saat login untuk keamanan & analitik, (2) pilihan domisili (Provinsi/Kota) saat daftar/lengkapi profil (terhubung dengan poin 10 & targeting iklan daerah), atau (3) izin lokasi browser.
 

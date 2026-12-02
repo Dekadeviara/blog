@@ -159,6 +159,7 @@ func TestVersionIncrementAndCategoryMoveOnDelete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateCategory A failed: %v", err)
 	}
+	time.Sleep(5 * time.Millisecond)
 	catB, err := fs.CreateCategory("Kategori Baru", "Deskripsi B")
 	if err != nil {
 		t.Fatalf("CreateCategory B failed: %v", err)
