@@ -2216,71 +2216,226 @@ Format output sebagai tabel markdown:
       })()}
 
       {/* TAB 6: ANTREAN OTOMATIS */}
-      {activeTab === 'queue' && (
-        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-5">
-          <div>
-            <h2 className="text-base font-bold text-[#101828]">Antrean Publikasi Otomatis</h2>
-            <p className="text-xs text-[#667085] mt-0.5">
-              Jadwalkan artikel dari <strong>5. Upload JSON</strong> agar terbit bertahap otomatis (misal 1 artikel per hari) memakai scheduler server.
+      {activeTab === 'queue' && (() => {
+        const articleLogs = logs.filter(
+          (l) => l.source === 'json_import' || l.source === 'inbound_article'
+        );
+        const draftReadyCount = articleLogs.filter(
+          (l) => l.success && l.articleStatus === 'draft'
+        ).length;
+        const waitingCount =
+          parsedJsonPreview.items.length +
+          articleLogs.filter((l) => l.success && l.articleStatus === 'scheduled').length;
+        const failedCount = articleLogs.filter((l) => !l.success).length;
+        const totalQueueCount = articleLogs.length + parsedJsonPreview.items.length;
+
+        return (
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-xl font-extrabold tracking-tight text-[#101828]">
+                Antrean Otomatis
+              </h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Pantau pembuatan dan penjadwalan artikel yang sedang berjalan.
+              </p>
+            </div>
+
+            <div className="px-4 py-2.5 rounded-xl bg-white border border-[#EAECF0] text-xs text-[#475467]">
+              Scheduler server aktif. Artikel berstatus <strong>Terjadwal</strong> akan otomatis diterbitkan sesuai jadwal WIB.
+            </div>
+
+            {/* 5 KPI Summary + Toolbar */}
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB]">
+                  <div className="text-[11px] text-[#667085]">Total artikel</div>
+                  <div className="text-xl font-extrabold text-[#101828] mt-1">{totalQueueCount}</div>
+                </div>
+                <div className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB]">
+                  <div className="text-[11px] text-[#667085]">Draft siap</div>
+                  <div className="text-xl font-extrabold text-emerald-600 mt-1">{draftReadyCount}</div>
+                </div>
+                <div className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB]">
+                  <div className="text-[11px] text-[#667085]">Dalam proses / menunggu</div>
+                  <div className="text-xl font-extrabold text-[#101828] mt-1">{waitingCount}</div>
+                </div>
+                <div className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB]">
+                  <div className="text-[11px] text-[#667085]">Gagal</div>
+                  <div className="text-xl font-extrabold text-rose-600 mt-1">{failedCount}</div>
+                </div>
+                <div className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB]">
+                  <div className="text-[11px] text-[#667085]">Dilewati</div>
+                  <div className="text-xl font-extrabold text-[#101828] mt-1">0</div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loadIntegration()}
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                  Muat Ulang Status
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('upload')}
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Tambah dari Upload JSON
+                </button>
+                <button
+                  type="button"
+                  disabled={logs.length === 0}
+                  onClick={handleExportLogsCSV}
+                  className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download Excel
+                </button>
+              </div>
+            </div>
+
+            {/* Staggered Schedule Controls for Pending JSON */}
+            {parsedJsonPreview.items.length > 0 && (
+              <div className="bg-white rounded-2xl border border-orange-200 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#101828]">
+                      Jadwalkan {parsedJsonPreview.items.length} Artikel dari Upload JSON
+                    </h3>
+                    <p className="text-xs text-[#667085]">
+                      Atur waktu mulai tayang WIB dan jeda jam antar artikel.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-[#344054]">Mulai Tayang (WIB)</label>
+                    <input
+                      type="datetime-local"
+                      value={queueStartAt}
+                      onChange={(e) => setQueueStartAt(e.target.value)}
+                      className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-[#344054]">
+                      Interval Antar Artikel (Jam)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={168}
+                      value={queueIntervalHours}
+                      onChange={(e) => setQueueIntervalHours(Math.max(1, Number(e.target.value) || 24))}
+                      className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={importing}
+                  onClick={() => void handleImportSubmit('scheduled')}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <CalendarClock className="w-4 h-4" />
+                  {importing
+                    ? 'Menjadwalkan...'
+                    : `Jadwalkan ${parsedJsonPreview.items.length} Artikel ke Antrean`}
+                </button>
+              </div>
+            )}
+
+            {/* Queue Table */}
+            <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[#EAECF0] bg-[#F9FAFB] text-[11px] font-semibold text-[#667085]">
+                      <th className="py-3 px-4">Kata kunci / Sumber</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 px-4">Judul</th>
+                      <th className="py-3 px-3">Terbit</th>
+                      <th className="py-3 px-4">Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAECF0]">
+                    {parsedJsonPreview.items.map((item, idx) => (
+                      <tr key={`pending_${idx}`} className="bg-orange-50/20">
+                        <td className="py-3 px-4 font-medium text-[#101828]">
+                          {item.focusKeyphrase || item.category || 'JSON Batch'}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold">
+                            Menunggu Jadwal
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-semibold text-[#EA580C]">{item.title}</td>
+                        <td className="py-3 px-3 text-[#667085]">Belum dijadwalkan</td>
+                        <td className="py-3 px-4 text-[#667085]">Siap masuk antrean</td>
+                      </tr>
+                    ))}
+                    {articleLogs.length === 0 && parsedJsonPreview.items.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 px-4 text-center text-xs text-[#667085]">
+                          Belum ada artikel dalam antrean. Impor artikel melalui tab{' '}
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('upload')}
+                            className="font-semibold text-[#EA580C] underline cursor-pointer"
+                          >
+                            Upload JSON
+                          </button>
+                          .
+                        </td>
+                      </tr>
+                    ) : (
+                      articleLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-[#F9FAFB]">
+                          <td className="py-3 px-4 text-[#344054]">{log.source}</td>
+                          <td className="py-3 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                !log.success
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : log.articleStatus === 'published'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : log.articleStatus === 'scheduled'
+                                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              }`}
+                            >
+                              {!log.success
+                                ? 'Gagal'
+                                : log.articleStatus === 'published'
+                                  ? 'Terbit'
+                                  : log.articleStatus === 'scheduled'
+                                    ? 'Terjadwal'
+                                    : 'Draft siap'}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-[#101828]">
+                            {log.articleTitle || '—'}
+                          </td>
+                          <td className="py-3 px-3 text-[#667085]">{formatDate(log.timestamp)}</td>
+                          <td className="py-3 px-4 text-[#667085]">{log.message}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-[#667085]">
+              Menghapus atau menyegarkan daftar antrean tidak menghapus draft artikel yang sudah tersimpan di CMS.
             </p>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">Mulai Tayang (WIB)</label>
-              <input
-                type="datetime-local"
-                value={queueStartAt}
-                onChange={(e) => setQueueStartAt(e.target.value)}
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">
-                Interval Antar Artikel (Jam)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={168}
-                value={queueIntervalHours}
-                onChange={(e) => setQueueIntervalHours(Math.max(1, Number(e.target.value) || 24))}
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
-              />
-            </div>
-          </div>
-
-          {parsedJsonPreview.items.length === 0 ? (
-            <div className="p-6 rounded-xl border border-dashed border-[#EAECF0] text-center space-y-2">
-              <p className="text-xs text-[#667085]">Belum ada artikel JSON yang siap dijadwalkan.</p>
-              <button
-                type="button"
-                onClick={() => setActiveTab('upload')}
-                className="text-xs font-semibold text-[#0044ff] hover:underline cursor-pointer"
-              >
-                Isi JSON di 5. Upload JSON terlebih dahulu
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-xs font-semibold text-[#101828]">
-                {parsedJsonPreview.items.length} artikel akan dijadwalkan setiap {queueIntervalHours} jam mulai{' '}
-                {queueStartAt.replace('T', ' ')} WIB.
-              </p>
-              <button
-                type="button"
-                disabled={importing}
-                onClick={() => void handleImportSubmit('scheduled')}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0044ff] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-              >
-                <CalendarClock className="w-4 h-4" />
-                {importing ? 'Menjadwalkan...' : `Jadwalkan ${parsedJsonPreview.items.length} Artikel ke Antrean`}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB 7: RIWAYAT & EXCEL */}
       {activeTab === 'history' && (
