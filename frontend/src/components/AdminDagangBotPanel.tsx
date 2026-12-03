@@ -360,9 +360,8 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
             .join('\n')
         : '1. Keyword: "contoh kata kunci seo" | Funnel: TOFU | Kategori: "Business Growth"';
 
-    return `Buatkan artikel SEO berbahasa ${p.language || 'Bahasa Indonesia'} untuk website "${
-      p.siteName || 'Sardeka'
-    }" (${p.siteUrl || 'https://www.sardeka.my.id'}).
+    return `Buatkan artikel SEO berbahasa ${p.language || 'Bahasa Indonesia'} untuk website "${p.siteName || 'Sardeka'
+      }" (${p.siteUrl || 'https://www.sardeka.my.id'}).
 - Niche/Topik: ${p.niche || 'Bisnis & Teknologi'}
 - Target Audiens: ${p.targetAudience || 'Pembaca umum & pelaku usaha'}
 - Gaya Bahasa: ${p.toneOfVoice || 'Profesional & mudah dipahami'}
@@ -538,45 +537,73 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
 
   return (
     <div className="space-y-5">
-      {/* Navigation Bar matching DagangRank AI menu */}
-      <div className="flex flex-wrap items-center gap-2 pb-1">
-        {TABS.map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#0044ff] text-white border-[#0044ff] shadow-xs'
-                  : 'bg-white text-[#344054] border-[#EAECF0] hover:bg-[#F9FAFB]'
+      {/* Top Brand Strip + Sub-Nav matching DagangRank AI */}
+      <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
+        <div className="px-4 sm:px-5 py-3 border-b border-[#EAECF0] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white flex items-center justify-center shadow-xs">
+              <Bot className="w-4 h-4" />
+            </div>
+            <span className="text-sm font-extrabold tracking-tight text-[#101828]">
+              DagangRank <span className="text-[#EA580C]">AI</span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="text-[#667085]">
+              Situs:{' '}
+              <strong className="text-[#101828]">
+                {(config.siteProfile.siteUrl || 'sardeka.my.id').replace(/^https?:\/\//, '')}
+              </strong>
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold border ${
+                config.dagangBotApiKey
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-50 text-slate-600 border-slate-200'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{t.label}</span>
-              {t.id === 'keywords' && config.keywords.length > 0 && (
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {config.keywords.length}
-                </span>
-              )}
-              {t.id === 'upload' && parsedJsonPreview.items.length > 0 && (
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                    active ? 'bg-white/20 text-white' : 'bg-blue-50 text-[#0044ff]'
-                  }`}
-                >
-                  {parsedJsonPreview.items.length}
-                </span>
-              )}
-            </button>
-          );
-        })}
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  config.dagangBotApiKey ? 'bg-emerald-500' : 'bg-slate-400'
+                }`}
+              />
+              DagangBot • {config.dagangBotApiKey ? 'Aktif' : 'Belum Diisi'}
+            </span>
+          </div>
+        </div>
+
+        <div className="px-3 sm:px-4 flex items-center gap-1 overflow-x-auto">
+          {TABS.map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                  active
+                    ? 'border-[#101828] text-[#101828]'
+                    : 'border-transparent text-[#667085] hover:text-[#101828]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{t.label}</span>
+                {t.id === 'keywords' && config.keywords.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-700">
+                    {config.keywords.length}
+                  </span>
+                )}
+                {t.id === 'upload' && parsedJsonPreview.items.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-blue-50 text-[#0044ff]">
+                    {parsedJsonPreview.items.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {error && (
@@ -586,83 +613,249 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
         </div>
       )}
 
-      {/* TAB 0: DASHBOARD */}
+      {/* TAB 0: DASHBOARD (matching DagangRank AI Dashboard) */}
       {activeTab === 'dashboard' && (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1">
-              <span className="text-[11px] font-semibold text-[#667085]">API Key DagangRank</span>
-              <div className="text-base font-bold text-[#101828]">
-                {config.dagangBotApiKey ? 'Tersimpan' : 'Belum Diisi'}
-              </div>
+          {/* Hero Row */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-extrabold tracking-tight text-[#101828]">
+                {config.siteProfile.siteName || 'Sardeka'}
+              </h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Rencanakan kata kunci funnel TOFU/MOFU/BOFU, susun prompt artikel SEO, dan impor JSON siap terbit.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setActiveTab('settings')}
-                className="text-[11px] font-semibold text-[#0044ff] hover:underline cursor-pointer"
+                onClick={() => setActiveTab('queue')}
+                className="min-h-[38px] px-3.5 py-2 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] inline-flex items-center gap-1.5 cursor-pointer"
               >
-                Kelola di Pengaturan
+                <CalendarClock className="w-3.5 h-3.5" />
+                Antrean Otomatis
               </button>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1">
-              <span className="text-[11px] font-semibold text-[#667085]">Token API Blog</span>
-              <div className="text-base font-bold text-[#101828]">
-                {config.blogApiToken ? 'Aktif' : 'Belum Dibuat'}
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('settings')}
-                className="text-[11px] font-semibold text-[#0044ff] hover:underline cursor-pointer"
-              >
-                Lihat / Generate Token
-              </button>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1">
-              <span className="text-[11px] font-semibold text-[#667085]">Kata Kunci & Funnel</span>
-              <div className="text-base font-bold text-[#101828]">{config.keywords.length} topik</div>
               <button
                 type="button"
                 onClick={() => setActiveTab('keywords')}
-                className="text-[11px] font-semibold text-[#0044ff] hover:underline cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
-                Tambah Kata Kunci
-              </button>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1">
-              <span className="text-[11px] font-semibold text-[#667085]">Artikel Masuk (Log)</span>
-              <div className="text-base font-bold text-[#101828]">{importedArticleCount} artikel</div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('history')}
-                className="text-[11px] font-semibold text-[#0044ff] hover:underline cursor-pointer"
-              >
-                Lihat Riwayat & Excel
+                <Plus className="w-3.5 h-3.5" />
+                Riset Baru
               </button>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
-            <h2 className="text-base font-bold text-[#101828]">Alur Cepat DagangRank AI</h2>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+          {/* 4 Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1.5">
+              <span className="text-[11px] font-medium text-[#667085]">Provider AI Teks</span>
+              <div className="text-sm font-bold text-[#101828]">DagangBot (dagangbot)</div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className={`text-[11px] font-semibold cursor-pointer ${
+                  config.dagangBotApiKey ? 'text-emerald-600' : 'text-amber-600'
+                }`}
+              >
+                {config.dagangBotApiKey ? '✓ Siap dipakai' : 'Isi API Key di Pengaturan →'}
+              </button>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1.5">
+              <span className="text-[11px] font-medium text-[#667085]">Token API Blog</span>
+              <div className="text-lg font-extrabold text-[#101828]">
+                {config.blogApiToken ? 'Aktif' : 'Belum Ada'}
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+              >
+                Kelola / Lihat Token →
+              </button>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1.5">
+              <span className="text-[11px] font-medium text-[#667085]">Kata Kunci & Funnel</span>
+              <div className="text-lg font-extrabold text-[#101828]">
+                {config.keywords.length}{' '}
+                <span className="text-xs font-normal text-[#667085]">topik tersimpan</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('funnel')}
+                className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+              >
+                Susun Funnel →
+              </button>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1.5">
+              <span className="text-[11px] font-medium text-[#667085]">Artikel Terimpor</span>
+              <div className="text-lg font-extrabold text-[#101828]">
+                {importedArticleCount}{' '}
+                <span className="text-xs font-normal text-[#667085]">artikel</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('history')}
+                className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+              >
+                Riwayat Import →
+              </button>
+            </div>
+          </div>
+
+          {/* Section: Alur kerja (5 steps) */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#101828]">Alur kerja</h3>
+              <p className="text-xs text-[#667085]">
+                Lima tahap untuk menyusun konten yang mengikuti funnel pencarian Google.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-5 border border-[#EAECF0] rounded-xl overflow-hidden divide-y md:divide-y-0 md:divide-x divide-[#EAECF0]">
               {[
-                { step: '1. Data Website', desc: 'Isi niche & gaya bahasa', tab: 'site' as const },
-                { step: '2. Kata Kunci', desc: 'Daftar target keyword SEO', tab: 'keywords' as const },
-                { step: '3. Susun Funnel', desc: 'Atur TOFU / MOFU / BOFU', tab: 'funnel' as const },
-                { step: '4. Prompt Artikel', desc: 'Salin prompt siap pakai', tab: 'prompt' as const },
-                { step: '5. Upload JSON', desc: 'Impor & jadwalkan tayang', tab: 'upload' as const },
-              ].map((item) => (
-                <button
-                  key={item.tab}
-                  type="button"
-                  onClick={() => setActiveTab(item.tab)}
-                  className="text-left p-3.5 rounded-xl border border-[#EAECF0] hover:border-[#0044ff] hover:bg-blue-50/30 transition-colors cursor-pointer space-y-1"
-                >
-                  <div className="text-xs font-bold text-[#101828]">{item.step}</div>
-                  <div className="text-[11px] text-[#667085]">{item.desc}</div>
-                </button>
+                {
+                  num: '1',
+                  title: 'Data Website',
+                  desc: 'Profil dan struktur website sebagai acuan identitas artikel.',
+                  tab: 'site' as const,
+                },
+                {
+                  num: '2',
+                  title: 'Kata Kunci',
+                  desc: 'Input keyword target SEO atau daftar topik artikel.',
+                  tab: 'keywords' as const,
+                },
+                {
+                  num: '3',
+                  title: 'Susun Funnel',
+                  desc: 'Petakan intent pencarian ke tahap TOFU, MOFU, dan BOFU.',
+                  tab: 'funnel' as const,
+                },
+                {
+                  num: '4',
+                  title: 'Prompt / Antrean',
+                  desc: 'Susun prompt otomatis lalu jalankan pembuatan artikel.',
+                  tab: 'prompt' as const,
+                },
+                {
+                  num: '5',
+                  title: 'Upload JSON',
+                  desc: 'Impor file JSON hasil generator ke draf atau jadwal tayang.',
+                  tab: 'upload' as const,
+                },
+              ].map((step) => (
+                <div key={step.num} className="p-4 flex flex-col justify-between gap-3 bg-white">
+                  <div className="space-y-1.5">
+                    <div className="text-xl font-extrabold text-[#101828]">{step.num}</div>
+                    <div className="text-xs font-bold text-[#101828]">{step.title}</div>
+                    <p className="text-[11px] text-[#667085] leading-relaxed">{step.desc}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab(step.tab)}
+                    className="text-left text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                  >
+                    Buka →
+                  </button>
+                </div>
               ))}
+            </div>
+          </div>
+
+          {/* Bottom 2-Column Row: Alat pendukung & Konfigurasi */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-[#101828]">Alat pendukung</h3>
+                <p className="text-xs text-[#667085]">Gambar cover dan ekspor data hasil proses.</p>
+              </div>
+              <div className="space-y-2.5">
+                <div className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-bold text-[#101828]">Generator Gambar</div>
+                    <div className="text-[11px] text-[#667085]">
+                      Buat prompt gambar AI & uji URL cover artikel.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('images')}
+                    className="px-3 py-1.5 rounded-lg border border-[#EAECF0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#101828] cursor-pointer"
+                  >
+                    Buka
+                  </button>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-bold text-[#101828]">Ekspor Excel (.csv)</div>
+                    <div className="text-[11px] text-[#667085]">
+                      Unduh riwayat impor artikel dan aktivitas API.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={logs.length === 0}
+                    onClick={handleExportLogsCSV}
+                    className="px-3 py-1.5 rounded-lg border border-[#EAECF0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#101828] disabled:opacity-40 cursor-pointer"
+                  >
+                    Unduh
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#101828]">Konfigurasi</h3>
+                  <p className="text-xs text-[#667085]">Ringkasan pengaturan yang sedang aktif.</p>
+                </div>
+                <div className="divide-y divide-[#EAECF0] text-xs">
+                  <div className="py-2 flex items-center justify-between gap-2">
+                    <span className="text-[#667085]">Nama brand</span>
+                    <span className="font-semibold text-[#101828]">
+                      {config.siteProfile.siteName || 'Sardeka'}
+                    </span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-2">
+                    <span className="text-[#667085]">Model AI teks</span>
+                    <span className="font-semibold text-[#101828]">DagangBot (dagangbot)</span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-2">
+                    <span className="text-[#667085]">Token API Blog</span>
+                    <span
+                      className={`font-semibold ${
+                        config.blogApiToken ? 'text-emerald-600' : 'text-amber-600'
+                      }`}
+                    >
+                      {config.blogApiToken ? '✓ Aktif' : 'Belum dibuat'}
+                    </span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-2">
+                    <span className="text-[#667085]">Auto-Publish</span>
+                    <span className="font-semibold text-[#101828]">
+                      {config.autoPublishAllowed ? 'Diizinkan' : 'Draf dulu'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  Buka Pengaturan
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1367,11 +1560,10 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                 </div>
               </div>
               <span
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                  config.dagangBotApiKey
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-slate-50 text-slate-600 border-slate-200'
-                }`}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${config.dagangBotApiKey
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-50 text-slate-600 border-slate-200'
+                  }`}
               >
                 {config.dagangBotApiKey ? 'Tersimpan' : 'Belum Diisi'}
               </span>
@@ -1541,11 +1733,10 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                 </div>
               </div>
               <span
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                  config.blogApiToken
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-amber-50 text-amber-700 border-amber-200'
-                }`}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${config.blogApiToken
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-amber-50 text-amber-700 border-amber-200'
+                  }`}
               >
                 {config.blogApiToken ? 'Token Aktif' : 'Belum Ada Token'}
               </span>
