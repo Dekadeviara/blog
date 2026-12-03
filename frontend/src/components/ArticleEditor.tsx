@@ -84,6 +84,7 @@ interface ArticleEditorProps {
   authToken?: string;
   categories?: string[];
   backLabel?: string;
+  embedded?: boolean;
   onCancel: () => void;
   onSaved: (article: Article, isEdit: boolean) => void;
   onOpenTerms?: () => void;
@@ -96,6 +97,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   authToken = '',
   categories = ARTICLE_CATEGORY_OPTIONS,
   backLabel = 'Kembali',
+  embedded = false,
   onCancel,
   onSaved,
   onOpenTerms,
@@ -117,6 +119,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const [slugTouched, setSlugTouched] = useState(Boolean(initialArticle?.slug));
   const [summary, setSummary] = useState(initialArticle?.summary ?? '');
   const [category, setCategory] = useState(initialArticle?.category ?? categoryOptions[0] ?? 'Design');
+  const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [coverImage, setCoverImage] = useState(initialArticle?.coverImage ?? '');
   const [coverAlt, setCoverAlt] = useState(initialArticle?.coverAlt ?? '');
   const [coverCaption, setCoverCaption] = useState(initialArticle?.coverCaption ?? '');
@@ -363,6 +366,10 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       setError('Judul artikel wajib diisi.');
       return;
     }
+    if (!category.trim()) {
+      setError('Kategori artikel wajib diisi.');
+      return;
+    }
     if (!isDraft && !stripHTML(content)) {
       setError('Konten artikel wajib diisi sebelum diterbitkan.');
       return;
@@ -390,7 +397,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 8);
-    const finalTags = parsedTags.length > 0 ? parsedTags : [category.split(' ')[0]];
+    const finalTags = parsedTags.length > 0 ? parsedTags : [category.trim().split(' ')[0]];
 
     const enrichedSEO: PostSEO = {
       ...seo,
@@ -424,7 +431,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           body: JSON.stringify({
             title: title.trim(),
             slug: slug.trim() || slugifyText(title),
-            category,
+            category: category.trim(),
             summary: summary.trim(),
             content,
             readTime: autoReadTime,
@@ -474,7 +481,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           title: title.trim(),
           slug: slug.trim() || slugifyText(title),
           summary: summary.trim(),
-          category,
+          category: category.trim(),
           coverImage: isDraft ? coverImage.trim() : coverImage.trim() || DEFAULT_COVER_IMAGE,
           coverAlt: coverAlt.trim(),
           coverCaption: coverCaption.trim(),
@@ -559,15 +566,27 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] pb-16">
-      {/* Top Sticky Action Bar */}
-      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div className={embedded ? 'space-y-5' : 'min-h-screen bg-[#F9FAFB] pb-16'}>
+      {/* Top Action Bar */}
+      <div
+        className={
+          embedded
+            ? 'rounded-2xl border border-[#EAECF0] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3'
+            : 'sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#EAECF0]'
+        }
+      >
+        <div
+          className={
+            embedded
+              ? 'w-full flex flex-wrap items-center justify-between gap-3'
+              : 'max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3'
+          }
+        >
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">{backLabel}</span>
@@ -583,11 +602,13 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen((v) => !v)}
-              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+              className={`${
+                embedded ? 'xl:hidden' : 'lg:hidden'
+              } inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EAECF0] bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               Pengaturan
@@ -597,7 +618,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               type="button"
               disabled={submitting}
               onClick={() => void submitArticle('draft')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#EAECF0] bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Simpan Draf</span>
@@ -607,7 +628,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               type="button"
               disabled={previewLoading}
               onClick={() => void handlePreview()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#EAECF0] bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               title="Buka halaman pratinjau aman (noindex)"
             >
               <Eye className="w-3.5 h-3.5" />
@@ -619,7 +640,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               type="button"
               disabled={submitting}
               onClick={() => void submitArticle('publish')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0044ff] text-white text-xs font-semibold hover:bg-blue-700 shadow-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0044ff] text-white text-xs font-semibold hover:bg-blue-700 shadow-xs disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               {submitting
@@ -635,7 +656,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       </div>
 
       {/* Main 2-Column Workspace */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+      <div className={embedded ? '' : 'max-w-7xl mx-auto px-4 sm:px-6 pt-6'}>
         {error && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
             <div className="flex items-center gap-2">
@@ -654,10 +675,14 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px] gap-6 items-start">
+        <div
+          className={`grid grid-cols-1 ${
+            embedded ? 'xl:grid-cols-[minmax(0,1fr)_320px]' : 'lg:grid-cols-[minmax(0,1fr)_340px]'
+          } gap-5 items-start`}
+        >
           {/* LEFT: Main Writing & SEO Column */}
-          <div className="space-y-6 min-w-0">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+          <div className="space-y-5 min-w-0">
+            <div className="rounded-2xl border border-[#EAECF0] bg-white p-5 sm:p-6 space-y-4">
               <div>
                 <input
                   type="text"
@@ -724,11 +749,11 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             />
           </div>
 
-          {/* RIGHT SIDEBAR (Desktop always visible, Mobile drawer toggle) */}
+          {/* RIGHT SIDEBAR (Desktop always visible, Mobile/Tablet drawer toggle) */}
           <aside
             className={`${
-              mobileSidebarOpen ? 'block' : 'hidden lg:block'
-            } space-y-5 lg:sticky lg:top-20`}
+              mobileSidebarOpen ? 'block' : embedded ? 'hidden xl:block' : 'hidden lg:block'
+            } space-y-5 ${embedded ? 'xl:sticky xl:top-20' : 'lg:sticky lg:top-20'}`}
           >
             {/* Schedule & Publication (Privileged) */}
             {isPrivileged && (
@@ -778,22 +803,65 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             )}
 
             {/* Category & Tags */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+            <div className="rounded-2xl border border-[#EAECF0] bg-white p-5 space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Kategori
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#0044ff]"
-                >
-                  {categoryOptions.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Kategori
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isCustomCategory) {
+                        setIsCustomCategory(false);
+                        if (!category.trim() || !categoryOptions.includes(category.trim())) {
+                          setCategory(categoryOptions[0] ?? 'Design');
+                        }
+                      } else {
+                        setIsCustomCategory(true);
+                        setCategory('');
+                      }
+                    }}
+                    className="text-[11px] font-semibold text-[#0044ff] hover:underline cursor-pointer"
+                  >
+                    {isCustomCategory ? 'Pilih dari daftar' : '+ Buat kategori baru'}
+                  </button>
+                </div>
+                {isCustomCategory ? (
+                  <div className="space-y-1.5">
+                    <input
+                      type="text"
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      placeholder="Ketik nama kategori baru, mis. Teknologi AI"
+                      autoFocus
+                      className="w-full px-3.5 py-2 text-sm border border-[#0044ff] rounded-xl bg-white focus:outline-none"
+                    />
+                    <p className="text-[11px] text-slate-500">
+                      Kategori baru akan otomatis ditambahkan saat artikel disimpan.
+                    </p>
+                  </div>
+                ) : (
+                  <select
+                    value={category}
+                    onChange={(e) => {
+                      if (e.target.value === '__custom__') {
+                        setIsCustomCategory(true);
+                        setCategory('');
+                      } else {
+                        setCategory(e.target.value);
+                      }
+                    }}
+                    className="w-full px-3.5 py-2 text-sm border border-[#EAECF0] rounded-xl bg-white focus:outline-none focus:border-[#0044ff]"
+                  >
+                    {categoryOptions.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                    <option value="__custom__">+ Buat kategori baru...</option>
+                  </select>
+                )}
               </div>
 
               <div>

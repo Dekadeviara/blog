@@ -4858,6 +4858,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* TAB: TULIS / EDIT ARTIKEL (NON-POPUP INLINE EDITOR) */}
               {activeTab === 'write' && (
                 <ArticleEditor
+                  embedded
                   initialArticle={editingArticle}
                   defaultSeries={draftSeriesTarget}
                   currentUser={currentUser}

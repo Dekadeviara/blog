@@ -1311,6 +1311,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                     </div>
                   )}
                   <ArticleEditor
+                    embedded
                     initialArticle={editingArticle}
                     currentUser={currentUser}
                     authToken={token}

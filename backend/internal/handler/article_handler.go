@@ -409,6 +409,10 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if created != nil && h.hasPermission(user.Role, "categories:manage") {
+		h.ensureCategoryExists(created.Category)
+	}
+
 	if created != nil && created.Status == "published" {
 		h.notifySubscribersNewArticle(r.Context(), created)
 	} else if created != nil && created.Status == "pending" {
@@ -1420,6 +1424,9 @@ func (h *APIHandler) AdminUpdateArticle(w http.ResponseWriter, r *http.Request) 
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
+	if h.hasPermission(admin.Role, "categories:manage") {
+		h.ensureCategoryExists(updated.Category)
+	}
 	if existing != nil && existing.Status == "published" && updated.Slug != "" && existing.Slug != "" && updated.Slug != existing.Slug {
 		_ = h.store.RecordSlugRedirect(model.SlugRedirect{
 			OldSlug:   existing.Slug,
@@ -1866,6 +1873,22 @@ func (h *APIHandler) AdminDeleteSubscriber(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
+}
+
+func (h *APIHandler) ensureCategoryExists(categoryName string) {
+	trimmed := strings.TrimSpace(categoryName)
+	if trimmed == "" {
+		return
+	}
+	existing, err := h.store.ListCategories()
+	if err == nil {
+		for _, c := range existing {
+			if strings.EqualFold(strings.TrimSpace(c.Name), trimmed) {
+				return
+			}
+		}
+	}
+	_, _ = h.store.CreateCategory(trimmed, "")
 }
 
 func (h *APIHandler) AdminCreateCategory(w http.ResponseWriter, r *http.Request) {
