@@ -15,7 +15,6 @@ import {
   slugifyHeading,
 } from '../utils/seoAnalyzer';
 import {
-  getTopInterestCategories,
   recordCategoryInterest,
 } from '../utils/interestTracker';
 import { 
@@ -594,10 +593,9 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     });
   };
 
-  // 3 Related Articles for sidebar (prioritize unread, same category, & reader's top interests)
+  // 3 Related Articles for sidebar (prioritize unread & same category)
   const relatedArticles = useMemo(() => {
     const readSet = new Set(readSlugs);
-    const topInterests = getTopInterestCategories(3).map((c) => c.toLowerCase());
     const candidates = allArticles.filter(
       (a) => a.id !== article.id && a.slug !== article.slug && (!a.status || a.status === 'published')
     );
@@ -609,9 +607,6 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
         const aSameCat = a.category === article.category ? 1 : 0;
         const bSameCat = b.category === article.category ? 1 : 0;
         if (aSameCat !== bSameCat) return bSameCat - aSameCat;
-        const aInt = topInterests.includes((a.category || '').toLowerCase()) ? 1 : 0;
-        const bInt = topInterests.includes((b.category || '').toLowerCase()) ? 1 : 0;
-        if (aInt !== bInt) return bInt - aInt;
         return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
       })
       .slice(0, 3);
