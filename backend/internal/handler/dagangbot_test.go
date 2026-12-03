@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -13,6 +14,12 @@ import (
 	"blog-backend/internal/model"
 	"blog-backend/internal/store"
 )
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
 
 func TestDagangBotTokenAndArticleCreation(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -129,4 +136,128 @@ func TestDagangBotTokenAndArticleCreation(t *testing.T) {
 		t.Fatalf("expected at least 5 logs, got %d", len(logs))
 	}
 }
+
+func TestDagangBotOverwriteDraftsAndAIExecute(t *testing.T) {
+	tmpDir := t.TempDir()
+	fs, err := store.NewFileStore(filepath.Join(tmpDir, "articles.json"))
+	if err != nil {
+		t.Fatalf("NewFileStore failed: %v", err)
+	}
+	h := NewAPIHandler(fs)
+
+	admin, err := fs.CreateUser(model.User{
+		Name:         "Super Admin",
+		Email:        "superadmin2@dagangbot.test",
+		PasswordHash: "hashed",
+		Role:         "super_admin",
+		Status:       "active",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser failed: %v", err)
+	}
+	adminJWT, err := auth.SignToken(admin.ID, admin.Email, admin.Name, admin.Role)
+	if err != nil {
+		t.Fatalf("SignToken failed: %v", err)
+	}
+
+	// Create 1 draft and 1 published article
+	_, err = fs.CreateArticle(model.Article{
+		ID:       "art-draft-lama",
+		Title:    "Draft Lama",
+		Slug:     "draft-lama",
+		Content:  "<p>Konten lama</p>",
+		Category: "SEO",
+		Status:   "draft",
+	})
+	if err != nil {
+		t.Fatalf("CreateArticle draft failed: %v", err)
+	}
+	_, err = fs.CreateArticle(model.Article{
+		ID:       "art-sudah-terbit",
+		Title:    "Sudah Terbit",
+		Slug:     "sudah-terbit",
+		Content:  "<p>Konten asli terbit</p>",
+		Category: "SEO",
+		Status:   "published",
+	})
+	if err != nil {
+		t.Fatalf("CreateArticle published failed: %v", err)
+	}
+
+	// Import with overwriteDrafts: true
+	impBody := `{"mode":"draft","overwriteDrafts":true,"articles":[{"title":"Draft Lama","slug":"draft-lama","content":"<p>Konten baru overwrite</p>","category":"SEO"},{"title":"Sudah Terbit","slug":"sudah-terbit","content":"<p>Tidak boleh menimpa</p>","category":"SEO"}]}`
+	impReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/import", strings.NewReader(impBody))
+	impReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	impRec := httptest.NewRecorder()
+	h.AdminImportDagangBotArticles(impRec, impReq)
+	if impRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 on overwrite import, got %d (%s)", impRec.Code, impRec.Body.String())
+	}
+
+	var impResp struct {
+		Success      bool `json:"success"`
+		UpdatedCount int  `json:"updatedCount"`
+		SkippedCount int  `json:"skippedCount"`
+	}
+	if err := json.Unmarshal(impRec.Body.Bytes(), &impResp); err != nil {
+		t.Fatalf("unmarshal import response: %v", err)
+	}
+	if impResp.UpdatedCount != 1 || impResp.SkippedCount != 1 {
+		t.Fatalf("expected updatedCount=1, skippedCount=1, got %+v", impResp)
+	}
+
+	allArts, _ := fs.ListAllArticles("")
+	for _, a := range allArts {
+		if a.Slug == "draft-lama" && !strings.Contains(a.Content, "Konten baru overwrite") {
+			t.Fatalf("expected draft-lama content to be overwritten, got %q", a.Content)
+		}
+		if a.Slug == "sudah-terbit" && !strings.Contains(a.Content, "Konten asli terbit") {
+			t.Fatalf("expected sudah-terbit content to remain untouched, got %q", a.Content)
+		}
+	}
+
+	// Mock AI HTTP transport (avoids opening TCP socket in sandboxed test envs)
+	h.dagangBotHTTPClient = &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if r.Header.Get("Authorization") != "Bearer sk-test-key" {
+				return &http.Response{
+					StatusCode: http.StatusUnauthorized,
+					Body:       io.NopCloser(strings.NewReader(`{"error":"unauthorized"}`)),
+					Header:     make(http.Header),
+				}, nil
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"Hasil AI SEO"}}]}`)),
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+			}, nil
+		}),
+	}
+
+	// Save mock AI endpoint + key
+	cfgBody, _ := json.Marshal(map[string]interface{}{
+		"dagangBotApiKey":      "sk-test-key",
+		"dagangBotEndpointUrl": "https://mock-ai.dagangbot.test/v1",
+	})
+	cfgReq := httptest.NewRequest(http.MethodPut, "/api/admin/integrations/dagangbot", bytes.NewReader(cfgBody))
+	cfgReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	cfgRec := httptest.NewRecorder()
+	h.AdminUpdateDagangBotIntegration(cfgRec, cfgReq)
+	if cfgRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 saving AI config, got %d", cfgRec.Code)
+	}
+
+	// Execute AI proxy
+	aiReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/ai-execute", strings.NewReader(`{"task":"analyze_site","prompt":"Analisa website"}`))
+	aiReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	aiRec := httptest.NewRecorder()
+	h.AdminExecuteDagangBotAI(aiRec, aiReq)
+	if aiRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on ai-execute, got %d (%s)", aiRec.Code, aiRec.Body.String())
+	}
+	if !strings.Contains(aiRec.Body.String(), "Hasil AI SEO") {
+		t.Fatalf("expected AI output in response, got %s", aiRec.Body.String())
+	}
+}
+
 

@@ -100,6 +100,92 @@ interface ParsedImportArticle {
   metaDescription?: string;
 }
 
+interface SiteArticleSummary {
+  id: string;
+  title: string;
+  slug: string;
+  category: string;
+  status: string;
+  scheduledAt?: string;
+}
+
+const DEFAULT_CATEGORIES = [
+  'Business Growth',
+  'Design',
+  'Product',
+  'Development',
+  'Customer Support',
+  'Leadership',
+  'Management',
+  'Interviews',
+];
+
+function classifyKeywordFunnel(keyword: string): 'BOFU' | 'MOFU' | 'TOFU' {
+  const kw = keyword.toLowerCase();
+  if (
+    /\b(harga|biaya|tarif|jasa|beli|jual|vendor|paket|promo|diskon|sewa|order|pesan|konsultasi|terpercaya|murah|kontak|agen|distributor|supplier)\b/i.test(
+      kw
+    )
+  ) {
+    return 'BOFU';
+  }
+  if (
+    /\b(perbandingan|terbaik|rekomendasi|memilih|review|ulasan|kelebihan|kekurangan|vs|alternatif|solusi|strategi|contoh|software|aplikasi)\b/i.test(
+      kw
+    )
+  ) {
+    return 'MOFU';
+  }
+  return 'TOFU';
+}
+
+function buildFunnelLine(items: DagangBotKeywordItem[]): string {
+  const rank: Record<string, number> = { BOFU: 0, MOFU: 1, TOFU: 2 };
+  const sorted = [...items].sort(
+    (a, b) => (rank[(a.funnel || 'TOFU').toUpperCase()] ?? 3) - (rank[(b.funnel || 'TOFU').toUpperCase()] ?? 3)
+  );
+  return sorted.map((k) => `${k.keyword} (${(k.funnel || 'TOFU').toUpperCase()})`).join(', ');
+}
+
+function parseMarkdownKeywordTable(
+  markdown: string,
+  defaultCategory: string
+): DagangBotKeywordItem[] {
+  const lines = markdown.split('\n');
+  const results: DagangBotKeywordItem[] = [];
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line.startsWith('|') || !line.endsWith('|')) continue;
+    const cols = line
+      .slice(1, -1)
+      .split('|')
+      .map((c) => c.trim());
+    if (cols.length < 2) continue;
+    // Skip header or separator rows
+    if (/^:?-+:?$/.test(cols[0]) || /^(no|#|kata kunci|keyword)$/i.test(cols[0])) continue;
+    const kw = cols[1] || cols[0];
+    if (!kw || /^:?-+:?$/.test(kw) || /^(kata kunci|keyword)$/i.test(kw)) continue;
+    const rawFunnel = (cols[2] || '').toUpperCase();
+    const funnel: 'BOFU' | 'MOFU' | 'TOFU' =
+      rawFunnel === 'BOFU' || rawFunnel === 'MOFU' || rawFunnel === 'TOFU'
+        ? rawFunnel
+        : classifyKeywordFunnel(kw);
+    const suggestedTitle = cols[4] || cols[3] || '';
+    const cleanTitle = /^(informational|commercial|transactional|navigational)$/i.test(suggestedTitle)
+      ? ''
+      : suggestedTitle;
+    results.push({
+      id: `kw_${Date.now()}_${results.length}`,
+      keyword: kw,
+      title: cleanTitle,
+      category: defaultCategory || 'Business Growth',
+      funnel,
+      status: 'pending',
+    });
+  }
+  return results;
+}
+
 interface AdminDagangBotPanelProps {
   token: string;
   onNotify?: (msg: string) => void;
@@ -202,6 +288,27 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   const [imgPreviewUrl, setImgPreviewUrl] = useState('');
   const [imgGeneratedPromptOutput, setImgGeneratedPromptOutput] = useState('');
 
+  // Real CMS context + AI execution state
+  const [siteCategories, setSiteCategories] = useState<string[]>(DEFAULT_CATEGORIES);
+  const [recentArticles, setRecentArticles] = useState<SiteArticleSummary[]>([]);
+  const [scheduledArticles, setScheduledArticles] = useState<SiteArticleSummary[]>([]);
+  const [aiRunningTask, setAiRunningTask] = useState<string | null>(null);
+  const [queueActionLoading, setQueueActionLoading] = useState<string | null>(null);
+
+  const hasLiveAiConfig = Boolean(
+    config.dagangBotApiKey.trim() && (config.dagangBotEndpointUrl || '').trim()
+  );
+
+  const categoryOptions = useMemo(() => {
+    const merged = [...DEFAULT_CATEGORIES];
+    for (const c of siteCategories) {
+      if (c && !merged.some((m) => m.toLowerCase() === c.toLowerCase())) {
+        merged.push(c);
+      }
+    }
+    return merged;
+  }, [siteCategories]);
+
   const loadIntegration = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -224,11 +331,17 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
         keywords: loadedKeywords,
       });
       if (loadedKeywords.length > 0) {
-        const rank: Record<string, number> = { BOFU: 0, MOFU: 1, TOFU: 2 };
-        const sorted = [...loadedKeywords].sort(
-          (a, b) => (rank[a.funnel || 'TOFU'] ?? 3) - (rank[b.funnel || 'TOFU'] ?? 3)
-        );
-        setFinalFunnelLine(sorted.map((k) => `${k.keyword} (${k.funnel || 'TOFU'})`).join(', '));
+        setFinalFunnelLine(buildFunnelLine(loadedKeywords));
+      } else {
+        setFinalFunnelLine('');
+      }
+      const ctx = json.data?.siteContext;
+      if (ctx) {
+        if (Array.isArray(ctx.categories) && ctx.categories.length > 0) {
+          setSiteCategories(ctx.categories);
+        }
+        setRecentArticles(Array.isArray(ctx.recentArticles) ? ctx.recentArticles : []);
+        setScheduledArticles(Array.isArray(ctx.scheduledArticles) ? ctx.scheduledArticles : []);
       }
       setLogs(Array.isArray(json.data?.logs) ? json.data.logs : []);
     } catch (err: unknown) {
@@ -291,7 +404,7 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     }
   };
 
-  const handleAddKeywords = () => {
+  const handleAddKeywords = async () => {
     const lines = bulkKeywordsInput
       .split('\n')
       .map((s) => s.trim())
@@ -317,11 +430,14 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
 
     const updated = [...config.keywords, ...newItems];
     setBulkKeywordsInput('');
-    void persistConfig({ keywords: updated }, `${newItems.length} kata kunci ditambahkan.`);
+    setFinalFunnelLine(buildFunnelLine(updated));
+    await persistConfig({ keywords: updated }, `${newItems.length} kata kunci ditambahkan.`);
+    setActiveTab('funnel');
   };
 
   const handleRemoveKeyword = (id: string) => {
     const updated = config.keywords.filter((k) => k.id !== id);
+    setFinalFunnelLine(buildFunnelLine(updated));
     void persistConfig({ keywords: updated }, 'Kata kunci dihapus.');
   };
 
@@ -329,10 +445,111 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     id: string,
     patch: Partial<Pick<DagangBotKeywordItem, 'funnel' | 'title' | 'category'>>
   ) => {
-    setConfig((prev) => ({
-      ...prev,
-      keywords: prev.keywords.map((k) => (k.id === id ? { ...k, ...patch } : k)),
-    }));
+    setConfig((prev) => {
+      const nextKeywords = prev.keywords.map((k) => (k.id === id ? { ...k, ...patch } : k));
+      setFinalFunnelLine(buildFunnelLine(nextKeywords));
+      return {
+        ...prev,
+        keywords: nextKeywords,
+      };
+    });
+  };
+
+  const callAiExecute = async (
+    task: 'analyze_site' | 'research_keywords' | 'classify_funnel' | 'generate_articles' | 'generate_image',
+    prompt: string,
+    systemPrompt?: string,
+    size?: string
+  ): Promise<{ content: string; imageUrl: string }> => {
+    setAiRunningTask(task);
+    setError('');
+    try {
+      const res = await fetch('/api/admin/integrations/dagangbot/ai-execute', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ task, prompt, systemPrompt, size }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || 'Gagal menjalankan eksekusi AI');
+      }
+      void loadIntegration();
+      return {
+        content: json.data?.content || '',
+        imageUrl: json.data?.imageUrl || '',
+      };
+    } finally {
+      setAiRunningTask(null);
+    }
+  };
+
+  const handlePublishScheduledNow = async () => {
+    setQueueActionLoading('publish-scheduled');
+    setError('');
+    try {
+      const res = await fetch('/api/admin/articles/publish-scheduled', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Gagal menjalankan scheduler');
+      onNotify?.(
+        json.publishedCount > 0
+          ? `${json.publishedCount} artikel terjadwal berhasil diterbitkan!`
+          : 'Belum ada artikel terjadwal yang sudah melewati waktu tayang.'
+      );
+      void loadIntegration();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal menjalankan scheduler');
+    } finally {
+      setQueueActionLoading(null);
+    }
+  };
+
+  const handlePublishSingleArticle = async (articleId: string) => {
+    setQueueActionLoading(articleId);
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/articles/${articleId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: 'published' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Gagal menerbitkan artikel');
+      onNotify?.('Artikel berhasil diterbitkan sekarang.');
+      void loadIntegration();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal menerbitkan artikel');
+    } finally {
+      setQueueActionLoading(null);
+    }
+  };
+
+  const handleDeleteScheduledArticle = async (articleId: string) => {
+    if (!window.confirm('Hapus artikel terjadwal ini dari CMS?')) return;
+    setQueueActionLoading(articleId);
+    setError('');
+    try {
+      const res = await fetch(`/api/admin/articles/${articleId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Gagal menghapus artikel');
+      onNotify?.('Artikel terjadwal dihapus.');
+      void loadIntegration();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus artikel');
+    } finally {
+      setQueueActionLoading(null);
+    }
   };
 
   const handleGenerateToken = async () => {
@@ -499,8 +716,14 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Gagal mengimpor artikel');
       setRawJsonInput('');
+      const partsMsg: string[] = [];
+      if (json.createdCount > 0) partsMsg.push(`${json.createdCount} baru`);
+      if (json.updatedCount > 0) partsMsg.push(`${json.updatedCount} draft ditimpa`);
+      if (json.skippedCount > 0) partsMsg.push(`${json.skippedCount} sudah terbit dilewati`);
       onNotify?.(
-        `${json.count || parsedJsonPreview.items.length} artikel berhasil diimpor (${chosenMode}).`
+        partsMsg.length > 0
+          ? `Import selesai (${chosenMode}): ${partsMsg.join(', ')}.`
+          : `${json.count || parsedJsonPreview.items.length} artikel berhasil diimpor (${chosenMode}).`
       );
       setActiveTab('history');
       void loadIntegration();
@@ -981,15 +1204,26 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                 type="button"
                 onClick={() => {
                   const targetUrl = config.siteProfile.siteUrl || 'https://www.sardeka.my.id';
+                  const catList = siteCategories.length > 0 ? siteCategories.join(', ') : 'Business Growth';
+                  const artList =
+                    recentArticles.length > 0
+                      ? recentArticles
+                          .slice(0, 10)
+                          .map((a) => `- ${a.title} (${targetUrl.replace(/\/$/, '')}/article/${a.slug}) [${a.category}]`)
+                          .join('\n')
+                      : '- Belum ada artikel terpublikasi';
                   const prompt = `Analisa website ${targetUrl} dan susun # DATA PROFIL PERUSAHAAN (SEO & CONTENT GUIDELINE) secara terstruktur meliputi:
-1. Nama Perusahaan / Brand
+1. Nama Perusahaan / Brand (${config.siteProfile.siteName || 'Sardeka'})
 2. Bidang Usaha & Niche (${config.siteProfile.niche || 'Bisnis & Teknologi'})
-3. Layanan & Produk Utama (beserta URL internal jika ada)
+3. Layanan, Kategori & Konten Utama (Acuan Internal Link):
+   Kategori aktif di blog: ${catList}
+   Artikel yang sudah ada:
+${artList}
 4. Target Audiens (${config.siteProfile.targetAudience || 'Pelaku usaha & pembaca umum'})
 5. Gaya Bahasa (${config.siteProfile.toneOfVoice || 'Profesional & informatif'})
 6. Call-to-Action (CTA) penutup artikel.`;
                   setAnalysisPromptText(prompt);
-                  onNotify?.('Prompt analisa website siap disalin.');
+                  onNotify?.('Prompt analisa website (beserta kategori & artikel blog) siap disalin.');
                 }}
                 className="min-h-[38px] px-4 py-2 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer"
               >
@@ -998,10 +1232,36 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
 
               <button
                 type="button"
-                onClick={() => {
+                disabled={aiRunningTask === 'analyze_site'}
+                onClick={async () => {
                   const brand = config.siteProfile.siteName || 'Sardeka';
                   const url = config.siteProfile.siteUrl || 'https://www.sardeka.my.id';
-                  const template = `Berikut adalah ringkasan profil website **${url}** untuk acuan penulisan artikel SEO:
+                  const catList = siteCategories.length > 0 ? siteCategories.join(', ') : 'Business Growth';
+                  const artLines =
+                    recentArticles.length > 0
+                      ? recentArticles
+                          .slice(0, 8)
+                          .map((a) => `* ${a.title}: \`${url.replace(/\/$/, '')}/article/${a.slug}\` (${a.category})`)
+                          .join('\n')
+                      : `* Belum ada artikel yang dipublikasikan di CMS.`;
+
+                  if (hasLiveAiConfig) {
+                    try {
+                      const aiPrompt = `Susun dokumen "# DATA PROFIL PERUSAHAAN (SEO & CONTENT GUIDELINE)" dalam Bahasa Indonesia untuk website "${brand}" (${url}) dengan niche "${config.siteProfile.niche}".\nKategori blog: ${catList}\nArtikel eksisting:\n${artLines}\nTarget audiens: ${config.siteProfile.targetAudience}\nGaya bahasa: ${config.siteProfile.toneOfVoice}\nCTA: ${config.siteProfile.callToAction || url}`;
+                      const res = await callAiExecute('analyze_site', aiPrompt);
+                      if (res.content) {
+                        const nextProfile = { ...config.siteProfile, companyProfile: res.content };
+                        setConfig((prev) => ({ ...prev, siteProfile: nextProfile }));
+                        await persistConfig({ siteProfile: nextProfile }, 'Analisa AI selesai & Data Perusahaan tersimpan.');
+                        return;
+                      }
+                    } catch (err: unknown) {
+                      setError(err instanceof Error ? err.message : 'Gagal menjalankan analisa AI');
+                      return;
+                    }
+                  }
+
+                  const template = `Berikut adalah hasil analisis data website dan profil bisnis **${url}** untuk acuan penulisan artikel SEO:
 
 ---
 
@@ -1014,23 +1274,28 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
 ### 2. Bidang Usaha
 ${config.siteProfile.niche || 'Media, edukasi, dan solusi digital untuk UMKM hingga korporasi di Indonesia.'}
 
-### 3. Target Audiens & Gaya Bahasa
+### 3. Kategori & Konten Eksisting (Acuan Internal Link)
+* **Kategori Blog:** ${catList}
+${artLines}
+
+### 4. Target Audiens & Gaya Bahasa
 * **Target Pembaca:** ${config.siteProfile.targetAudience || 'Pemilik usaha, kreator, dan tim digital'}
 * **Gaya Bahasa:** ${config.siteProfile.toneOfVoice || 'Profesional, informatif, dan mudah dipahami'}
 * **Bahasa:** ${config.siteProfile.language || 'Bahasa Indonesia'}
 
-### 4. CTA Penutup Artikel
+### 5. CTA Penutup Artikel
 ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan panduan lengkap lainnya.`}`;
-                  setConfig((prev) => ({
-                    ...prev,
-                    siteProfile: { ...prev.siteProfile, companyProfile: template },
-                  }));
-                  onNotify?.('Template Data Perusahaan otomatis diisi. Silakan sesuaikan lalu klik Simpan.');
+                  const nextProfile = { ...config.siteProfile, companyProfile: template };
+                  setConfig((prev) => ({ ...prev, siteProfile: nextProfile }));
+                  await persistConfig(
+                    { siteProfile: nextProfile },
+                    'Data Perusahaan otomatis disusun dari data CMS & disimpan.'
+                  );
                 }}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                Analisa Otomatis
+                <Sparkles className={`w-3.5 h-3.5 ${aiRunningTask === 'analyze_site' ? 'animate-spin' : ''}`} />
+                {aiRunningTask === 'analyze_site' ? 'Menganalisa via AI...' : 'Analisa Otomatis'}
               </button>
             </div>
 
@@ -1385,8 +1650,24 @@ Format output sebagai tabel markdown:
 
               <button
                 type="button"
-                onClick={() => {
+                disabled={aiRunningTask === 'research_keywords'}
+                onClick={async () => {
                   const topic = researchTopic.trim() || config.siteProfile.niche || 'Bisnis Digital';
+                  if (hasLiveAiConfig) {
+                    try {
+                      const prompt = `Risetkan kata kunci SEO untuk website "${config.siteProfile.siteName || 'Sardeka'}" (${config.siteProfile.siteUrl || 'https://www.sardeka.my.id'}) dengan topik "${topic}".\n${config.siteProfile.companyProfile?.trim() ? `\nAcuan Data Perusahaan:\n${config.siteProfile.companyProfile.trim()}\n` : ''}\nBuatkan tepat:\n- ${tofuCount} kata kunci TOFU (Edukasi)\n- ${mofuCount} kata kunci MOFU (Perbandingan/Solusi)\n- ${bofuCount} kata kunci BOFU (Transaksional/Konversi)\n\nKembalikan dalam tabel markdown persis kolom ini:\n| No | Kata Kunci | Funnel | Search Intent | Usulan Judul Artikel |`;
+                      const res = await callAiExecute('research_keywords', prompt);
+                      if (res.content) {
+                        setResearchResultText(res.content);
+                        onNotify?.('Riset kata kunci via AI selesai! Klik "Masukkan ke Daftar Kata Kunci" untuk menyimpan.');
+                        return;
+                      }
+                    } catch (err: unknown) {
+                      setError(err instanceof Error ? err.message : 'Gagal riset kata kunci via AI');
+                      return;
+                    }
+                  }
+
                   const rows: string[] = [];
                   let n = 1;
                   for (let i = 0; i < tofuCount; i++) {
@@ -1400,12 +1681,12 @@ Format output sebagai tabel markdown:
                   }
                   const md = `Berikut adalah daftar kata kunci SEO yang disusun berdasarkan data perusahaan dan topik **${topic}**.\n\n### Daftar Kata Kunci SEO (TOFU / MOFU / BOFU)\n\n| No | Kata Kunci | Funnel | Search Intent | Usulan Judul Artikel |\n| :-- | :-- | :-- | :-- | :-- |\n${rows.join('\n')}`;
                   setResearchResultText(md);
-                  onNotify?.('Hasil riset disiapkan. Kamu bisa salin kata kuncinya ke Opsi A atau edit langsung.');
+                  onNotify?.('Hasil riset template disiapkan (isi API Key & Endpoint di Pengaturan untuk riset live AI).');
                 }}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                Riset Otomatis via API
+                <Sparkles className={`w-3.5 h-3.5 ${aiRunningTask === 'research_keywords' ? 'animate-spin' : ''}`} />
+                {aiRunningTask === 'research_keywords' ? 'Meriset via API...' : 'Riset Otomatis via API'}
               </button>
             </div>
 
@@ -1444,6 +1725,42 @@ Format output sebagai tabel markdown:
                 className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
               />
             </div>
+
+            {researchResultText.trim() && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={async () => {
+                    const parsed = parseMarkdownKeywordTable(
+                      researchResultText,
+                      keywordCategory.trim() || 'Business Growth'
+                    );
+                    if (parsed.length === 0) {
+                      setError('Tidak ditemukan baris tabel markdown kata kunci yang valid.');
+                      return;
+                    }
+                    const existingSet = new Set(config.keywords.map((k) => k.keyword.toLowerCase()));
+                    const newOnes = parsed.filter((p) => !existingSet.has(p.keyword.toLowerCase()));
+                    if (newOnes.length === 0) {
+                      onNotify?.('Semua kata kunci dari tabel sudah ada di daftar.');
+                      return;
+                    }
+                    const updated = [...config.keywords, ...newOnes];
+                    setFinalFunnelLine(buildFunnelLine(updated));
+                    await persistConfig(
+                      { keywords: updated },
+                      `${newOnes.length} kata kunci dari tabel berhasil dimasukkan & disimpan.`
+                    );
+                    setActiveTab('funnel');
+                  }}
+                  className="min-h-[38px] px-4 py-2 rounded-xl bg-[#101828] hover:bg-[#1D2939] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Masukkan Hasil Tabel ke Daftar Kata Kunci &amp; Lanjut
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1474,25 +1791,47 @@ Format output sebagai tabel markdown:
             <div>
               <button
                 type="button"
-                onClick={() => {
+                disabled={aiRunningTask === 'classify_funnel'}
+                onClick={async () => {
+                  if (config.keywords.length === 0) {
+                    onNotify?.('Belum ada kata kunci. Tambahkan dulu di Langkah 2.');
+                    return;
+                  }
+                  if (hasLiveAiConfig) {
+                    try {
+                      const kwList = config.keywords.map((k) => k.keyword).join('\n');
+                      const prompt = `Klasifikasikan setiap kata kunci berikut ke funnel (BOFU), (MOFU), atau (TOFU) lalu kembalikan dalam SATU BARIS dipisah koma, urut BOFU dulu lalu MOFU lalu TOFU, tanpa penjelasan tambahan:\n\n${kwList}`;
+                      const res = await callAiExecute('classify_funnel', prompt);
+                      if (res.content) {
+                        const cleanLine = res.content.replace(/\n+/g, ', ').trim();
+                        setFinalFunnelLine(cleanLine);
+                        onNotify?.('Kata kunci diklasifikasikan oleh AI. Klik Simpan Perubahan untuk menyimpan.');
+                        return;
+                      }
+                    } catch (err: unknown) {
+                      setError(err instanceof Error ? err.message : 'Gagal menyusun funnel via AI');
+                      return;
+                    }
+                  }
+                  const classified = config.keywords.map((k) => ({
+                    ...k,
+                    funnel: classifyKeywordFunnel(k.keyword),
+                  }));
                   const rank: Record<string, number> = { BOFU: 0, MOFU: 1, TOFU: 2 };
-                  const sorted = [...config.keywords].sort(
+                  const sorted = [...classified].sort(
                     (a, b) => (rank[a.funnel || 'TOFU'] ?? 3) - (rank[b.funnel || 'TOFU'] ?? 3)
                   );
-                  const line = sorted
-                    .map((k) => `${k.keyword} (${(k.funnel || 'TOFU').toUpperCase()})`)
-                    .join(', ');
+                  const line = buildFunnelLine(sorted);
                   setFinalFunnelLine(line);
-                  onNotify?.(
-                    line
-                      ? 'Kata kunci otomatis disusun berdasarkan urutan BOFU → MOFU → TOFU.'
-                      : 'Belum ada kata kunci. Tambahkan dulu di Langkah 2.'
+                  await persistConfig(
+                    { keywords: sorted },
+                    'Kata kunci otomatis diklasifikasikan (BOFU → MOFU → TOFU) & disimpan.'
                   );
                 }}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                Susun Otomatis
+                <Sparkles className={`w-3.5 h-3.5 ${aiRunningTask === 'classify_funnel' ? 'animate-spin' : ''}`} />
+                {aiRunningTask === 'classify_funnel' ? 'Menyusun via AI...' : 'Susun Otomatis'}
               </button>
             </div>
 
@@ -1757,14 +2096,11 @@ Format output sebagai tabel markdown:
                     className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
                   >
                     <option value="auto">— Dipilih AI sesuai isi artikel —</option>
-                    <option value="Business Growth">Business Growth</option>
-                    <option value="Design">Design</option>
-                    <option value="Product">Product</option>
-                    <option value="Development">Development</option>
-                    <option value="Customer Support">Customer Support</option>
-                    <option value="Leadership">Leadership</option>
-                    <option value="Management">Management</option>
-                    <option value="Interviews">Interviews</option>
+                    {categoryOptions.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
                   </select>
                   <p className="text-[11px] text-[#667085]">
                     Jika dipilih, semua artikel masuk ke kategori ini (mode otomatis dan manual).
@@ -1912,7 +2248,8 @@ Format output sebagai tabel markdown:
 
                   <button
                     type="button"
-                    onClick={() => {
+                    disabled={aiRunningTask === 'generate_articles'}
+                    onClick={async () => {
                       const kws =
                         parsedFinalItems.length > 0
                           ? parsedFinalItems
@@ -1921,7 +2258,32 @@ Format output sebagai tabel markdown:
                         onNotify?.('Tambahkan kata kunci dulu di Langkah 2 atau kolom di atas.');
                         return;
                       }
-                      const starterJson = kws.slice(0, batchSize).map((raw) => {
+                      const targetSlice = kws.slice(0, batchSize);
+                      if (hasLiveAiConfig) {
+                        try {
+                          const batchPrompt = `${effectivePrompt}\n\nBuat artikel khusus untuk daftar kata kunci batch ini saja:\n${targetSlice
+                            .map((k, i) => `${i + 1}. ${k}`)
+                            .join('\n')}`;
+                          const res = await callAiExecute('generate_articles', batchPrompt);
+                          if (res.content) {
+                            const cleaned = res.content
+                              .replace(/^```json\s*/i, '')
+                              .replace(/^```\s*/i, '')
+                              .replace(/```$/i, '')
+                              .trim();
+                            setRawJsonInput(cleaned);
+                            setImportMode(promptStatusMode);
+                            setActiveTab(promptStatusMode === 'scheduled' ? 'queue' : 'upload');
+                            onNotify?.('Artikel berhasil dibuat oleh AI! Periksa pratinjau lalu klik Import.');
+                            return;
+                          }
+                        } catch (err: unknown) {
+                          setError(err instanceof Error ? err.message : 'Gagal membuat artikel via AI');
+                          return;
+                        }
+                      }
+
+                      const starterJson = targetSlice.map((raw) => {
                         const m = raw.match(/^(.*?)\s*\((BOFU|MOFU|TOFU)\)\s*$/i);
                         const kw = (m ? m[1] : raw).trim();
                         const cat =
@@ -1944,10 +2306,12 @@ Format output sebagai tabel markdown:
                         `Draf JSON untuk ${starterJson.length} kata kunci disiapkan. Periksa lalu impor!`
                       );
                     }}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Mulai Buat Artikel Otomatis
+                    <Sparkles className={`w-3.5 h-3.5 ${aiRunningTask === 'generate_articles' ? 'animate-spin' : ''}`} />
+                    {aiRunningTask === 'generate_articles'
+                      ? 'Membuat Artikel via AI...'
+                      : 'Mulai Buat Artikel Otomatis'}
                   </button>
                 </div>
                 <p className="text-[11px] text-[#667085]">
@@ -2115,14 +2479,11 @@ Format output sebagai tabel markdown:
                   className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
                 >
                   <option value="auto">— Dipilih AI sesuai isi artikel —</option>
-                  <option value="Business Growth">Business Growth</option>
-                  <option value="Design">Design</option>
-                  <option value="Product">Product</option>
-                  <option value="Development">Development</option>
-                  <option value="Customer Support">Customer Support</option>
-                  <option value="Leadership">Leadership</option>
-                  <option value="Management">Management</option>
-                  <option value="Interviews">Interviews</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
                 </select>
                 <p className="text-[11px] text-[#667085]">
                   Jika dipilih, semua artikel masuk ke kategori ini (mengabaikan kategori di JSON).
@@ -2227,11 +2588,9 @@ Format output sebagai tabel markdown:
         const draftReadyCount = articleLogs.filter(
           (l) => l.success && l.articleStatus === 'draft'
         ).length;
-        const waitingCount =
-          parsedJsonPreview.items.length +
-          articleLogs.filter((l) => l.success && l.articleStatus === 'scheduled').length;
+        const waitingCount = parsedJsonPreview.items.length + scheduledArticles.length;
         const failedCount = articleLogs.filter((l) => !l.success).length;
-        const totalQueueCount = articleLogs.length + parsedJsonPreview.items.length;
+        const totalQueueCount = Math.max(articleLogs.length, scheduledArticles.length) + parsedJsonPreview.items.length;
 
         return (
           <div className="space-y-5">
@@ -2289,6 +2648,15 @@ Format output sebagai tabel markdown:
                 >
                   <Upload className="w-3.5 h-3.5" />
                   Tambah dari Upload JSON
+                </button>
+                <button
+                  type="button"
+                  disabled={queueActionLoading === 'publish-scheduled'}
+                  onClick={() => void handlePublishScheduledNow()}
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700 inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {queueActionLoading === 'publish-scheduled' ? 'Memproses...' : 'Jalankan Scheduler Sekarang'}
                 </button>
                 <button
                   type="button"
@@ -2350,6 +2718,48 @@ Format output sebagai tabel markdown:
                     ? 'Menjadwalkan...'
                     : `Jadwalkan ${parsedJsonPreview.items.length} Artikel ke Antrean`}
                 </button>
+              </div>
+            )}
+
+            {/* Scheduled Articles in CMS */}
+            {scheduledArticles.length > 0 && (
+              <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
+                <div className="px-4 py-3 border-b border-[#EAECF0] bg-[#F9FAFB] flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#101828]">
+                    Artikel Terjadwal Aktif di CMS ({scheduledArticles.length})
+                  </span>
+                  <span className="text-[11px] text-[#667085]">Siap tayang otomatis</span>
+                </div>
+                <div className="divide-y divide-[#EAECF0]">
+                  {scheduledArticles.map((art) => (
+                    <div key={art.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#101828] truncate">{art.title}</div>
+                        <div className="text-[11px] text-[#667085]">
+                          {art.category} • Jadwal: {formatDate(art.scheduledAt)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={queueActionLoading === art.id}
+                          onClick={() => void handlePublishSingleArticle(art.id)}
+                          className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 cursor-pointer disabled:opacity-50"
+                        >
+                          Terbitkan Sekarang
+                        </button>
+                        <button
+                          type="button"
+                          disabled={queueActionLoading === art.id}
+                          onClick={() => void handleDeleteScheduledArticle(art.id)}
+                          className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer disabled:opacity-50"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -2642,7 +3052,8 @@ Format output sebagai tabel markdown:
                 <div className="pt-1 flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => {
+                    disabled={aiRunningTask === 'generate_image'}
+                    onClick={async () => {
                       const desc =
                         imgKeyword.trim() ||
                         config.keywords[0]?.keyword ||
@@ -2650,12 +3061,32 @@ Format output sebagai tabel markdown:
                         'ilustrasi bisnis modern';
                       const fullPrompt = `${desc}. Rasio: ${imgRatio}. Kualitas: ${imgQuality}. Gaya: ${imgStyle}. Tanpa teks, tanpa watermark, format WebP siap pakai.`;
                       setImgGeneratedPromptOutput(fullPrompt);
+
+                      if (hasLiveAiConfig && imgModel !== 'manual') {
+                        const size = imgRatio.includes('1:1')
+                          ? '1024x1024'
+                          : imgRatio.includes('4:5')
+                            ? '1024x1280'
+                            : '1792x1024';
+                        try {
+                          const res = await callAiExecute('generate_image', fullPrompt, undefined, size);
+                          if (res.imageUrl) {
+                            setImgPreviewUrl(res.imageUrl);
+                            onNotify?.('Gambar berhasil digenerate via API!');
+                            return;
+                          }
+                        } catch (err: unknown) {
+                          setError(err instanceof Error ? err.message : 'Gagal generate gambar via API');
+                          return;
+                        }
+                      }
+
                       onNotify?.('Prompt gambar siap disalin di panel Hasil.');
                     }}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
-                    <ImageIcon className="w-4 h-4" />
-                    Generate Gambar Sekarang
+                    <ImageIcon className={`w-4 h-4 ${aiRunningTask === 'generate_image' ? 'animate-pulse' : ''}`} />
+                    {aiRunningTask === 'generate_image' ? 'Membuat Gambar...' : 'Generate Gambar Sekarang'}
                   </button>
                 </div>
               </div>
@@ -2715,13 +3146,28 @@ Format output sebagai tabel markdown:
                   <label className="block text-[11px] font-semibold text-[#344054]">
                     Pratinjau / Uji URL Gambar Cover
                   </label>
-                  <input
-                    type="url"
-                    value={imgPreviewUrl}
-                    onChange={(e) => setImgPreviewUrl(e.target.value)}
-                    placeholder="https://images.unsplash.com/..."
-                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="url"
+                      value={imgPreviewUrl}
+                      onChange={(e) => setImgPreviewUrl(e.target.value)}
+                      placeholder="https://images.unsplash.com/..."
+                      className="flex-1 min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={!imgPreviewUrl}
+                      onClick={() => void handleCopy(imgPreviewUrl, 'imgUrl')}
+                      className="min-h-[38px] px-3 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    >
+                      {copiedField === 'imgUrl' ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      Copy URL
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

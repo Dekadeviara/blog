@@ -26,7 +26,8 @@ import (
 )
 
 type APIHandler struct {
-	store store.Store
+	store               store.Store
+	dagangBotHTTPClient *http.Client
 }
 
 func NewAPIHandler(s store.Store) *APIHandler {
