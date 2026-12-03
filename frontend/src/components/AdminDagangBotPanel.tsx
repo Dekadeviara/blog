@@ -195,8 +195,12 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
 
   // Generator Gambar helpers
   const [imgKeyword, setImgKeyword] = useState('');
-  const [imgStyle, setImgStyle] = useState('Editorial fotografi bersih, pencahayaan natural');
+  const imgStyle = 'Editorial fotografi bersih, pencahayaan natural';
+  const [imgModel, setImgModel] = useState('dagangbot');
+  const [imgRatio, setImgRatio] = useState('Landscape 16:9 (Rekomendasi Blog & Thumbnail)');
+  const [imgQuality, setImgQuality] = useState('Sedang (Rekomendasi - Cepat & Tajam)');
   const [imgPreviewUrl, setImgPreviewUrl] = useState('');
+  const [imgGeneratedPromptOutput, setImgGeneratedPromptOutput] = useState('');
 
   const loadIntegration = useCallback(async () => {
     setLoading(true);
@@ -2508,70 +2512,222 @@ Format output sebagai tabel markdown:
         </div>
       )}
 
-      {/* TAB 8: GENERATOR GAMBAR */}
-      {activeTab === 'images' && (
-        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-[#101828]">Generator Prompt & Pratinjau Gambar Cover</h2>
-            <p className="text-xs text-[#667085] mt-0.5">
-              Buat prompt gambar sampul artikel yang konsisten atau uji URL gambar sebelum dimasukkan ke JSON / Tulis Artikel.
-            </p>
-          </div>
+      {/* TAB 8: GENERATOR GAMBAR MANDIRI */}
+      {activeTab === 'images' && (() => {
+        const rawKey = config.dagangBotApiKey || '';
+        const maskedKey =
+          rawKey.length > 8
+            ? `${rawKey.slice(0, 4)}••••${rawKey.slice(-4)}`
+            : rawKey
+              ? '••••••••'
+              : '';
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">Topik / Kata Kunci Gambar</label>
-              <input
-                type="text"
-                value={imgKeyword}
-                onChange={(e) => setImgKeyword(e.target.value)}
-                placeholder={config.keywords[0]?.keyword || 'Mis. otomasi bisnis umkm'}
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
-              />
+        return (
+          <div className="space-y-5">
+            <div>
+              <h2 className="text-xl font-extrabold tracking-tight text-[#101828]">
+                Generator Gambar Mandiri
+              </h2>
             </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">Gaya Visual</label>
-              <input
-                type="text"
-                value={imgStyle}
-                onChange={(e) => setImgStyle(e.target.value)}
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
-              />
-            </div>
-          </div>
 
-          <div className="p-4 rounded-xl bg-[#0C111D] text-slate-200 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-300">Prompt Gambar AI Siap Salin</span>
-              <button
-                type="button"
-                onClick={() => void handleCopy(generatedImagePrompt, 'imgPrompt')}
-                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
-              >
-                {copiedField === 'imgPrompt' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                Copy Prompt
-              </button>
-            </div>
-            <p className="text-xs font-mono text-slate-300 leading-relaxed">{generatedImagePrompt}</p>
-          </div>
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
+              {/* LEFT: Buat Gambar Baru */}
+              <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-5">
+                <div>
+                  <h3 className="text-sm font-bold text-[#101828]">Buat Gambar Baru</h3>
+                  <p className="text-xs text-[#667085] mt-0.5">
+                    Masukkan instruksi gambar dari brief artikel atau tulis deskripsi sendiri. Gambar siap diproses dalam format WebP berukuran ringkas.
+                  </p>
+                </div>
 
-          <div className="space-y-2 pt-2 border-t border-[#EAECF0]">
-            <label className="block text-xs font-semibold text-[#344054]">Uji URL Gambar Cover</label>
-            <input
-              type="url"
-              value={imgPreviewUrl}
-              onChange={(e) => setImgPreviewUrl(e.target.value)}
-              placeholder="https://images.unsplash.com/..."
-              className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
-            />
-            {imgPreviewUrl && (
-              <div className="aspect-video max-w-md rounded-xl overflow-hidden border border-[#EAECF0] bg-slate-50">
-                <img src={imgPreviewUrl} alt="Preview Cover" className="w-full h-full object-cover" />
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-[#344054]">
+                    Instruksi / prompt gambar
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={imgKeyword}
+                    onChange={(e) => setImgKeyword(e.target.value)}
+                    placeholder="Contoh: Buat gambar teknisi sedang membersihkan filter AC dengan teliti di rumah modern, pencahayaan alami terang, gaya foto realistis editorial, tanpa teks tanpa watermark"
+                    className="w-full p-3.5 text-xs bg-white border border-[#EAECF0] focus:border-[#EA580C] rounded-xl outline-none"
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Tips: Anda bisa menyalin instruksi gambar dari brief artikel lalu menempelkannya (paste) di sini.
+                  </p>
+                </div>
+
+                <div className="divide-y divide-[#EAECF0] border-t border-[#EAECF0] text-xs">
+                  {/* API key row */}
+                  <div className="py-3.5 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] gap-2 items-start">
+                    <span className="font-semibold text-[#344054] pt-1">API key</span>
+                    <div className="space-y-1.5">
+                      {rawKey ? (
+                        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
+                          <span className="font-mono font-semibold">
+                            ✓ DagangBot · {maskedKey}
+                          </span>
+                          <span className="text-[11px] text-emerald-700">dari Pengaturan</span>
+                        </div>
+                      ) : (
+                        <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
+                          Belum ada API Key DagangBot tersimpan di Pengaturan.
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('settings')}
+                        className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                      >
+                        Pakai key lain / Kelola di Pengaturan
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Model gambar row */}
+                  <div className="py-3.5 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] gap-2 items-start">
+                    <span className="font-semibold text-[#344054] pt-2">Model gambar</span>
+                    <div className="space-y-1">
+                      <select
+                        value={imgModel}
+                        onChange={(e) => setImgModel(e.target.value)}
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
+                      >
+                        <option value="dagangbot">Ikuti model DagangBot (dagangbot)</option>
+                        <option value="manual">Mode Prompt Manual (Copy ke AI Eksternal)</option>
+                      </select>
+                      <p className="text-[11px] text-[#667085]">
+                        Otomatis memakai konfigurasi DagangBot dari Pengaturan.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Rasio & orientasi row */}
+                  <div className="py-3.5 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] gap-2 items-start">
+                    <span className="font-semibold text-[#344054] pt-2">Rasio &amp; orientasi</span>
+                    <div className="space-y-1">
+                      <select
+                        value={imgRatio}
+                        onChange={(e) => setImgRatio(e.target.value)}
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
+                      >
+                        <option value="Landscape 16:9 (Rekomendasi Blog & Thumbnail)">
+                          Landscape 16:9 (Rekomendasi Blog &amp; Thumbnail)
+                        </option>
+                        <option value="Square 1:1 (Sosial Media)">Square 1:1 (Sosial Media)</option>
+                        <option value="Portrait 4:5 (Mobile / Reels)">Portrait 4:5 (Mobile / Reels)</option>
+                      </select>
+                      <p className="text-[11px] text-[#667085]">
+                        Untuk blog artikel dan featured image, sangat direkomendasikan{' '}
+                        <strong>Landscape 16:9</strong>.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Kualitas row */}
+                  <div className="py-3.5 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] gap-2 items-start">
+                    <span className="font-semibold text-[#344054] pt-2">Kualitas</span>
+                    <select
+                      value={imgQuality}
+                      onChange={(e) => setImgQuality(e.target.value)}
+                      className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
+                    >
+                      <option value="Sedang (Rekomendasi - Cepat & Tajam)">
+                        Sedang (Rekomendasi - Cepat &amp; Tajam)
+                      </option>
+                      <option value="Tinggi (Detail Maksimal)">Tinggi (Detail Maksimal)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const desc =
+                        imgKeyword.trim() ||
+                        config.keywords[0]?.keyword ||
+                        config.siteProfile.niche ||
+                        'ilustrasi bisnis modern';
+                      const fullPrompt = `${desc}. Rasio: ${imgRatio}. Kualitas: ${imgQuality}. Gaya: ${imgStyle}. Tanpa teks, tanpa watermark, format WebP siap pakai.`;
+                      setImgGeneratedPromptOutput(fullPrompt);
+                      onNotify?.('Prompt gambar siap disalin di panel Hasil.');
+                    }}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ImageIcon className="w-4 h-4" />
+                    Generate Gambar Sekarang
+                  </button>
+                </div>
               </div>
-            )}
+
+              {/* RIGHT: Hasil */}
+              <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 space-y-4">
+                <h3 className="text-sm font-bold text-[#101828]">Hasil</h3>
+
+                <div className="rounded-xl border-2 border-dashed border-[#EAECF0] bg-[#F9FAFB] min-h-[210px] flex flex-col items-center justify-center p-4 text-center overflow-hidden">
+                  {imgPreviewUrl ? (
+                    <img
+                      src={imgPreviewUrl}
+                      alt="Hasil Gambar Cover"
+                      className="w-full aspect-video object-cover rounded-lg"
+                    />
+                  ) : (
+                    <div className="space-y-2 text-[#667085]">
+                      <ImageIcon className="w-6 h-6 mx-auto text-slate-400" />
+                      <p className="text-xs">
+                        Gambar WebP hasil generate atau pratinjau URL akan tampil di sini.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {(imgGeneratedPromptOutput || imgKeyword.trim()) && (
+                  <div className="p-3 rounded-xl bg-[#0C111D] text-slate-200 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-slate-300">
+                        Prompt Gambar Siap Pakai
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleCopy(
+                            imgGeneratedPromptOutput || generatedImagePrompt,
+                            'imgPrompt'
+                          )
+                        }
+                        className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedField === 'imgPrompt' ? (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        Copy
+                      </button>
+                    </div>
+                    <p className="text-[11px] font-mono text-slate-300 leading-relaxed">
+                      {imgGeneratedPromptOutput || generatedImagePrompt}
+                    </p>
+                  </div>
+                )}
+
+                <div className="space-y-1.5 pt-2 border-t border-[#EAECF0]">
+                  <label className="block text-[11px] font-semibold text-[#344054]">
+                    Pratinjau / Uji URL Gambar Cover
+                  </label>
+                  <input
+                    type="url"
+                    value={imgPreviewUrl}
+                    onChange={(e) => setImgPreviewUrl(e.target.value)}
+                    placeholder="https://images.unsplash.com/..."
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB 9: PENGATURAN (API KEY & TOKEN) */}
       {activeTab === 'settings' && (
