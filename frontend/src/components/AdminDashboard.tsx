@@ -151,8 +151,8 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
     subtitle: 'Pantau indeks sitemap XML, uji koneksi Google Search Console, dan kirim pembaruan sitemap.',
   },
   dagangbot: {
-    title: 'Integrasi Dagang Bot & API Artikel',
-    subtitle: 'Kelola API Key Dagang Bot, Token API artikel otomatis (Show/Hide/Copy/Revoke), dan log request.',
+    title: 'DagangRank AI',
+    subtitle: 'Studio artikel SEO otomatis: Data Website, Kata Kunci, Susun Funnel, Prompt, Upload JSON, Antrean & Pengaturan API.',
   },
   rbac: {
     title: 'Hak Akses (RBAC)',
@@ -175,7 +175,7 @@ const ADMIN_TAB_SLUGS: Record<AdminTab, string> = {
   subscribers: 'newsletter',
   cms: 'cms',
   seo: 'seo',
-  dagangbot: 'dagang-bot',
+  dagangbot: 'dagangrank-ai',
   rbac: 'hak-akses',
 };
 
@@ -204,6 +204,7 @@ const ADMIN_SLUG_TO_TAB: Record<string, AdminTab> = {
   seo: 'seo',
   dagangbot: 'dagangbot',
   'dagang-bot': 'dagangbot',
+  'dagangrank-ai': 'dagangbot',
   integrasi: 'dagangbot',
   rbac: 'rbac',
   'hak-akses': 'rbac',
@@ -963,11 +964,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     fetch('/api/tags')
       .then((r) => (r.ok ? r.json() : []))
       .then((d) => setTagsList(Array.isArray(d) ? d : []))
-      .catch(() => {});
+      .catch(() => { });
     fetch('/api/media', { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => (r.ok ? r.json() : []))
       .then((d) => setMediaLibrary(Array.isArray(d) ? d : []))
-      .catch(() => {});
+      .catch(() => { });
   }, [activeTab, token]);
 
   const filteredSubs = subscribers.filter(
@@ -1029,8 +1030,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const resolvedQueueTab: 'ads' | 'review' | 'payout' =
     (overviewQueueTab === 'ads' && canManageAds) ||
-    (overviewQueueTab === 'review' && canManageArticles) ||
-    (overviewQueueTab === 'payout' && canManageAds)
+      (overviewQueueTab === 'review' && canManageArticles) ||
+      (overviewQueueTab === 'payout' && canManageAds)
       ? overviewQueueTab
       : canManageAds
         ? 'ads'
@@ -1557,28 +1558,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ...(canManageArticles ? [{ id: 'articles' as const, label: 'Manajemen Artikel', icon: FileText }] : []),
         ...(canManageArticles
           ? [
-              {
-                id: 'moderation' as const,
-                label: 'Konfirmasi Artikel',
-                icon: ClipboardCheck,
-                badge: pendingArticlesCount > 0 ? pendingArticlesCount : undefined,
-                highlightBadge: pendingArticlesCount > 0,
-              },
-            ]
+            {
+              id: 'moderation' as const,
+              label: 'Konfirmasi Artikel',
+              icon: ClipboardCheck,
+              badge: pendingArticlesCount > 0 ? pendingArticlesCount : undefined,
+              highlightBadge: pendingArticlesCount > 0,
+            },
+          ]
           : []),
         ...(canManageArticles ? [{ id: 'series' as const, label: 'Manajemen Series', icon: BookOpen }] : []),
         ...(canManageCategories ? [{ id: 'categories' as const, label: 'Kategori', icon: Tag }] : []),
         ...(canCreateArticles ? [{ id: 'write' as const, label: 'Tulis Artikel', icon: PenSquare }] : []),
         ...(canManageAds
           ? [
-              {
-                id: 'ads' as const,
-                label: 'Iklan & Promo',
-                icon: Megaphone,
-                badge: pendingSponsorCount > 0 ? pendingSponsorCount : undefined,
-                highlightBadge: pendingSponsorCount > 0,
-              },
-            ]
+            {
+              id: 'ads' as const,
+              label: 'Iklan & Promo',
+              icon: Megaphone,
+              badge: pendingSponsorCount > 0 ? pendingSponsorCount : undefined,
+              highlightBadge: pendingSponsorCount > 0,
+            },
+          ]
           : []),
       ],
     },
@@ -1589,7 +1590,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ...(canManageSubscribers ? [{ id: 'subscribers' as const, label: 'Newsletter', icon: Mail }] : []),
         { id: 'cms' as const, label: 'CMS & Tampilan', icon: Palette },
         { id: 'seo' as const, label: 'SEO & Sitemap GSC', icon: Search },
-        { id: 'dagangbot' as const, label: 'Dagang Bot & API', icon: Bot },
+        { id: 'dagangbot' as const, label: 'DagangRank AI', icon: Bot },
         { id: 'rbac' as const, label: 'Hak Akses (RBAC)', icon: ShieldCheck },
       ],
     },
@@ -1607,13 +1608,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           className="flex items-center px-2 min-w-0 cursor-pointer text-left"
         >
           <span
-            className={`flex items-center justify-center shrink-0 ${
-              isCollapsed
-                ? 'w-8 h-8'
-                : cms.brand.logoMode === 'wide'
-                  ? 'h-11 min-w-[32px]'
-                  : 'h-9 min-w-[32px]'
-            }`}
+            className={`flex items-center justify-center shrink-0 ${isCollapsed
+              ? 'w-8 h-8'
+              : cms.brand.logoMode === 'wide'
+                ? 'h-11 min-w-[32px]'
+                : 'h-9 min-w-[32px]'
+              }`}
           >
             {(isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl) ? (
               <img
@@ -1674,9 +1674,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             }
           >
             <div
-              className={`px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#667085] overflow-hidden whitespace-nowrap transition-all duration-200 ${
-                isCollapsed ? 'h-0 opacity-0 mb-0' : 'h-4 opacity-100 mb-2'
-              }`}
+              className={`px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#667085] overflow-hidden whitespace-nowrap transition-all duration-200 ${isCollapsed ? 'h-0 opacity-0 mb-0' : 'h-4 opacity-100 mb-2'
+                }`}
             >
               {group.title}
             </div>
@@ -1697,39 +1696,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             : item.label
                           : undefined
                       }
-                      className={`w-full min-h-[42px] flex items-center justify-between px-2.5 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer ${
-                        isActive
-                          ? 'bg-[#101828] text-white shadow-xs'
-                          : 'text-[#475467] hover:text-[#101828] hover:bg-[#F2F4F7]'
-                      }`}
+                      className={`w-full min-h-[42px] flex items-center justify-between px-2.5 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer ${isActive
+                        ? 'bg-[#101828] text-white shadow-xs'
+                        : 'text-[#475467] hover:text-[#101828] hover:bg-[#F2F4F7]'
+                        }`}
                     >
                       <span className="flex items-center min-w-0">
                         <span className="w-7 h-7 flex items-center justify-center shrink-0">
                           <Icon className="w-[18px] h-[18px]" />
                         </span>
                         <span
-                          className={`truncate whitespace-nowrap overflow-hidden transition-all duration-200 ease-out ${
-                            isCollapsed
-                              ? 'opacity-0 max-w-0 ml-0'
-                              : 'opacity-100 max-w-[140px] ml-2'
-                          }`}
+                          className={`truncate whitespace-nowrap overflow-hidden transition-all duration-200 ease-out ${isCollapsed
+                            ? 'opacity-0 max-w-0 ml-0'
+                            : 'opacity-100 max-w-[140px] ml-2'
+                            }`}
                         >
                           {item.label}
                         </span>
                       </span>
                       {typeof item.badge === 'number' && item.badge > 0 && (
                         <span
-                          className={`text-xs font-semibold rounded-full shrink-0 overflow-hidden transition-all duration-200 ${
-                            isCollapsed
-                              ? 'opacity-0 max-w-0 px-0 py-0'
-                              : 'opacity-100 max-w-[40px] px-2 py-0.5'
-                          } ${
-                            isActive
+                          className={`text-xs font-semibold rounded-full shrink-0 overflow-hidden transition-all duration-200 ${isCollapsed
+                            ? 'opacity-0 max-w-0 px-0 py-0'
+                            : 'opacity-100 max-w-[40px] px-2 py-0.5'
+                            } ${isActive
                               ? 'bg-white/15 text-white'
                               : item.highlightBadge
                                 ? 'bg-amber-100 text-amber-800'
                                 : 'bg-[#F2F4F7] text-[#344054]'
-                          }`}
+                            }`}
                         >
                           {item.badge}
                         </span>
@@ -2211,11 +2206,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             key={d}
                             type="button"
                             onClick={() => handleChangeTrafficDays(d)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[#101828] text-white'
-                                : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
-                            }`}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${active
+                              ? 'bg-[#101828] text-white'
+                              : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
+                              }`}
                           >
                             {d} Hari
                           </button>
@@ -2254,9 +2248,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             const up = delta >= 0;
                             return (
                               <span
-                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                                  up ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
-                                }`}
+                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${up ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+                                  }`}
                               >
                                 {up ? `+${delta}%` : `${delta}%`}
                               </span>
@@ -2560,19 +2553,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setOverviewQueueTab('ads')}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                                resolvedQueueTab === 'ads'
-                                  ? 'bg-[#101828] text-white'
-                                  : 'bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
-                              }`}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${resolvedQueueTab === 'ads'
+                                ? 'bg-[#101828] text-white'
+                                : 'bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
+                                }`}
                             >
                               <span>Iklan Masuk</span>
                               <span
-                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                  resolvedQueueTab === 'ads'
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-[#EAECF0] text-[#101828]'
-                                }`}
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${resolvedQueueTab === 'ads'
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-[#EAECF0] text-[#101828]'
+                                  }`}
                               >
                                 {pendingSponsorCount}
                               </span>
@@ -2582,19 +2573,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setOverviewQueueTab('review')}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                                resolvedQueueTab === 'review'
-                                  ? 'bg-[#101828] text-white'
-                                  : 'bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
-                              }`}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${resolvedQueueTab === 'review'
+                                ? 'bg-[#101828] text-white'
+                                : 'bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
+                                }`}
                             >
                               <span>Review Artikel</span>
                               <span
-                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                  resolvedQueueTab === 'review'
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-[#EAECF0] text-[#101828]'
-                                }`}
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${resolvedQueueTab === 'review'
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-[#EAECF0] text-[#101828]'
+                                  }`}
                               >
                                 {pendingArticlesCount}
                               </span>
@@ -2604,19 +2593,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setOverviewQueueTab('payout')}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                                resolvedQueueTab === 'payout'
-                                  ? 'bg-[#101828] text-white'
-                                  : 'bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
-                              }`}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${resolvedQueueTab === 'payout'
+                                ? 'bg-[#101828] text-white'
+                                : 'bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
+                                }`}
                             >
                               <span>Pencairan</span>
                               <span
-                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                  resolvedQueueTab === 'payout'
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-[#EAECF0] text-[#101828]'
-                                }`}
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${resolvedQueueTab === 'payout'
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-[#EAECF0] text-[#101828]'
+                                  }`}
                               >
                                 {revenueSummary.pendingPayoutCount}
                               </span>
@@ -2798,11 +2785,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   </td>
                                   <td className="py-3 px-3 text-center hidden md:table-cell">
                                     <span
-                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                                        art.isPaid
-                                          ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      }`}
+                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${art.isPaid
+                                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        }`}
                                     >
                                       {art.isPaid ? 'Premium' : 'Gratis'}
                                     </span>
@@ -3181,35 +3167,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     })}
                                   </td>
                                   <td className="py-3.5 px-5 text-right">
-                                      <div className="inline-flex items-center gap-1">
-                                        {canEditTarget && (
-                                          <button
-                                            type="button"
-                                            onClick={() => openEditUserModal(u)}
-                                            className="p-2 rounded-lg text-[#475467] hover:text-[#101828] hover:bg-[#F2F4F7] cursor-pointer"
-                                            title="Edit akun"
-                                            aria-label={`Edit akun ${u.name}`}
-                                          >
-                                            <Pencil className="w-4 h-4" />
-                                          </button>
-                                        )}
-                                        {canDeleteTarget && (
-                                          <button
-                                            type="button"
-                                            onClick={() => setConfirmDeleteUserId(u.id)}
-                                            className="p-2 rounded-lg text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                            title="Hapus akun"
-                                            aria-label={`Hapus akun ${u.name}`}
-                                          >
-                                            <Trash2 className="w-4 h-4" />
-                                          </button>
-                                        )}
-                                        {!canEditTarget && !canDeleteTarget && (
-                                          <span className="text-[11px] text-[#667085] px-2">
-                                            Dilindungi
-                                          </span>
-                                        )}
-                                      </div>
+                                    <div className="inline-flex items-center gap-1">
+                                      {canEditTarget && (
+                                        <button
+                                          type="button"
+                                          onClick={() => openEditUserModal(u)}
+                                          className="p-2 rounded-lg text-[#475467] hover:text-[#101828] hover:bg-[#F2F4F7] cursor-pointer"
+                                          title="Edit akun"
+                                          aria-label={`Edit akun ${u.name}`}
+                                        >
+                                          <Pencil className="w-4 h-4" />
+                                        </button>
+                                      )}
+                                      {canDeleteTarget && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setConfirmDeleteUserId(u.id)}
+                                          className="p-2 rounded-lg text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                          title="Hapus akun"
+                                          aria-label={`Hapus akun ${u.name}`}
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </button>
+                                      )}
+                                      {!canEditTarget && !canDeleteTarget && (
+                                        <span className="text-[11px] text-[#667085] px-2">
+                                          Dilindungi
+                                        </span>
+                                      )}
+                                    </div>
                                   </td>
                                 </tr>
                               );
@@ -3290,13 +3276,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     Edit
                                   </button>
                                   {!isSelf && (
-                                      <button
-                                        type="button"
-                                        onClick={() => setConfirmDeleteUserId(u.id)}
-                                        className="min-h-[40px] px-3 py-1.5 rounded-lg border border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                      >
-                                        Hapus
-                                      </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteUserId(u.id)}
+                                      className="min-h-[40px] px-3 py-1.5 rounded-lg border border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    >
+                                      Hapus
+                                    </button>
                                   )}
                                 </div>
                               </div>
@@ -3603,20 +3589,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             articlePeriodFilter !== 'all' ||
                             articleAccessFilter !== 'all' ||
                             articleSortBy !== 'newest') && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setArticleSearch('');
-                                setArticleCategoryFilter('all');
-                                setArticlePeriodFilter('all');
-                                setArticleAccessFilter('all');
-                                setArticleSortBy('newest');
-                              }}
-                              className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
-                            >
-                              Reset
-                            </button>
-                          )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setArticleSearch('');
+                                  setArticleCategoryFilter('all');
+                                  setArticlePeriodFilter('all');
+                                  setArticleAccessFilter('all');
+                                  setArticleSortBy('newest');
+                                }}
+                                className="min-h-[40px] px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
+                              >
+                                Reset
+                              </button>
+                            )}
                           <button
                             type="button"
                             onClick={openCreateArticleEditor}
@@ -3729,20 +3715,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           articleCategoryFilter !== 'all' ||
                           articlePeriodFilter !== 'all' ||
                           articleAccessFilter !== 'all') && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setArticleSearch('');
-                              setArticleCategoryFilter('all');
-                              setArticlePeriodFilter('all');
-                              setArticleAccessFilter('all');
-                              setArticleSortBy('newest');
-                            }}
-                            className="mt-2 inline-flex items-center px-3.5 py-1.5 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] hover:bg-[#F9FAFB] cursor-pointer"
-                          >
-                            Reset Filter
-                          </button>
-                        )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setArticleSearch('');
+                                setArticleCategoryFilter('all');
+                                setArticlePeriodFilter('all');
+                                setArticleAccessFilter('all');
+                                setArticleSortBy('newest');
+                              }}
+                              className="mt-2 inline-flex items-center px-3.5 py-1.5 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#344054] hover:bg-[#F9FAFB] cursor-pointer"
+                            >
+                              Reset Filter
+                            </button>
+                          )}
                       </div>
                     ) : (
                       <div className="divide-y divide-[#EAECF0]">
@@ -3836,15 +3822,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                                 : 'Tayang'}
                                     </span>
                                     <span
-                                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
-                                        art.seo?.seoStatus === 'good'
-                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                          : art.seo?.seoStatus === 'ok'
-                                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                            : art.seo?.seoStatus === 'problem'
-                                              ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                              : 'bg-slate-50 text-slate-500 border-slate-200'
-                                      }`}
+                                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${art.seo?.seoStatus === 'good'
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : art.seo?.seoStatus === 'ok'
+                                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                          : art.seo?.seoStatus === 'problem'
+                                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                            : 'bg-slate-50 text-slate-500 border-slate-200'
+                                        }`}
                                       title="Status SEO Artikel"
                                     >
                                       SEO: {seoStatusLabel(art.seo?.seoStatus)}
@@ -3957,17 +3942,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   </button>
                                 )}
 
-                                  {(!art.status || art.status === 'published') && (
-                                    <button
-                                      type="button"
-                                      onClick={() => onNavigate(`/${art.slug}/`)}
-                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB] cursor-pointer"
-                                      title="Lihat Artikel"
-                                      aria-label={`Lihat artikel ${art.title}`}
-                                    >
-                                      <ExternalLink className="w-4 h-4" />
-                                    </button>
-                                  )}
+                                {(!art.status || art.status === 'published') && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onNavigate(`/${art.slug}/`)}
+                                    className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB] cursor-pointer"
+                                    title="Lihat Artikel"
+                                    aria-label={`Lihat artikel ${art.title}`}
+                                  >
+                                    <ExternalLink className="w-4 h-4" />
+                                  </button>
+                                )}
 
                                 <button
                                   type="button"
@@ -3979,15 +3964,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <Pencil className="w-4 h-4" />
                                 </button>
 
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteArticleId(art.id)}
-                                    className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                    title="Hapus Artikel"
-                                    aria-label={`Hapus artikel ${art.title}`}
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteArticleId(art.id)}
+                                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  title="Hapus Artikel"
+                                  aria-label={`Hapus artikel ${art.title}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
                               </div>
                             </div>
                           );
@@ -4274,15 +4259,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <Pencil className="w-4 h-4" />
                                 </button>
 
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteArticleId(art.id)}
-                                    className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                    title="Hapus Artikel"
-                                    aria-label={`Hapus artikel ${art.title}`}
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteArticleId(art.id)}
+                                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-[#EAECF0] text-[#475467] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  title="Hapus Artikel"
+                                  aria-label={`Hapus artikel ${art.title}`}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
                               </div>
                             </div>
 

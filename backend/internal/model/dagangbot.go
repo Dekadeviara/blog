@@ -17,7 +17,8 @@ type DagangBotKeywordItem struct {
 	Keyword  string `json:"keyword"`
 	Title    string `json:"title,omitempty"`
 	Category string `json:"category,omitempty"`
-	Status   string `json:"status"` // "pending" | "queued" | "done"
+	Funnel   string `json:"funnel,omitempty"` // "TOFU" | "MOFU" | "BOFU"
+	Status   string `json:"status"`           // "pending" | "queued" | "done"
 }
 
 // DagangBotConfig stores integration credentials, studio profile, keywords, and defaults.
@@ -47,4 +48,3 @@ type DagangBotRequestLog struct {
 	ArticleStatus string `json:"articleStatus,omitempty"`
 	Message       string `json:"message"`
 }
-

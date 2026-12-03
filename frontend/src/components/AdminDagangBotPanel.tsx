@@ -23,15 +23,22 @@ import {
   Settings,
   Plus,
   ArrowRight,
+  LayoutDashboard,
+  GitBranch,
+  Image as ImageIcon,
+  Download,
 } from 'lucide-react';
 
 type StudioTab =
+  | 'dashboard'
   | 'site'
   | 'keywords'
+  | 'funnel'
   | 'prompt'
   | 'upload'
   | 'queue'
   | 'history'
+  | 'images'
   | 'settings';
 
 interface DagangBotSiteProfile {
@@ -49,6 +56,7 @@ interface DagangBotKeywordItem {
   keyword: string;
   title?: string;
   category?: string;
+  funnel?: 'TOFU' | 'MOFU' | 'BOFU' | string;
   status: 'pending' | 'queued' | 'done';
 }
 
@@ -100,7 +108,7 @@ const DEFAULT_CONFIG: DagangBotConfig = {
   blogApiToken: '',
   dagangBotApiKey: '',
   dagangBotEndpointUrl: '',
-  defaultAuthorName: 'Dagang Bot',
+  defaultAuthorName: 'DagangRank AI',
   defaultStatus: 'draft',
   autoPublishAllowed: false,
   siteProfile: {
@@ -116,17 +124,20 @@ const DEFAULT_CONFIG: DagangBotConfig = {
 };
 
 const TABS: { id: StudioTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'site', label: '1. Data Website', icon: Globe },
   { id: 'keywords', label: '2. Kata Kunci', icon: ListChecks },
-  { id: 'prompt', label: '3. Prompt Artikel', icon: Sparkles },
-  { id: 'upload', label: '4. Upload JSON', icon: Upload },
-  { id: 'queue', label: '5. Antrean Otomatis', icon: CalendarClock },
-  { id: 'history', label: '6. Riwayat Import', icon: History },
-  { id: 'settings', label: '7. Pengaturan', icon: Settings },
+  { id: 'funnel', label: '3. Susun Funnel', icon: GitBranch },
+  { id: 'prompt', label: '4. Prompt Artikel', icon: Sparkles },
+  { id: 'upload', label: '5. Upload JSON', icon: Upload },
+  { id: 'queue', label: 'Antrean Otomatis', icon: CalendarClock },
+  { id: 'history', label: 'Riwayat & Excel', icon: History },
+  { id: 'images', label: 'Generator Gambar', icon: ImageIcon },
+  { id: 'settings', label: 'Pengaturan', icon: Settings },
 ];
 
 export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token, onNotify }) => {
-  const [activeTab, setActiveTab] = useState<StudioTab>('site');
+  const [activeTab, setActiveTab] = useState<StudioTab>('dashboard');
   const [config, setConfig] = useState<DagangBotConfig>(DEFAULT_CONFIG);
   const [logs, setLogs] = useState<DagangBotRequestLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -140,11 +151,9 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   const [showBlogToken, setShowBlogToken] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  // Tab 2: Keyword input
   const [bulkKeywordsInput, setBulkKeywordsInput] = useState('');
   const [keywordCategory, setKeywordCategory] = useState('Business Growth');
 
-  // Tab 4 & 5: JSON Upload + Queue
   const [rawJsonInput, setRawJsonInput] = useState('');
   const [importMode, setImportMode] = useState<'draft' | 'published' | 'scheduled'>('draft');
   const [queueStartAt, setQueueStartAt] = useState(() => {
@@ -152,6 +161,11 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     return d.toISOString().slice(0, 16);
   });
   const [queueIntervalHours, setQueueIntervalHours] = useState(24);
+
+  // Generator Gambar helpers
+  const [imgKeyword, setImgKeyword] = useState('');
+  const [imgStyle, setImgStyle] = useState('Editorial fotografi bersih, pencahayaan natural');
+  const [imgPreviewUrl, setImgPreviewUrl] = useState('');
 
   const loadIntegration = useCallback(async () => {
     setLoading(true);
@@ -162,7 +176,7 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json.error || 'Gagal memuat konfigurasi Dagang Bot');
+        throw new Error(json.error || 'Gagal memuat konfigurasi DagangRank AI');
       }
       const incoming = json.data?.config || {};
       setConfig({
@@ -173,7 +187,7 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
       });
       setLogs(Array.isArray(json.data?.logs) ? json.data.logs : []);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat data Dagang Bot');
+      setError(err instanceof Error ? err.message : 'Gagal memuat data DagangRank AI');
     } finally {
       setLoading(false);
     }
@@ -247,6 +261,7 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
         keyword: kw,
         title: '',
         category: keywordCategory.trim() || 'Business Growth',
+        funnel: 'TOFU',
         status: 'pending',
       }));
 
@@ -263,6 +278,16 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   const handleRemoveKeyword = (id: string) => {
     const updated = config.keywords.filter((k) => k.id !== id);
     void persistConfig({ keywords: updated }, 'Kata kunci dihapus.');
+  };
+
+  const handleUpdateKeywordField = (
+    id: string,
+    patch: Partial<Pick<DagangBotKeywordItem, 'funnel' | 'title' | 'category'>>
+  ) => {
+    setConfig((prev) => ({
+      ...prev,
+      keywords: prev.keywords.map((k) => (k.id === id ? { ...k, ...patch } : k)),
+    }));
   };
 
   const handleGenerateToken = async () => {
@@ -296,7 +321,7 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     if (!config.blogApiToken) return;
     if (
       !window.confirm(
-        'Cabut (revoke) Token API Blog ini? Dagang Bot tidak akan bisa kirim artikel sebelum dibuat token baru.'
+        'Cabut (revoke) Token API Blog ini? DagangRank AI tidak akan bisa kirim artikel sebelum dibuat token baru.'
       )
     ) {
       return;
@@ -328,12 +353,12 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
         ? activeKws
             .map(
               (k, i) =>
-                `${i + 1}. Keyword: "${k.keyword}" | Kategori: "${k.category || 'Business Growth'}"${
-                  k.title ? ` | Saran Judul: "${k.title}"` : ''
-                }`
+                `${i + 1}. Keyword: "${k.keyword}" | Funnel: ${k.funnel || 'TOFU'} | Kategori: "${
+                  k.category || 'Business Growth'
+                }"${k.title ? ` | Saran Judul: "${k.title}"` : ''}`
             )
             .join('\n')
-        : '1. Keyword: "contoh kata kunci seo" | Kategori: "Business Growth"';
+        : '1. Keyword: "contoh kata kunci seo" | Funnel: TOFU | Kategori: "Business Growth"';
 
     return `Buatkan artikel SEO berbahasa ${p.language || 'Bahasa Indonesia'} untuk website "${
       p.siteName || 'Sardeka'
@@ -342,10 +367,10 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
 - Target Audiens: ${p.targetAudience || 'Pembaca umum & pelaku usaha'}
 - Gaya Bahasa: ${p.toneOfVoice || 'Profesional & mudah dipahami'}
 ${p.callToAction ? `- CTA Penutup: ${p.callToAction}\n` : ''}
-Daftar Kata Kunci Target:
+Daftar Kata Kunci & Funnel Target (TOFU=Edukasi, MOFU=Perbandingan/Solusi, BOFU=Konversi/Aksi):
 ${kwLines}
 
-Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan format persis seperti ini agar bisa langsung di-upload ke menu "4. Upload JSON":
+Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan format persis seperti ini agar bisa langsung di-upload ke menu "5. Upload JSON":
 [
   {
     "title": "Judul artikel SEO yang menarik",
@@ -423,7 +448,9 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Gagal mengimpor artikel');
       setRawJsonInput('');
-      onNotify?.(`${json.count || parsedJsonPreview.items.length} artikel berhasil diimpor (${chosenMode}).`);
+      onNotify?.(
+        `${json.count || parsedJsonPreview.items.length} artikel berhasil diimpor (${chosenMode}).`
+      );
       setActiveTab('history');
       void loadIntegration();
     } catch (err: unknown) {
@@ -432,6 +459,40 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
       setImporting(false);
     }
   };
+
+  const handleExportLogsCSV = () => {
+    if (logs.length === 0) return;
+    const escape = (v: string | number | boolean | undefined) =>
+      `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = ['Waktu', 'Sumber', 'HTTP', 'Status', 'Judul Artikel', 'Status Artikel', 'Pesan'];
+    const rows = logs.map((l) =>
+      [
+        l.timestamp,
+        l.source,
+        l.statusCode,
+        l.success ? 'Sukses' : 'Gagal',
+        l.articleTitle || '',
+        l.articleStatus || '',
+        l.message,
+      ]
+        .map(escape)
+        .join(',')
+    );
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dagangrank-riwayat-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify?.('Riwayat berhasil diekspor ke CSV (Excel).');
+  };
+
+  const generatedImagePrompt = useMemo(() => {
+    const topic = imgKeyword.trim() || config.keywords[0]?.keyword || config.siteProfile.niche;
+    return `Create a clean, modern 16:9 editorial blog cover image about "${topic}". Style: ${imgStyle}. No text or watermark inside the image, high contrast, crisp composition.`;
+  }, [imgKeyword, imgStyle, config.keywords, config.siteProfile.niche]);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.sardeka.my.id';
   const curlSnippet = `curl -X POST "${origin}/api/integrations/dagangbot/articles" \\
@@ -442,7 +503,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
     "summary": "Ringkasan singkat artikel.",
     "content": "<p>Isi artikel lengkap dalam HTML atau teks.</p>",
     "category": "Business Growth",
-    "tags": ["DagangBot", "Otomasi"],
+    "tags": ["DagangRank", "Otomasi"],
     "status": "${config.autoPublishAllowed ? config.defaultStatus : 'draft'}"
   }'`;
 
@@ -459,17 +520,25 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
     });
   };
 
+  const importedArticleCount = useMemo(
+    () =>
+      logs.filter(
+        (l) => l.success && (l.source === 'json_import' || l.source === 'inbound_article')
+      ).length,
+    [logs]
+  );
+
   if (loading && !config.updatedAt && !config.blogApiToken && !config.dagangBotApiKey) {
     return (
       <div className="bg-white rounded-2xl border border-[#EAECF0] p-8 text-center text-sm text-[#667085]">
-        Memuat Dagang Bot Studio...
+        Memuat DagangRank AI...
       </div>
     );
   }
 
   return (
     <div className="space-y-5">
-      {/* Pill Navigation Bar (clean & compact) */}
+      {/* Navigation Bar matching DagangRank AI menu */}
       <div className="flex flex-wrap items-center gap-2 pb-1">
         {TABS.map((t) => {
           const Icon = t.icon;
@@ -517,6 +586,88 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
         </div>
       )}
 
+      {/* TAB 0: DASHBOARD */}
+      {activeTab === 'dashboard' && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1">
+              <span className="text-[11px] font-semibold text-[#667085]">API Key DagangRank</span>
+              <div className="text-base font-bold text-[#101828]">
+                {config.dagangBotApiKey ? 'Tersimpan' : 'Belum Diisi'}
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="text-[11px] font-semibold text-[#0044ff] hover:underline cursor-pointer"
+              >
+                Kelola di Pengaturan
+              </button>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1">
+              <span className="text-[11px] font-semibold text-[#667085]">Token API Blog</span>
+              <div className="text-base font-bold text-[#101828]">
+                {config.blogApiToken ? 'Aktif' : 'Belum Dibuat'}
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="text-[11px] font-semibold text-[#0044ff] hover:underline cursor-pointer"
+              >
+                Lihat / Generate Token
+              </button>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1">
+              <span className="text-[11px] font-semibold text-[#667085]">Kata Kunci & Funnel</span>
+              <div className="text-base font-bold text-[#101828]">{config.keywords.length} topik</div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('keywords')}
+                className="text-[11px] font-semibold text-[#0044ff] hover:underline cursor-pointer"
+              >
+                Tambah Kata Kunci
+              </button>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1">
+              <span className="text-[11px] font-semibold text-[#667085]">Artikel Masuk (Log)</span>
+              <div className="text-base font-bold text-[#101828]">{importedArticleCount} artikel</div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('history')}
+                className="text-[11px] font-semibold text-[#0044ff] hover:underline cursor-pointer"
+              >
+                Lihat Riwayat & Excel
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
+            <h2 className="text-base font-bold text-[#101828]">Alur Cepat DagangRank AI</h2>
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+              {[
+                { step: '1. Data Website', desc: 'Isi niche & gaya bahasa', tab: 'site' as const },
+                { step: '2. Kata Kunci', desc: 'Daftar target keyword SEO', tab: 'keywords' as const },
+                { step: '3. Susun Funnel', desc: 'Atur TOFU / MOFU / BOFU', tab: 'funnel' as const },
+                { step: '4. Prompt Artikel', desc: 'Salin prompt siap pakai', tab: 'prompt' as const },
+                { step: '5. Upload JSON', desc: 'Impor & jadwalkan tayang', tab: 'upload' as const },
+              ].map((item) => (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => setActiveTab(item.tab)}
+                  className="text-left p-3.5 rounded-xl border border-[#EAECF0] hover:border-[#0044ff] hover:bg-blue-50/30 transition-colors cursor-pointer space-y-1"
+                >
+                  <div className="text-xs font-bold text-[#101828]">{item.step}</div>
+                  <div className="text-[11px] text-[#667085]">{item.desc}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TAB 1: DATA WEBSITE */}
       {activeTab === 'site' && (
         <form
@@ -532,7 +683,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
           <div>
             <h2 className="text-base font-bold text-[#101828]">1. Data Website</h2>
             <p className="text-xs text-[#667085] mt-0.5">
-              Konteks dasar website ini akan otomatis dimasukkan saat menyusun Prompt Artikel di langkah 3.
+              Konteks dasar website ini otomatis dimasukkan ke Prompt Artikel di langkah 4.
             </p>
           </div>
 
@@ -643,7 +794,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                   siteProfile: { ...prev.siteProfile, callToAction: e.target.value },
                 }))
               }
-              placeholder="Mis. Ajak pembaca mencoba Dagang Bot di akhir artikel..."
+              placeholder="Mis. Ajak pembaca mencoba DagangRank AI di akhir artikel..."
               className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
             />
           </div>
@@ -674,7 +825,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
           <div>
             <h2 className="text-base font-bold text-[#101828]">2. Kata Kunci Target</h2>
             <p className="text-xs text-[#667085] mt-0.5">
-              Masukkan daftar kata kunci SEO (1 kata kunci per baris). Daftar ini langsung dipakai di Prompt Artikel.
+              Masukkan daftar kata kunci SEO (1 kata kunci per baris), lalu atur funnel-nya di tab <strong>3. Susun Funnel</strong>.
             </p>
           </div>
 
@@ -716,10 +867,10 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
               {config.keywords.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('prompt')}
+                  onClick={() => setActiveTab('funnel')}
                   className="text-xs font-semibold text-[#0044ff] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
-                  Susun Prompt Artikel <ArrowRight className="w-3.5 h-3.5" />
+                  Lanjut ke 3. Susun Funnel <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
@@ -741,6 +892,11 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                           {kw.category}
                         </span>
                       )}
+                      {kw.funnel && (
+                        <span className="ml-1.5 px-2 py-0.5 rounded-full bg-blue-50 text-[#0044ff] text-[11px] font-semibold">
+                          {kw.funnel}
+                        </span>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -758,14 +914,95 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
         </div>
       )}
 
-      {/* TAB 3: PROMPT ARTIKEL */}
+      {/* TAB 3: SUSUN FUNNEL */}
+      {activeTab === 'funnel' && (
+        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-[#101828]">3. Susun Funnel (TOFU / MOFU / BOFU)</h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Tentukan tahapan funnel & saran judul artikel untuk setiap kata kunci sebelum membuat prompt.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={saving || config.keywords.length === 0}
+              onClick={() =>
+                void persistConfig({ keywords: config.keywords }, 'Susunan funnel berhasil disimpan.')
+              }
+              className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {saving ? 'Menyimpan...' : 'Simpan Funnel'}
+            </button>
+          </div>
+
+          {config.keywords.length === 0 ? (
+            <div className="p-6 rounded-xl border border-dashed border-[#EAECF0] text-center space-y-2">
+              <p className="text-xs text-[#667085]">Belum ada kata kunci untuk disusun.</p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('keywords')}
+                className="text-xs font-semibold text-[#0044ff] hover:underline cursor-pointer"
+              >
+                Tambah di 2. Kata Kunci
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {config.keywords.map((kw) => (
+                <div
+                  key={kw.id}
+                  className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] grid grid-cols-1 md:grid-cols-[200px_130px_minmax(0,1fr)] gap-3 items-center"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#101828] truncate">{kw.keyword}</div>
+                    <div className="text-[11px] text-[#667085]">{kw.category || 'Business Growth'}</div>
+                  </div>
+                  <select
+                    value={kw.funnel || 'TOFU'}
+                    onChange={(e) =>
+                      handleUpdateKeywordField(kw.id, {
+                        funnel: e.target.value as 'TOFU' | 'MOFU' | 'BOFU',
+                      })
+                    }
+                    className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold border border-[#EAECF0] rounded-lg bg-white"
+                  >
+                    <option value="TOFU">TOFU (Edukasi)</option>
+                    <option value="MOFU">MOFU (Solusi)</option>
+                    <option value="BOFU">BOFU (Konversi)</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={kw.title || ''}
+                    onChange={(e) => handleUpdateKeywordField(kw.id, { title: e.target.value })}
+                    placeholder="Saran judul artikel (opsional)..."
+                    className="min-h-[36px] px-3 py-1.5 text-xs border border-[#EAECF0] rounded-lg bg-white outline-none focus:border-[#0044ff]"
+                  />
+                </div>
+              ))}
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('prompt')}
+                  className="text-xs font-semibold text-[#0044ff] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  Lanjut ke 4. Prompt Artikel <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: PROMPT ARTIKEL */}
       {activeTab === 'prompt' && (
         <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-[#101828]">3. Prompt Artikel Siap Pakai</h2>
+              <h2 className="text-base font-bold text-[#101828]">4. Prompt Artikel Siap Pakai</h2>
               <p className="text-xs text-[#667085] mt-0.5">
-                Prompt ini otomatis dirakit dari Data Website + Kata Kunci. Salin untuk dijalankan di Dagang Bot atau AI pilihanmu, lalu tempel hasil JSON-nya di tab <strong>4. Upload JSON</strong>.
+                Prompt ini otomatis menggabungkan Data Website + Kata Kunci + Funnel. Salin ke DagangRank AI / LLM, lalu tempel JSON hasilnya di <strong>5. Upload JSON</strong>.
               </p>
             </div>
             <button
@@ -788,18 +1025,18 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
               onClick={() => setActiveTab('upload')}
               className="text-xs font-semibold text-[#0044ff] hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
-              Sudah punya hasil JSON? Lanjut ke 4. Upload JSON <ArrowRight className="w-3.5 h-3.5" />
+              Sudah punya hasil JSON? Lanjut ke 5. Upload JSON <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       )}
 
-      {/* TAB 4: UPLOAD JSON */}
+      {/* TAB 5: UPLOAD JSON */}
       {activeTab === 'upload' && (
         <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-[#101828]">4. Upload / Paste JSON Artikel</h2>
+              <h2 className="text-base font-bold text-[#101828]">5. Upload / Paste JSON Artikel</h2>
               <p className="text-xs text-[#667085] mt-0.5">
                 Tempel JSON hasil AI atau pilih file <code>.json</code> untuk pratinjau dan impor sekaligus ke blog.
               </p>
@@ -853,7 +1090,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                   >
                     <option value="draft">Simpan sebagai Draf</option>
                     <option value="published">Langsung Terbitkan</option>
-                    <option value="scheduled">Kirim ke Antrean Terjadwal</option>
+                    <option value="scheduled">Kirim ke Antrean Otomatis</option>
                   </select>
                   {importMode === 'scheduled' ? (
                     <button
@@ -861,7 +1098,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                       onClick={() => setActiveTab('queue')}
                       className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0044ff] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      Atur Jadwal di 5. Antrean Otomatis <ArrowRight className="w-3.5 h-3.5" />
+                      Atur Jadwal di Antrean Otomatis <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   ) : (
                     <button
@@ -895,21 +1132,19 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
         </div>
       )}
 
-      {/* TAB 5: ANTREAN OTOMATIS */}
+      {/* TAB 6: ANTREAN OTOMATIS */}
       {activeTab === 'queue' && (
         <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-5">
           <div>
-            <h2 className="text-base font-bold text-[#101828]">5. Antrean Publikasi Otomatis</h2>
+            <h2 className="text-base font-bold text-[#101828]">Antrean Publikasi Otomatis</h2>
             <p className="text-xs text-[#667085] mt-0.5">
-              Jadwalkan artikel dari <strong>4. Upload JSON</strong> agar terbit bertahap otomatis (misal 1 artikel per hari) memakai scheduler server.
+              Jadwalkan artikel dari <strong>5. Upload JSON</strong> agar terbit bertahap otomatis (misal 1 artikel per hari) memakai scheduler server.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">
-                Mulai Tayang (WIB)
-              </label>
+              <label className="block text-xs font-semibold text-[#344054]">Mulai Tayang (WIB)</label>
               <input
                 type="datetime-local"
                 value={queueStartAt}
@@ -935,15 +1170,13 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
 
           {parsedJsonPreview.items.length === 0 ? (
             <div className="p-6 rounded-xl border border-dashed border-[#EAECF0] text-center space-y-2">
-              <p className="text-xs text-[#667085]">
-                Belum ada artikel JSON yang siap dijadwalkan.
-              </p>
+              <p className="text-xs text-[#667085]">Belum ada artikel JSON yang siap dijadwalkan.</p>
               <button
                 type="button"
                 onClick={() => setActiveTab('upload')}
                 className="text-xs font-semibold text-[#0044ff] hover:underline cursor-pointer"
               >
-                Isi JSON di 4. Upload JSON terlebih dahulu
+                Isi JSON di 5. Upload JSON terlebih dahulu
               </button>
             </div>
           ) : (
@@ -966,30 +1199,39 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
         </div>
       )}
 
-      {/* TAB 6: RIWAYAT IMPORT */}
+      {/* TAB 7: RIWAYAT & EXCEL */}
       {activeTab === 'history' && (
         <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#EAECF0] flex items-center justify-between gap-3">
+          <div className="px-5 py-4 border-b border-[#EAECF0] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-[#101828]">6. Riwayat Import & Aktivitas API</h3>
+              <h3 className="text-sm font-bold text-[#101828]">Riwayat & Export Excel (CSV)</h3>
               <p className="text-xs text-[#667085]">
-                30 aktivitas terakhir dari Upload JSON, Antrean Otomatis, dan API Dagang Bot.
+                30 aktivitas terakhir dari Upload JSON, Antrean Otomatis, dan API DagangRank AI.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadIntegration()}
-              className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={logs.length === 0}
+                onClick={handleExportLogsCSV}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export Excel (CSV)
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadIntegration()}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+            </div>
           </div>
 
           {logs.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[#667085]">
-              Belum ada aktivitas yang tercatat.
-            </div>
+            <div className="p-8 text-center text-xs text-[#667085]">Belum ada aktivitas yang tercatat.</div>
           ) : (
             <div className="divide-y divide-[#EAECF0]">
               {logs.map((log) => (
@@ -1028,7 +1270,72 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
         </div>
       )}
 
-      {/* TAB 7: PENGATURAN (API KEY & TOKEN) */}
+      {/* TAB 8: GENERATOR GAMBAR */}
+      {activeTab === 'images' && (
+        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-[#101828]">Generator Prompt & Pratinjau Gambar Cover</h2>
+            <p className="text-xs text-[#667085] mt-0.5">
+              Buat prompt gambar sampul artikel yang konsisten atau uji URL gambar sebelum dimasukkan ke JSON / Tulis Artikel.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#344054]">Topik / Kata Kunci Gambar</label>
+              <input
+                type="text"
+                value={imgKeyword}
+                onChange={(e) => setImgKeyword(e.target.value)}
+                placeholder={config.keywords[0]?.keyword || 'Mis. otomasi bisnis umkm'}
+                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#344054]">Gaya Visual</label>
+              <input
+                type="text"
+                value={imgStyle}
+                onChange={(e) => setImgStyle(e.target.value)}
+                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-[#0C111D] text-slate-200 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-300">Prompt Gambar AI Siap Salin</span>
+              <button
+                type="button"
+                onClick={() => void handleCopy(generatedImagePrompt, 'imgPrompt')}
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedField === 'imgPrompt' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                Copy Prompt
+              </button>
+            </div>
+            <p className="text-xs font-mono text-slate-300 leading-relaxed">{generatedImagePrompt}</p>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-[#EAECF0]">
+            <label className="block text-xs font-semibold text-[#344054]">Uji URL Gambar Cover</label>
+            <input
+              type="url"
+              value={imgPreviewUrl}
+              onChange={(e) => setImgPreviewUrl(e.target.value)}
+              placeholder="https://images.unsplash.com/..."
+              className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+            />
+            {imgPreviewUrl && (
+              <div className="aspect-video max-w-md rounded-xl overflow-hidden border border-[#EAECF0] bg-slate-50">
+                <img src={imgPreviewUrl} alt="Preview Cover" className="w-full h-full object-cover" />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 9: PENGATURAN (API KEY & TOKEN) */}
       {activeTab === 'settings' && (
         <div className="space-y-6">
           <form
@@ -1053,9 +1360,9 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                   <Bot className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-[#101828]">API Key Akun Dagang Bot</h2>
+                  <h2 className="text-base font-bold text-[#101828]">API Key Akun DagangRank AI</h2>
                   <p className="text-xs text-[#667085] mt-0.5">
-                    Simpan API Key dari dashboard Dagang Bot agar admin dapat melihat (Show/Hide), menyalin, dan mengelolanya dari satu tempat.
+                    Simpan API Key dari dashboard DagangRank AI / Dagang Bot agar admin dapat melihat (Show/Hide), menyalin, dan mengelolanya dari satu tempat.
                   </p>
                 </div>
               </div>
@@ -1073,7 +1380,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-[#344054]">
-                  API Key / Token Dagang Bot
+                  API Key / Token DagangRank AI
                 </label>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
@@ -1083,7 +1390,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                       onChange={(e) =>
                         setConfig((prev) => ({ ...prev, dagangBotApiKey: e.target.value }))
                       }
-                      placeholder="Tempel API Key dari dashboard Dagang Bot..."
+                      placeholder="Tempel API Key dari dashboard DagangRank..."
                       className="w-full min-h-[42px] pl-3.5 pr-10 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
                     />
                     <button
@@ -1113,7 +1420,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-[#344054]">
-                  URL Endpoint API Dagang Bot (Opsional)
+                  URL Endpoint API DagangRank (Opsional)
                 </label>
                 <input
                   type="url"
@@ -1138,7 +1445,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                   onChange={(e) =>
                     setConfig((prev) => ({ ...prev, defaultAuthorName: e.target.value }))
                   }
-                  placeholder="Dagang Bot"
+                  placeholder="DagangRank AI"
                   className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
                 />
               </div>
@@ -1192,7 +1499,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                     onClick={() =>
                       void persistConfig(
                         { dagangBotApiKey: '' },
-                        'API Key Dagang Bot dihapus.'
+                        'API Key DagangRank dihapus.'
                       )
                     }
                     className="min-h-[40px] px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -1213,7 +1520,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
             </div>
           </form>
 
-          {/* Token API Blog untuk Dagang Bot */}
+          {/* Token API Blog untuk DagangRank AI */}
           <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
@@ -1222,10 +1529,10 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                 </div>
                 <div>
                   <h2 className="text-base font-bold text-[#101828]">
-                    Token API Artikel Otomatis (Untuk Dagang Bot)
+                    Token API Artikel Otomatis (Untuk DagangRank AI)
                   </h2>
                   <p className="text-xs text-[#667085] mt-0.5">
-                    Token rahasia blog ini agar Dagang Bot dapat mengirim artikel otomatis ke{' '}
+                    Token rahasia blog ini agar DagangRank AI / Dagang Bot dapat mengirim artikel otomatis ke{' '}
                     <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono">
                       POST /api/integrations/dagangbot/articles
                     </code>
@@ -1317,7 +1624,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300">
                   <Terminal className="w-4 h-4 text-emerald-400" />
-                  Contoh Request API untuk Dagang Bot
+                  Contoh Request API untuk DagangRank AI
                 </span>
                 <button
                   type="button"
@@ -1342,4 +1649,3 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
     </div>
   );
 };
-
