@@ -369,6 +369,7 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	payload.SubmittedBy = user.ID
+	payload.Content = sanitizeArticleHTML(payload.Content)
 	payload.Views = 0
 	payload.Likes = 0
 	if cleanCover, ok := sanitizeImageAssetURL(payload.CoverImage); ok {
@@ -1419,6 +1420,9 @@ func (h *APIHandler) AdminUpdateArticle(w http.ResponseWriter, r *http.Request) 
 			"latestVersion": existing.Version,
 		})
 		return
+	}
+	if payload.Content != "" {
+		payload.Content = sanitizeArticleHTML(payload.Content)
 	}
 	updated, err := h.store.UpdateArticle(id, payload)
 	if err != nil {

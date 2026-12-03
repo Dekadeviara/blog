@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -19,16 +20,62 @@ func hashKeyPart(val string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
+var (
+	reDangerousTagBlocks = []*regexp.Regexp{
+		regexp.MustCompile(`(?is)<\s*script\b[^>]*>.*?<\s*/\s*script\s*>`),
+		regexp.MustCompile(`(?is)<\s*iframe\b[^>]*>.*?<\s*/\s*iframe\s*>`),
+		regexp.MustCompile(`(?is)<\s*object\b[^>]*>.*?<\s*/\s*object\s*>`),
+		regexp.MustCompile(`(?is)<\s*embed\b[^>]*>.*?<\s*/\s*embed\s*>`),
+		regexp.MustCompile(`(?is)<\s*form\b[^>]*>.*?<\s*/\s*form\s*>`),
+		regexp.MustCompile(`(?is)<\s*style\b[^>]*>.*?<\s*/\s*style\s*>`),
+	}
+	reDangerousVoidTag  = regexp.MustCompile(`(?is)<\s*(?:script|iframe|object|embed|meta|link|base)\b[^>]*/?>`)
+	reInlineEventAttr   = regexp.MustCompile(`(?is)\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)`)
+	reDangerousURIAttr  = regexp.MustCompile(`(?is)\s+(?:href|src|action|formaction)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text/html)[^"]*"|'\s*(?:javascript|vbscript|data:text/html)[^']*')`)
+)
+
+// sanitizeArticleHTML strips script/iframe/object/embed tags, inline event handlers, and javascript: URIs.
+func sanitizeArticleHTML(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	for _, re := range reDangerousTagBlocks {
+		s = re.ReplaceAllString(s, "")
+	}
+	s = reDangerousVoidTag.ReplaceAllString(s, "")
+	s = reInlineEventAttr.ReplaceAllString(s, "")
+	s = reDangerousURIAttr.ReplaceAllString(s, "")
+	return s
+}
+
+func maskSecretValue(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if len(s) <= 8 {
+		return "••••••••"
+	}
+	return s[:4] + "••••••••" + s[len(s)-4:]
+}
+
+func isTrustedProxyEnv() bool {
+	return os.Getenv("VERCEL") != "" || strings.EqualFold(strings.TrimSpace(os.Getenv("TRUST_PROXY")), "true")
+}
+
 func extractClientIP(r *http.Request) string {
-	for _, hdr := range []string{"X-Real-Ip", "X-Forwarded-For"} {
-		if raw := strings.TrimSpace(r.Header.Get(hdr)); raw != "" {
-			first := strings.TrimSpace(strings.Split(raw, ",")[0])
-			if parsed := net.ParseIP(first); parsed != nil {
-				return parsed.String()
-			}
-			if host, _, err := net.SplitHostPort(first); err == nil {
-				if parsed := net.ParseIP(host); parsed != nil {
+	if isTrustedProxyEnv() {
+		for _, hdr := range []string{"X-Vercel-Forwarded-For", "X-Real-Ip", "X-Forwarded-For"} {
+			if raw := strings.TrimSpace(r.Header.Get(hdr)); raw != "" {
+				first := strings.TrimSpace(strings.Split(raw, ",")[0])
+				if parsed := net.ParseIP(first); parsed != nil {
 					return parsed.String()
+				}
+				if host, _, err := net.SplitHostPort(first); err == nil {
+					if parsed := net.ParseIP(host); parsed != nil {
+						return parsed.String()
+					}
 				}
 			}
 		}

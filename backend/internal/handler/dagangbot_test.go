@@ -136,7 +136,6 @@ func TestDagangBotTokenAndArticleCreation(t *testing.T) {
 		t.Fatalf("expected at least 5 logs, got %d", len(logs))
 	}
 }
-
 func TestDagangBotOverwriteDraftsAndAIExecute(t *testing.T) {
 	tmpDir := t.TempDir()
 	fs, err := store.NewFileStore(filepath.Join(tmpDir, "articles.json"))

@@ -808,7 +808,8 @@ func (h *APIHandler) AdminUpdateSponsorAdStatus(w http.ResponseWriter, r *http.R
 }
 
 func (h *APIHandler) AdminGetMidtransSettings(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requirePermission(w, r, "ads:manage"); !ok {
+	caller, ok := h.requirePermission(w, r, "ads:manage")
+	if !ok {
 		return
 	}
 	cfg, err := h.store.GetMidtransSettings()
@@ -816,9 +817,13 @@ func (h *APIHandler) AdminGetMidtransSettings(w http.ResponseWriter, r *http.Req
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	cfgCopy := *cfg
+	if !strings.EqualFold(caller.Role, "super_admin") {
+		cfgCopy.ServerKey = maskSecretValue(cfgCopy.ServerKey)
+	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
-		"data":    cfg,
+		"data":    &cfgCopy,
 	})
 }
 
@@ -830,6 +835,11 @@ func (h *APIHandler) AdminUpdateMidtransSettings(w http.ResponseWriter, r *http.
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format pengaturan Midtrans tidak valid"})
 		return
+	}
+	if strings.Contains(req.ServerKey, "••••") || strings.TrimSpace(req.ServerKey) == "" {
+		if existingCfg, gErr := h.store.GetMidtransSettings(); gErr == nil && existingCfg != nil {
+			req.ServerKey = existingCfg.ServerKey
+		}
 	}
 	updated, err := h.store.UpdateMidtransSettings(req)
 	if err != nil {

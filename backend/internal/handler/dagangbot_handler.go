@@ -2,12 +2,15 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -103,7 +106,7 @@ func (h *APIHandler) buildArticleFromDagangBotInput(
 		Title:        strings.TrimSpace(in.Title),
 		Slug:         strings.TrimSpace(in.Slug),
 		Summary:      strings.TrimSpace(in.Summary),
-		Content:      strings.TrimSpace(in.Content),
+		Content:      sanitizeArticleHTML(in.Content),
 		Category:     category,
 		Tags:         in.Tags,
 		CoverImage:   coverImage,
@@ -122,13 +125,19 @@ func (h *APIHandler) buildArticleFromDagangBotInput(
 }
 
 func (h *APIHandler) AdminGetDagangBotIntegration(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requirePermission(w, r, "articles:manage"); !ok {
+	caller, ok := h.requirePermission(w, r, "articles:manage")
+	if !ok {
 		return
 	}
 	cfg, err := h.store.GetDagangBotConfig()
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
+	}
+	cfgCopy := *cfg
+	if !strings.EqualFold(caller.Role, "super_admin") {
+		cfgCopy.DagangBotAPIKey = maskSecretValue(cfgCopy.DagangBotAPIKey)
+		cfgCopy.BlogAPIToken = maskSecretValue(cfgCopy.BlogAPIToken)
 	}
 	logs, err := h.store.ListDagangBotLogs(30)
 	if err != nil {
@@ -176,7 +185,7 @@ func (h *APIHandler) AdminGetDagangBotIntegration(w http.ResponseWriter, r *http
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
-			"config": cfg,
+			"config": &cfgCopy,
 			"logs":   logs,
 			"siteContext": map[string]interface{}{
 				"categories":        categories,
@@ -213,7 +222,10 @@ func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *h
 	}
 
 	if body.DagangBotAPIKey != nil {
-		current.DagangBotAPIKey = strings.TrimSpace(*body.DagangBotAPIKey)
+		incomingKey := strings.TrimSpace(*body.DagangBotAPIKey)
+		if !strings.Contains(incomingKey, "••••") {
+			current.DagangBotAPIKey = incomingKey
+		}
 	}
 	if body.DagangBotEndpointURL != nil {
 		current.DagangBotEndpointURL = strings.TrimSpace(*body.DagangBotEndpointURL)
@@ -722,6 +734,44 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 	}
 
 	targetURL := resolveDagangBotEndpoint(endpointRaw, task)
+	client := h.dagangBotHTTPClient
+	if client == nil {
+		if _, urlErr := validatePublicHTTPURL(r.Context(), targetURL); urlErr != nil {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": urlErr.Error()})
+			return
+		}
+		dialer := &net.Dialer{Timeout: 8 * time.Second}
+		transport := &http.Transport{
+			DialContext: func(dCtx context.Context, network, addr string) (net.Conn, error) {
+				host, port, splitErr := net.SplitHostPort(addr)
+				if splitErr != nil {
+					return nil, splitErr
+				}
+				ips, lookupErr := net.DefaultResolver.LookupIPAddr(dCtx, host)
+				if lookupErr != nil || len(ips) == 0 {
+					return nil, errors.New("Domain endpoint AI tidak dapat diakses")
+				}
+				for _, ipAddr := range ips {
+					if isSafePublicIP(ipAddr.IP) {
+						return dialer.DialContext(dCtx, network, net.JoinHostPort(ipAddr.IP.String(), port))
+					}
+				}
+				return nil, errors.New("Alamat endpoint AI tidak diizinkan (SSRF protection)")
+			},
+		}
+		client = &http.Client{
+			Timeout:   60 * time.Second,
+			Transport: transport,
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if len(via) >= 3 {
+					return errors.New("Terlalu banyak redirect")
+				}
+				_, redirErr := validatePublicHTTPURL(req.Context(), req.URL.String())
+				return redirErr
+			},
+		}
+	}
+
 	var reqPayload interface{}
 	if task == "generate_image" {
 		size := strings.TrimSpace(body.Size)
@@ -759,10 +809,6 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	client := h.dagangBotHTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: 60 * time.Second}
-	}
 	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, targetURL, bytes.NewReader(payloadBytes))
 	if err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL endpoint AI tidak valid"})
@@ -796,7 +842,7 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 			Message:    fmt.Sprintf("Endpoint AI mengembalikan HTTP %d untuk task %s.", resp.StatusCode, task),
 		})
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{
-			"error": fmt.Sprintf("Endpoint AI mengembalikan HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBytes))),
+			"error": fmt.Sprintf("Endpoint AI mengembalikan HTTP %d. Periksa kembali API Key atau URL Endpoint.", resp.StatusCode),
 		})
 		return
 	}

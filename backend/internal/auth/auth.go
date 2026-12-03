@@ -9,8 +9,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
@@ -26,6 +28,11 @@ type Claims struct {
 	Exp     int64  `json:"exp"`
 }
 
+var (
+	ephemeralSecretOnce sync.Once
+	ephemeralSecretKey  []byte
+)
+
 func secretKey() []byte {
 	for _, key := range []string{"AUTH_SECRET", "JWT_SECRET"} {
 		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
@@ -38,7 +45,15 @@ func secretKey() []byte {
 			return sum[:]
 		}
 	}
-	return []byte("polindra-corporate-blog-dev-secret-2026")
+	ephemeralSecretOnce.Do(func() {
+		buf := make([]byte, 32)
+		if _, err := rand.Read(buf); err != nil {
+			log.Fatal("AUTH_SECRET tidak diset dan gagal membuat kunci acak")
+		}
+		log.Println("[auth] PERINGATAN: AUTH_SECRET/JWT_SECRET belum diset; menggunakan kunci acak sementara per-proses.")
+		ephemeralSecretKey = buf
+	})
+	return ephemeralSecretKey
 }
 
 func HashPassword(password string) (string, error) {

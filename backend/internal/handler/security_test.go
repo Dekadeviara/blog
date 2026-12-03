@@ -167,3 +167,66 @@ func TestLoginRateLimitAndUploadAndStatsAuth(t *testing.T) {
 		t.Fatalf("expected 401 on unauthenticated /api/stats, got %d", stRR.Code)
 	}
 }
+
+func TestSecurityHardeningHTMLSSRFSecretsAndIP(t *testing.T) {
+	// 1. HTML Sanitization strips script/iframe/onerror/javascript: while preserving safe HTML
+	dirty := `<h2>Judul</h2><p onclick="alert(1)">Isi</p><script>alert(1)</script><iframe src="https://evil.test"></iframe><a href="javascript:alert(1)">klik</a><a href="https://sardeka.my.id">aman</a>`
+	clean := sanitizeArticleHTML(dirty)
+	if strings.Contains(clean, "<script") || strings.Contains(clean, "<iframe") || strings.Contains(clean, "onclick=") || strings.Contains(clean, "javascript:") {
+		t.Fatalf("sanitizeArticleHTML failed to strip dangerous HTML: %s", clean)
+	}
+	if !strings.Contains(clean, "<h2>Judul</h2>") || !strings.Contains(clean, `href="https://sardeka.my.id"`) {
+		t.Fatalf("sanitizeArticleHTML stripped safe HTML: %s", clean)
+	}
+
+	// 2. extractClientIP ignores spoofed X-Forwarded-For when not in trusted proxy mode
+	t.Setenv("VERCEL", "")
+	t.Setenv("TRUST_PROXY", "")
+	ipReq := httptest.NewRequest(http.MethodGet, "/", nil)
+	ipReq.RemoteAddr = "198.51.100.5:4321"
+	ipReq.Header.Set("X-Forwarded-For", "1.2.3.4")
+	if got := extractClientIP(ipReq); got != "198.51.100.5" {
+		t.Fatalf("expected RemoteAddr 198.51.100.5, got %s", got)
+	}
+
+	// 3. SSRF block on AdminExecuteDagangBotAI & secret masking for non-super_admin
+	h, st := newTestHandler(t)
+	pwHash, _ := auth.HashPassword("Pass12345")
+	editor, err := st.CreateUser(model.User{
+		Name:         "Editor",
+		Email:        "editor-sec@example.com",
+		PasswordHash: pwHash,
+		Role:         "editor",
+		Status:       "active",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser failed: %v", err)
+	}
+	editorJWT, _ := auth.SignToken(editor.ID, editor.Email, editor.Name, editor.Role)
+
+	_, _ = st.UpdateDagangBotConfig(model.DagangBotConfig{
+		DagangBotAPIKey:      "sk-super-secret-1234567890",
+		BlogAPIToken:         "dbot_live_abcdef123456",
+		DagangBotEndpointURL: "http://169.254.169.254/latest/meta-data",
+	})
+
+	getReq := httptest.NewRequest(http.MethodGet, "/api/admin/integrations/dagangbot", nil)
+	getReq.Header.Set("Authorization", "Bearer "+editorJWT)
+	getRR := httptest.NewRecorder()
+	h.AdminGetDagangBotIntegration(getRR, getReq)
+	if getRR.Code != http.StatusOK {
+		t.Fatalf("expected 200 for editor get integration, got %d", getRR.Code)
+	}
+	if strings.Contains(getRR.Body.String(), "sk-super-secret-1234567890") || strings.Contains(getRR.Body.String(), "dbot_live_abcdef123456") {
+		t.Fatalf("expected secrets to be masked for non-super_admin, got %s", getRR.Body.String())
+	}
+
+	ssrfReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/ai-execute", strings.NewReader(`{"task":"analyze_site","prompt":"test"}`))
+	ssrfReq.Header.Set("Authorization", "Bearer "+editorJWT)
+	ssrfRR := httptest.NewRecorder()
+	h.AdminExecuteDagangBotAI(ssrfRR, ssrfReq)
+	if ssrfRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 SSRF block on metadata IP, got %d (%s)", ssrfRR.Code, ssrfRR.Body.String())
+	}
+}
+
