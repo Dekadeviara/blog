@@ -178,7 +178,12 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   // Tab 3: Susun Funnel final line
   const [finalFunnelLine, setFinalFunnelLine] = useState('');
 
-  // Tab 4: Prompt Artikel options
+  // Tab 5: Upload JSON options
+  const [uploadCategory, setUploadCategory] = useState('auto');
+  const [overwriteDrafts, setOverwriteDrafts] = useState(false);
+  const [isDraggingJson, setIsDraggingJson] = useState(false);
+  const [uploadedFileNames, setUploadedFileNames] = useState<string[]>([]);
+  const [showRawJsonPaste, setShowRawJsonPaste] = useState(false);
   const [promptCategory, setPromptCategory] = useState('auto');
   const [promptTone, setPromptTone] = useState(
     'Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.'
@@ -470,6 +475,9 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
           startISO = parsed.toISOString();
         }
       }
+      const articlesToSend = parsedJsonPreview.items.map((item) =>
+        uploadCategory !== 'auto' ? { ...item, category: uploadCategory } : item
+      );
       const res = await fetch('/api/admin/integrations/dagangbot/import', {
         method: 'POST',
         headers: {
@@ -477,10 +485,11 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          articles: parsedJsonPreview.items,
+          articles: articlesToSend,
           mode: chosenMode,
           startAt: startISO,
           intervalHours: queueIntervalHours,
+          overwriteDrafts,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -1971,106 +1980,240 @@ Format output sebagai tabel markdown:
         );
       })()}
 
-      {/* TAB 5: UPLOAD JSON */}
-      {activeTab === 'upload' && (
-        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* TAB 5: UPLOAD JSON (LANGKAH 5 DARI 5) */}
+      {activeTab === 'upload' && (() => {
+        const handleJsonFiles = async (fileList: FileList | null) => {
+          if (!fileList || fileList.length === 0) return;
+          const files = Array.from(fileList).slice(0, 20);
+          const merged: unknown[] = [];
+          const names: string[] = [];
+          for (const f of files) {
+            try {
+              const txt = await f.text();
+              const cleaned = txt
+                .replace(/^```json\s*/i, '')
+                .replace(/^```\s*/i, '')
+                .replace(/```$/i, '')
+                .trim();
+              const parsed = JSON.parse(cleaned);
+              if (Array.isArray(parsed)) merged.push(...parsed);
+              else if (Array.isArray(parsed?.articles)) merged.push(...parsed.articles);
+              else if (parsed && typeof parsed === 'object') merged.push(parsed);
+              names.push(f.name);
+            } catch {
+              setError(`File "${f.name}" bukan JSON yang valid.`);
+            }
+          }
+          if (merged.length > 0) {
+            setRawJsonInput(JSON.stringify(merged, null, 2));
+            setUploadedFileNames(names);
+            onNotify?.(`${merged.length} artikel terbaca dari ${names.length} file JSON.`);
+          }
+        };
+
+        return (
+          <div className="space-y-5">
             <div>
-              <h2 className="text-base font-bold text-[#101828]">5. Upload / Paste JSON Artikel</h2>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+                LANGKAH 5 DARI 5
+              </div>
+              <h2 className="text-xl font-extrabold tracking-tight text-[#101828] mt-0.5">
+                Upload JSON
+              </h2>
               <p className="text-xs text-[#667085] mt-0.5">
-                Tempel JSON hasil AI atau pilih file <code>.json</code> untuk pratinjau dan impor sekaligus ke blog.
+                Impor file JSON hasil generator jika memakai chat AI manual.
               </p>
             </div>
-            <label className="min-h-[38px] px-3.5 py-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] hover:bg-slate-100 text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer">
-              <Upload className="w-3.5 h-3.5" />
-              <span>Pilih File .json</span>
-              <input
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    if (typeof reader.result === 'string') setRawJsonInput(reader.result);
-                  };
-                  reader.readAsText(file);
-                  e.target.value = '';
-                }}
-              />
-            </label>
-          </div>
 
-          <textarea
-            rows={8}
-            value={rawJsonInput}
-            onChange={(e) => setRawJsonInput(e.target.value)}
-            placeholder='[{"title": "Judul Artikel", "content": "<p>Isi artikel...</p>", "category": "Business Growth"}]'
-            className="w-full p-3.5 text-xs font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
-          />
-
-          {parsedJsonPreview.parseError && (
-            <p className="text-xs text-rose-600">{parsedJsonPreview.parseError}</p>
-          )}
-
-          {parsedJsonPreview.items.length > 0 && (
-            <div className="space-y-3 border-t border-[#EAECF0] pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs font-bold text-[#101828]">
-                  Pratinjau Siap Impor ({parsedJsonPreview.items.length} artikel)
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={importMode}
-                    onChange={(e) =>
-                      setImportMode(e.target.value as 'draft' | 'published' | 'scheduled')
-                    }
-                    className="min-h-[38px] px-3 py-1.5 text-xs border border-[#EAECF0] rounded-xl bg-white"
-                  >
-                    <option value="draft">Simpan sebagai Draf</option>
-                    <option value="published">Langsung Terbitkan</option>
-                    <option value="scheduled">Kirim ke Antrean Otomatis</option>
-                  </select>
-                  {importMode === 'scheduled' ? (
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('queue')}
-                      className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0044ff] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      Atur Jadwal di Antrean Otomatis <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={importing}
-                      onClick={() => void handleImportSubmit(importMode)}
-                      className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0044ff] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      {importing ? 'Mengimpor...' : `Impor ${parsedJsonPreview.items.length} Artikel`}
-                    </button>
-                  )}
-                </div>
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#101828]">Upload File JSON</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowRawJsonPaste((v) => !v)}
+                  className="text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                >
+                  {showRawJsonPaste ? 'Sembunyikan Editor JSON' : 'Atau Tempel Teks JSON Manual'}
+                </button>
               </div>
 
-              <div className="divide-y divide-[#EAECF0] border border-[#EAECF0] rounded-xl overflow-hidden">
-                {parsedJsonPreview.items.map((art, i) => (
-                  <div key={i} className="px-4 py-2.5 text-xs flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-[#101828] truncate">{art.title}</p>
-                      <p className="text-[11px] text-[#667085] truncate">
-                        Kategori: {art.category || 'Business Growth'}
-                        {art.focusKeyphrase ? ` • Keyphrase: ${art.focusKeyphrase}` : ''}
-                      </p>
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#344054]">File JSON</label>
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDraggingJson(true);
+                  }}
+                  onDragLeave={() => setIsDraggingJson(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDraggingJson(false);
+                    void handleJsonFiles(e.dataTransfer.files);
+                  }}
+                  className={`block cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
+                    isDraggingJson
+                      ? 'border-[#EA580C] bg-orange-50/50'
+                      : 'border-[#EAECF0] bg-[#F9FAFB] hover:border-slate-300'
+                  }`}
+                >
+                  <input
+                    type="file"
+                    multiple
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleJsonFiles(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                  <div className="flex flex-col items-center gap-1.5">
+                    <Upload className="w-5 h-5 text-[#667085]" />
+                    <div className="text-xs font-semibold text-[#101828]">
+                      Seret file JSON ke sini, atau{' '}
+                      <span className="text-[#EA580C] underline">pilih file</span>
                     </div>
+                    <p className="text-[11px] text-[#667085]">
+                      Satu file bisa berisi banyak artikel (format batch) atau satu artikel. Bisa memilih banyak file sekaligus (maksimal 20 file).
+                    </p>
+                    {uploadedFileNames.length > 0 && (
+                      <div className="mt-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
+                        File terpilih: {uploadedFileNames.join(', ')}
+                      </div>
+                    )}
                   </div>
-                ))}
+                </label>
               </div>
+
+              {(showRawJsonPaste || rawJsonInput.trim() !== '') && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-[#344054]">
+                    Isi JSON <span className="font-normal text-[#667085]">(dapat diedit langsung)</span>
+                  </label>
+                  <textarea
+                    rows={7}
+                    value={rawJsonInput}
+                    onChange={(e) => setRawJsonInput(e.target.value)}
+                    placeholder='[{"title": "Judul Artikel", "content": "<p>Isi artikel...</p>", "category": "Business Growth"}]'
+                    className="w-full p-3.5 text-xs font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                  />
+                </div>
+              )}
+
+              {parsedJsonPreview.parseError && (
+                <p className="text-xs text-rose-600">{parsedJsonPreview.parseError}</p>
+              )}
+
+              <div className="space-y-1.5 max-w-sm">
+                <label className="block text-xs font-semibold text-[#344054]">Kategori</label>
+                <select
+                  value={uploadCategory}
+                  onChange={(e) => setUploadCategory(e.target.value)}
+                  className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
+                >
+                  <option value="auto">— Dipilih AI sesuai isi artikel —</option>
+                  <option value="Business Growth">Business Growth</option>
+                  <option value="Design">Design</option>
+                  <option value="Product">Product</option>
+                  <option value="Development">Development</option>
+                  <option value="Customer Support">Customer Support</option>
+                  <option value="Leadership">Leadership</option>
+                  <option value="Management">Management</option>
+                  <option value="Interviews">Interviews</option>
+                </select>
+                <p className="text-[11px] text-[#667085]">
+                  Jika dipilih, semua artikel masuk ke kategori ini (mengabaikan kategori di JSON).
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#EAECF0] space-y-2.5">
+                <div className="text-xs font-bold text-[#101828]">Status artikel</div>
+                <div className="flex flex-wrap items-center gap-5 text-xs text-[#344054]">
+                  {[
+                    { id: 'draft' as const, label: 'Draft' },
+                    { id: 'scheduled' as const, label: 'Terjadwal' },
+                    { id: 'published' as const, label: 'Langsung terbit' },
+                  ].map((opt) => (
+                    <label key={opt.id} className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="uploadStatusMode"
+                        checked={importMode === opt.id}
+                        onChange={() => setImportMode(opt.id)}
+                        className="accent-[#EA580C]"
+                      />
+                      <span className="font-medium">{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#667085]">
+                  Artikel baru diterbitkan/dijadwalkan setelah proses impor selesai.
+                </p>
+              </div>
+
+              <label className="inline-flex items-center gap-2.5 text-xs text-[#344054] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={overwriteDrafts}
+                  onChange={(e) => setOverwriteDrafts(e.target.checked)}
+                  className="rounded border-slate-300 accent-[#EA580C]"
+                />
+                <span>
+                  Timpa draft yang sudah ada dengan judul/slug yang sama (artikel yang sudah terbit tidak pernah ditimpa)
+                </span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-3">
+                {importMode === 'scheduled' ? (
+                  <button
+                    type="button"
+                    disabled={parsedJsonPreview.items.length === 0}
+                    onClick={() => setActiveTab('queue')}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  >
+                    <CalendarClock className="w-4 h-4" />
+                    Atur Jadwal di Antrean Otomatis ({parsedJsonPreview.items.length})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={importing || parsedJsonPreview.items.length === 0}
+                    onClick={() => void handleImportSubmit(importMode)}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4" />
+                    {importing
+                      ? 'Mengimpor...'
+                      : parsedJsonPreview.items.length > 0
+                        ? `Import ${parsedJsonPreview.items.length} Artikel`
+                        : 'Import Artikel'}
+                  </button>
+                )}
+              </div>
+
+              {parsedJsonPreview.items.length > 0 && (
+                <div className="space-y-2 border-t border-[#EAECF0] pt-4">
+                  <div className="text-xs font-bold text-[#101828]">
+                    Pratinjau Siap Impor ({parsedJsonPreview.items.length} artikel)
+                  </div>
+                  <div className="divide-y divide-[#EAECF0] border border-[#EAECF0] rounded-xl overflow-hidden max-h-60 overflow-y-auto">
+                    {parsedJsonPreview.items.map((art, i) => (
+                      <div key={i} className="px-4 py-2.5 text-xs flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#101828] truncate">{art.title}</p>
+                          <p className="text-[11px] text-[#667085] truncate">
+                            Kategori: {uploadCategory !== 'auto' ? uploadCategory : art.category || 'Business Growth'}
+                            {art.focusKeyphrase ? ` • Keyphrase: ${art.focusKeyphrase}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        );
+      })()}
 
       {/* TAB 6: ANTREAN OTOMATIS */}
       {activeTab === 'queue' && (
