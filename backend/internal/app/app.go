@@ -103,7 +103,10 @@ func corsMiddleware(next http.Handler) http.Handler {
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' https://app.midtrans.com https://app.sandbox.midtrans.com https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.midtrans.com https://api.sandbox.midtrans.com https://app.midtrans.com https://app.sandbox.midtrans.com https://accounts.google.com https://oauth2.googleapis.com https://api.microlink.io; frame-src 'self' https://app.midtrans.com https://app.sandbox.midtrans.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://app.midtrans.com https://app.sandbox.midtrans.com; frame-ancestors 'self'")
 		}
 
-		if strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/api/uploads/") {
+		if strings.HasPrefix(r.URL.Path, "/api/") &&
+			!strings.HasPrefix(r.URL.Path, "/api/uploads/") &&
+			!strings.HasPrefix(r.URL.Path, "/api/sitemap") &&
+			r.URL.Path != "/api/robots.txt" {
 			w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate")
 			w.Header().Set("Pragma", "no-cache")
 			w.Header().Set("Expires", "0")
@@ -209,6 +212,7 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("POST /api/articles/{id}/preview-token", api.CreateArticlePreviewToken)
 	mux.HandleFunc("GET /api/articles/{id}/revisions", api.ListArticleRevisions)
 	mux.HandleFunc("GET /api/sitemap.xml", api.ServeSitemapXML)
+	mux.HandleFunc("GET /api/sitemap_index.xml", api.ServeSitemapXML)
 	mux.HandleFunc("GET /api/sitemap-pages.xml", api.ServeSitemapPagesXML)
 	mux.HandleFunc("GET /api/sitemap-legal.xml", api.ServeSitemapLegalXML)
 	mux.HandleFunc("GET /api/sitemap-authors.xml", api.ServeSitemapAuthorsXML)
@@ -216,6 +220,7 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("GET /api/sitemap.xsl", api.ServeSitemapXSL)
 	mux.HandleFunc("GET /api/robots.txt", api.ServeRobotsTxt)
 	mux.HandleFunc("GET /sitemap.xml", api.ServeSitemapXML)
+	mux.HandleFunc("GET /sitemap_index.xml", api.ServeSitemapXML)
 	mux.HandleFunc("GET /sitemap-pages.xml", api.ServeSitemapPagesXML)
 	mux.HandleFunc("GET /sitemap-legal.xml", api.ServeSitemapLegalXML)
 	mux.HandleFunc("GET /sitemap-authors.xml", api.ServeSitemapAuthorsXML)
@@ -424,6 +429,12 @@ func NewHandler(serveSPA bool) http.Handler {
 	}
 
 	rootHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sitemap.xml/" {
+			r2 := r.Clone(r.Context())
+			r2.URL.Path = "/sitemap.xml"
+			mux.ServeHTTP(w, r2)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, "/sitemap-posts-") && strings.HasSuffix(r.URL.Path, ".xml") {
 			page := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/sitemap-posts-"), ".xml")
 			r2 := r.Clone(r.Context())

@@ -39,6 +39,14 @@
       "destination": "/api/index.go"
     },
     {
+      "source": "/sitemap.xml/",
+      "destination": "/api/index.go"
+    },
+    {
+      "source": "/sitemap_index.xml",
+      "destination": "/api/index.go"
+    },
+    {
       "source": "/sitemap-pages.xml",
       "destination": "/api/index.go"
     },

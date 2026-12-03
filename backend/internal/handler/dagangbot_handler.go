@@ -599,6 +599,7 @@ func (h *APIHandler) DagangBotCreateArticle(w http.ResponseWriter, r *http.Reque
 	if created.Status == "published" {
 		h.notifySubscribersNewArticle(r.Context(), created)
 	}
+	invalidateSitemapCache(h.store)
 
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,

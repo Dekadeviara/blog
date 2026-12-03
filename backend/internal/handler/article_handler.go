@@ -472,6 +472,8 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 		)
 	}
 
+	invalidateSitemapCache(h.store)
+
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"data":    created,
@@ -615,6 +617,8 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 		)
 	}
 
+	invalidateSitemapCache(h.store)
+
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    updated,
@@ -648,6 +652,7 @@ func (h *APIHandler) DeleteMyArticle(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
+	invalidateSitemapCache(h.store)
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
 }
 
@@ -1461,6 +1466,7 @@ func (h *APIHandler) AdminReviewArticle(w http.ResponseWriter, r *http.Request) 
 			"/dashboard/artikel",
 		)
 	}
+	invalidateSitemapCache(h.store)
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    updated,
@@ -1523,6 +1529,7 @@ func (h *APIHandler) AdminUpdateArticle(w http.ResponseWriter, r *http.Request) 
 		EditedByName: admin.Name,
 		Note:         "Pembaruan editorial",
 	})
+	invalidateSitemapCache(h.store)
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    updated,
@@ -1538,6 +1545,7 @@ func (h *APIHandler) AdminDeleteArticle(w http.ResponseWriter, r *http.Request) 
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
+	invalidateSitemapCache(h.store)
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{"success": true})
 }
 

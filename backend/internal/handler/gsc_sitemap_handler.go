@@ -6,15 +6,20 @@ import (
 	"encoding/xml"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"blog-backend/internal/service"
+	"blog-backend/internal/store"
 )
 
-const maxURLsPerSitemap = 50000
+const (
+	maxURLsPerSitemap = 50000
+	sitemapCacheTTL   = 2 * time.Minute
+)
 
 type xmlSitemapURL struct {
 	Loc     string `xml:"loc"`
@@ -53,6 +58,8 @@ var publicLegalPageSlugs = []string{
 }
 
 type sitemapSnapshot struct {
+	Origin             string
+	Store              store.Store
 	IndexXML           []byte
 	PagesXML           []byte
 	LegalXML           []byte
@@ -76,6 +83,7 @@ type gscRuntimeState struct {
 
 var (
 	sitemapCacheMu sync.RWMutex
+	sitemapGenMu   sync.Mutex
 	sitemapCache   = sitemapSnapshot{
 		PostsXML:           map[int][]byte{},
 		RegenerationStatus: "idle",
@@ -86,6 +94,17 @@ var (
 		ConnectionStatus: "not_checked",
 	}
 )
+
+func invalidateSitemapCache(targetStore store.Store) {
+	sitemapCacheMu.Lock()
+	if targetStore == nil || sitemapCache.Store == targetStore {
+		sitemapCache = sitemapSnapshot{
+			PostsXML:           map[int][]byte{},
+			RegenerationStatus: "idle",
+		}
+	}
+	sitemapCacheMu.Unlock()
+}
 
 func encodeXMLValidated(v interface{}) ([]byte, error) {
 	var buf bytes.Buffer
@@ -169,7 +188,7 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 		}
 		authorSeen[strings.ToLower(ident)] = true
 		authorURLs = append(authorURLs, xmlSitemapURL{
-			Loc: fmt.Sprintf("%s/u/%s", origin, strings.ReplaceAll(ident, " ", "%20")),
+			Loc: fmt.Sprintf("%s/u/%s", origin, url.PathEscape(ident)),
 		})
 	}
 	authorsXML, err := encodeXMLValidated(xmlSitemapURLSet{
@@ -261,6 +280,8 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 
 	now := time.Now().UTC()
 	next := sitemapSnapshot{
+		Origin:             origin,
+		Store:              h.store,
 		IndexXML:           indexXML,
 		PagesXML:           pagesXML,
 		LegalXML:           legalXML,
@@ -279,86 +300,113 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 	return next, nil
 }
 
+func isSitemapCacheFreshLocked(origin string, st store.Store) bool {
+	return sitemapCache.Store == st &&
+		sitemapCache.Origin == origin &&
+		sitemapCache.LastRegeneratedAt != nil &&
+		time.Since(*sitemapCache.LastRegeneratedAt) < sitemapCacheTTL &&
+		len(sitemapCache.IndexXML) > 0
+}
+
+func (h *APIHandler) getOrRegenerateSitemapsForOrigin(origin string) (sitemapSnapshot, error) {
+	sitemapCacheMu.RLock()
+	if isSitemapCacheFreshLocked(origin, h.store) {
+		snap := sitemapCache
+		sitemapCacheMu.RUnlock()
+		return snap, nil
+	}
+	sitemapCacheMu.RUnlock()
+
+	sitemapGenMu.Lock()
+	defer sitemapGenMu.Unlock()
+
+	sitemapCacheMu.RLock()
+	if isSitemapCacheFreshLocked(origin, h.store) {
+		snap := sitemapCache
+		sitemapCacheMu.RUnlock()
+		return snap, nil
+	}
+	sitemapCacheMu.RUnlock()
+
+	return h.regenerateSitemapsForOrigin(origin)
+}
+
+func writeSitemapXMLResponse(w http.ResponseWriter, r *http.Request, payload []byte) {
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=600")
+	w.Header().Set("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(payload)
+	}
+}
+
 func (h *APIHandler) ServeSitemapXML(w http.ResponseWriter, r *http.Request) {
 	origin := requestOrigin(r)
-	snap, err := h.regenerateSitemapsForOrigin(origin)
+	snap, err := h.getOrRegenerateSitemapsForOrigin(origin)
 	if err != nil {
 		sitemapCacheMu.RLock()
 		fallback := sitemapCache.IndexXML
 		sitemapCacheMu.RUnlock()
 		if len(fallback) > 0 {
-			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write(fallback)
+			writeSitemapXMLResponse(w, r, fallback)
 			return
 		}
 		http.Error(w, "Gagal membuat sitemap index", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(snap.IndexXML)
+	writeSitemapXMLResponse(w, r, snap.IndexXML)
 }
 
 func (h *APIHandler) ServeSitemapPagesXML(w http.ResponseWriter, r *http.Request) {
 	origin := requestOrigin(r)
-	snap, err := h.regenerateSitemapsForOrigin(origin)
+	snap, err := h.getOrRegenerateSitemapsForOrigin(origin)
 	if err != nil {
 		sitemapCacheMu.RLock()
 		fallback := sitemapCache.PagesXML
 		sitemapCacheMu.RUnlock()
 		if len(fallback) > 0 {
-			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-			_, _ = w.Write(fallback)
+			writeSitemapXMLResponse(w, r, fallback)
 			return
 		}
 		http.Error(w, "Gagal membuat sitemap halaman", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	_, _ = w.Write(snap.PagesXML)
+	writeSitemapXMLResponse(w, r, snap.PagesXML)
 }
 
 func (h *APIHandler) ServeSitemapLegalXML(w http.ResponseWriter, r *http.Request) {
 	origin := requestOrigin(r)
-	snap, err := h.regenerateSitemapsForOrigin(origin)
+	snap, err := h.getOrRegenerateSitemapsForOrigin(origin)
 	if err != nil {
 		sitemapCacheMu.RLock()
 		fallback := sitemapCache.LegalXML
 		sitemapCacheMu.RUnlock()
 		if len(fallback) > 0 {
-			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-			_, _ = w.Write(fallback)
+			writeSitemapXMLResponse(w, r, fallback)
 			return
 		}
 		http.Error(w, "Gagal membuat sitemap legal", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	_, _ = w.Write(snap.LegalXML)
+	writeSitemapXMLResponse(w, r, snap.LegalXML)
 }
 
 func (h *APIHandler) ServeSitemapAuthorsXML(w http.ResponseWriter, r *http.Request) {
 	origin := requestOrigin(r)
-	snap, err := h.regenerateSitemapsForOrigin(origin)
+	snap, err := h.getOrRegenerateSitemapsForOrigin(origin)
 	if err != nil {
 		sitemapCacheMu.RLock()
 		fallback := sitemapCache.AuthorsXML
 		sitemapCacheMu.RUnlock()
 		if len(fallback) > 0 {
-			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-			_, _ = w.Write(fallback)
+			writeSitemapXMLResponse(w, r, fallback)
 			return
 		}
 		http.Error(w, "Gagal membuat sitemap penulis", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	_, _ = w.Write(snap.AuthorsXML)
+	writeSitemapXMLResponse(w, r, snap.AuthorsXML)
 }
 
 func (h *APIHandler) ServeSitemapXSL(w http.ResponseWriter, r *http.Request) {
@@ -477,14 +525,13 @@ func (h *APIHandler) ServeSitemapPostsXML(w http.ResponseWriter, r *http.Request
 	}
 
 	origin := requestOrigin(r)
-	snap, err := h.regenerateSitemapsForOrigin(origin)
+	snap, err := h.getOrRegenerateSitemapsForOrigin(origin)
 	if err != nil {
 		sitemapCacheMu.RLock()
 		fallback := sitemapCache.PostsXML[pageNum]
 		sitemapCacheMu.RUnlock()
 		if len(fallback) > 0 {
-			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-			_, _ = w.Write(fallback)
+			writeSitemapXMLResponse(w, r, fallback)
 			return
 		}
 		http.Error(w, "Gagal membuat sitemap artikel", http.StatusInternalServerError)
@@ -496,20 +543,22 @@ func (h *APIHandler) ServeSitemapPostsXML(w http.ResponseWriter, r *http.Request
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	_, _ = w.Write(chunk)
+	writeSitemapXMLResponse(w, r, chunk)
 }
 
 func (h *APIHandler) ServeRobotsTxt(w http.ResponseWriter, r *http.Request) {
 	origin := requestOrigin(r)
 	body := fmt.Sprintf(
-		"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /super-admin\nDisallow: /api/\n\nSitemap: %s/sitemap.xml\n",
+		"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /super-admin\nDisallow: /dashboard\nDisallow: /api/\n\nSitemap: %s/sitemap.xml\n",
 		strings.TrimRight(origin, "/"),
 	)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=3600")
-	_, _ = w.Write([]byte(body))
+	w.Header().Set("Cache-Control", "public, max-age=3600, s-maxage=3600")
+	w.Header().Set("CDN-Cache-Control", "public, s-maxage=3600")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write([]byte(body))
+	}
 }
 
 func (h *APIHandler) loadPersistedGSCState() gscRuntimeState {
