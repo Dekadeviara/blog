@@ -117,7 +117,7 @@ func matchesServeTarget(ad model.AdBanner, category, slug string) bool {
 	return true
 }
 
-func selectAdByRotationMode(candidates []model.AdBanner, mode string) *model.AdBanner {
+func selectAdByRotationMode(candidates []model.AdBanner, mode string, preferredCategories ...string) *model.AdBanner {
 	if len(candidates) == 0 {
 		return nil
 	}
@@ -129,6 +129,56 @@ func selectAdByRotationMode(candidates []model.AdBanner, mode string) *model.AdB
 	switch store.NormalizeAdRotationMode(mode) {
 	case "random":
 		cp := candidates[rand.Intn(len(candidates))]
+		return &cp
+
+	case "smart_interest":
+		prefMap := make(map[string]int)
+		for idx, cat := range preferredCategories {
+			clean := strings.ToLower(strings.TrimSpace(cat))
+			if clean != "" {
+				if _, exists := prefMap[clean]; !exists {
+					// Top interest gets highest boost (4x, then 3x, then 2x)
+					boost := 4 - idx
+					if boost < 2 {
+						boost = 2
+					}
+					prefMap[clean] = boost
+				}
+			}
+		}
+		totalWeight := 0
+		weights := make([]int, len(candidates))
+		for i, ad := range candidates {
+			w := ad.Weight
+			if w < 1 {
+				w = 1
+			}
+			target := strings.ToLower(strings.TrimSpace(ad.TargetCategory))
+			if target != "" {
+				if boost, ok := prefMap[target]; ok {
+					w = w * boost
+				} else {
+					// Non-matching category still keeps minimum fallback weight (1)
+					w = 1
+				}
+			}
+			weights[i] = w
+			totalWeight += w
+		}
+		if totalWeight <= 0 {
+			cp := candidates[rand.Intn(len(candidates))]
+			return &cp
+		}
+		r := rand.Intn(totalWeight) + 1
+		acc := 0
+		for i, ad := range candidates {
+			acc += weights[i]
+			if r <= acc {
+				cp := ad
+				return &cp
+			}
+		}
+		cp := candidates[0]
 		return &cp
 
 	case "capped":
@@ -287,6 +337,24 @@ func (h *APIHandler) ServeAd(w http.ResponseWriter, r *http.Request) {
 	mode, _ := h.store.GetAdRotationMode()
 	mode = store.NormalizeAdRotationMode(mode)
 
+	// Gather user's preferred categories from query param + persisted profile/visitor interests + current category
+	preferredCategories := make([]string, 0, 6)
+	if qInt := strings.TrimSpace(r.URL.Query().Get("interestCategories")); qInt != "" {
+		for _, part := range strings.Split(qInt, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				preferredCategories = append(preferredCategories, p)
+			}
+		}
+	}
+	if actorKey := h.resolveInterestActorKey(r); actorKey != "" {
+		if dbTop, err := h.store.GetTopCategoryInterests(actorKey, 3); err == nil {
+			preferredCategories = append(preferredCategories, dbTop...)
+		}
+	}
+	if category != "" {
+		preferredCategories = append(preferredCategories, category)
+	}
+
 	now := time.Now()
 	candidates := make([]model.AdBanner, 0)
 	resolvedPlacements := make(map[string]string)
@@ -302,7 +370,10 @@ func (h *APIHandler) ServeAd(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			continue
 		}
-		if !matchesServeTarget(ad, category, slug) {
+		if mode != "smart_interest" && !matchesServeTarget(ad, category, slug) {
+			continue
+		}
+		if mode == "smart_interest" && len(ad.TargetArticleSlugs) > 0 && !matchesServeTarget(ad, category, slug) {
 			continue
 		}
 		candidates = append(candidates, ad)
@@ -347,7 +418,7 @@ func (h *APIHandler) ServeAd(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	selected := selectAdByRotationMode(candidates, mode)
+	selected := selectAdByRotationMode(candidates, mode, preferredCategories...)
 	if selected == nil {
 		h.writeJSON(w, http.StatusOK, map[string]interface{}{
 			"success":   true,
@@ -374,6 +445,52 @@ func (h *APIHandler) ServeAd(w http.ResponseWriter, r *http.Request) {
 		"mode":      mode,
 		"placement": placement,
 		"data":      selected,
+	})
+}
+
+func (h *APIHandler) resolveInterestActorKey(r *http.Request) string {
+	if u, _, _ := h.extractUser(r); u != nil && u.ID != "" {
+		return "user:" + u.ID
+	}
+	if vid := strings.TrimSpace(r.Header.Get("X-Visitor-Id")); vid != "" {
+		return "visitor:" + vid
+	}
+	if ip := strings.TrimSpace(extractClientIP(r)); ip != "" {
+		return "ip:" + ip
+	}
+	return ""
+}
+
+func (h *APIHandler) TrackCategoryInterest(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Category string `json:"category"`
+		Weight   int    `json:"weight"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Payload minat kategori tidak valid"})
+		return
+	}
+	cat := strings.TrimSpace(req.Category)
+	if cat == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "category wajib diisi"})
+		return
+	}
+	actorKey := h.resolveInterestActorKey(r)
+	if actorKey != "" {
+		_ = h.store.RecordCategoryInterest(actorKey, cat, req.Weight)
+	}
+	top, _ := h.store.GetTopCategoryInterests(actorKey, 5)
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success":       true,
+		"topCategories": top,
+	})
+}
+
+func (h *APIHandler) GetMyCategoryInterests(w http.ResponseWriter, r *http.Request) {
+	actorKey := h.resolveInterestActorKey(r)
+	top, _ := h.store.GetTopCategoryInterests(actorKey, 5)
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"topCategories": top,
 	})
 }
 

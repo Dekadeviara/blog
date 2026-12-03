@@ -14,6 +14,10 @@ import {
   injectHeadingIDsAndExtractToC,
   slugifyHeading,
 } from '../utils/seoAnalyzer';
+import {
+  getTopInterestCategories,
+  recordCategoryInterest,
+} from '../utils/interestTracker';
 import { 
   Calendar, 
   Clock, 
@@ -82,6 +86,13 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     setLiked(Boolean(article.likedByMe));
     setLikeCount(article.likes || 0);
   }, [article.id, article.likedByMe, article.likes]);
+
+  // Catat minat kategori pembaca saat membuka artikel
+  useEffect(() => {
+    if (!article.category) return;
+    const visitorId = localStorage.getItem('polindra_visitor_id') || '';
+    recordCategoryInterest(article.category, 1, { authToken, visitorId });
+  }, [article.id, article.category, authToken]);
 
   // Catat valid view untuk bagi hasil penulis setelah Member Premium membaca artikel berbayar selama 5 detik
   useEffect(() => {
@@ -583,9 +594,10 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
     });
   };
 
-  // 3 Related Articles for sidebar (prioritize same category & unread articles first)
+  // 3 Related Articles for sidebar (prioritize unread, same category, & reader's top interests)
   const relatedArticles = useMemo(() => {
     const readSet = new Set(readSlugs);
+    const topInterests = getTopInterestCategories(3).map((c) => c.toLowerCase());
     const candidates = allArticles.filter(
       (a) => a.id !== article.id && a.slug !== article.slug && (!a.status || a.status === 'published')
     );
@@ -597,6 +609,9 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
         const aSameCat = a.category === article.category ? 1 : 0;
         const bSameCat = b.category === article.category ? 1 : 0;
         if (aSameCat !== bSameCat) return bSameCat - aSameCat;
+        const aInt = topInterests.includes((a.category || '').toLowerCase()) ? 1 : 0;
+        const bInt = topInterests.includes((b.category || '').toLowerCase()) ? 1 : 0;
+        if (aInt !== bInt) return bInt - aInt;
         return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
       })
       .slice(0, 3);

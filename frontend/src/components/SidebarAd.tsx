@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ExternalLink, ShieldCheck } from 'lucide-react';
 import type { AdBanner } from '../types';
+import { getTopInterestCategories } from '../utils/interestTracker';
 
 interface SidebarAdProps {
   category?: string;
@@ -31,6 +32,8 @@ export const SidebarAd: React.FC<SidebarAdProps> = ({
     if (category) params.set('category', category);
     if (articleSlug) params.set('slug', articleSlug);
     if (excludeId) params.set('excludeId', excludeId);
+    const interests = getTopInterestCategories(3);
+    if (interests.length > 0) params.set('interestCategories', interests.join(','));
 
     fetch(`/api/ads/serve?${params.toString()}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject()))

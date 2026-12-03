@@ -324,7 +324,7 @@ export type AdPlacement =
   | 'in-article'
   | 'sidebar';
 
-export type AdRotationMode = 'random' | 'weighted' | 'capped';
+export type AdRotationMode = 'random' | 'weighted' | 'capped' | 'smart_interest';
 
 export type AdAlignment = 'left' | 'center' | 'right';
 export type AdFrequency =

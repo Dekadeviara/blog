@@ -243,6 +243,8 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("GET /api/ads/packages", api.GetPublicSponsorPackages)
 	mux.HandleFunc("GET /api/ads/preview-link", api.PreviewAdLink)
 	mux.HandleFunc("GET /api/ads/serve", api.ServeAd)
+	mux.HandleFunc("POST /api/interests/track", api.TrackCategoryInterest)
+	mux.HandleFunc("GET /api/interests/me", api.GetMyCategoryInterests)
 	mux.HandleFunc("GET /api/ads/report/{token}", api.GetSponsorAdReport)
 	mux.HandleFunc("POST /api/ads/recover", api.RecoverSponsorAds)
 	mux.HandleFunc("GET /api/hero-settings", api.GetHeroSettings)

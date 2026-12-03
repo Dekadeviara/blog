@@ -170,6 +170,14 @@ func (ps *PostgresStore) migrate() error {
 		updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 	);
 
+	CREATE TABLE IF NOT EXISTS user_interests (
+		actor_key VARCHAR(128) NOT NULL,
+		category VARCHAR(120) NOT NULL,
+		score INTEGER NOT NULL DEFAULT 0,
+		updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+		PRIMARY KEY (actor_key, category)
+	);
+
 	CREATE TABLE IF NOT EXISTS subscribers (
 		id VARCHAR(64) PRIMARY KEY,
 		email VARCHAR(160) UNIQUE NOT NULL,

@@ -154,3 +154,51 @@ func (ps *PostgresStore) SaveGSCStateJSON(payload []byte) error {
 	`, string(payload))
 	return err
 }
+
+func (ps *PostgresStore) RecordCategoryInterest(actorKey, category string, delta int) error {
+	actorKey = strings.TrimSpace(actorKey)
+	category = strings.TrimSpace(category)
+	if actorKey == "" || category == "" {
+		return nil
+	}
+	if delta < 1 {
+		delta = 1
+	}
+	_, err := ps.db.Exec(`
+		INSERT INTO user_interests (actor_key, category, score, updated_at)
+		VALUES ($1, $2, $3, NOW())
+		ON CONFLICT (actor_key, category)
+		DO UPDATE SET score = user_interests.score + EXCLUDED.score, updated_at = NOW()
+	`, actorKey, category, delta)
+	return err
+}
+
+func (ps *PostgresStore) GetTopCategoryInterests(actorKey string, limit int) ([]string, error) {
+	actorKey = strings.TrimSpace(actorKey)
+	if actorKey == "" {
+		return []string{}, nil
+	}
+	if limit <= 0 {
+		limit = 3
+	}
+	rows, err := ps.db.Query(`
+		SELECT category
+		FROM user_interests
+		WHERE actor_key = $1
+		ORDER BY score DESC, updated_at DESC
+		LIMIT $2
+	`, actorKey, limit)
+	if err != nil {
+		return []string{}, err
+	}
+	defer rows.Close()
+
+	out := []string{}
+	for rows.Next() {
+		var cat string
+		if err := rows.Scan(&cat); err == nil && cat != "" {
+			out = append(out, cat)
+		}
+	}
+	return out, nil
+}

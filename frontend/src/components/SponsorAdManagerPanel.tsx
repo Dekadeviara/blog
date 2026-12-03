@@ -7,6 +7,7 @@ import {
   Shuffle,
   Award,
   Gauge,
+  Sparkles,
   AlertCircle,
   Eye,
   EyeOff,
@@ -489,7 +490,7 @@ export const SponsorAdManagerPanel: React.FC<SponsorAdManagerPanelProps> = ({
             <h3 className="text-sm font-bold text-[#101828]">
               Engine Mode Rotasi Iklan (`/api/ads/serve`)
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 {
                   mode: 'random' as AdRotationMode,
@@ -508,6 +509,12 @@ export const SponsorAdManagerPanel: React.FC<SponsorAdManagerPanelProps> = ({
                   title: 'Mode C: Impression-Capped',
                   desc: 'Prioritas ke iklan yang sisa kuota views-nya masih tinggi.',
                   icon: Gauge,
+                },
+                {
+                  mode: 'smart_interest' as AdRotationMode,
+                  title: 'Mode D: Smart Interest',
+                  desc: 'Prioritas iklan sesuai minat kategori pembaca; fallback otomatis saat iklan sedikit.',
+                  icon: Sparkles,
                 },
               ].map((opt) => {
                 const Icon = opt.icon;

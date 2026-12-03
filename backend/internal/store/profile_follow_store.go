@@ -255,3 +255,75 @@ func (fs *FileStore) SaveGSCStateJSON(payload []byte) error {
 	p := filepath.Join(filepath.Dir(fs.filePath), "gsc_state.json")
 	return os.WriteFile(p, payload, 0o644)
 }
+
+func (fs *FileStore) RecordCategoryInterest(actorKey, category string, delta int) error {
+	actorKey = strings.TrimSpace(actorKey)
+	category = strings.TrimSpace(category)
+	if actorKey == "" || category == "" {
+		return nil
+	}
+	if delta < 1 {
+		delta = 1
+	}
+
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+
+	p := filepath.Join(filepath.Dir(fs.filePath), "user_interests.json")
+	data := map[string]map[string]int{}
+	if b, err := os.ReadFile(p); err == nil {
+		_ = json.Unmarshal(b, &data)
+	}
+	if data[actorKey] == nil {
+		data[actorKey] = map[string]int{}
+	}
+	data[actorKey][category] += delta
+	out, err := json.MarshalIndent(data, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(p, out, 0o644)
+}
+
+func (fs *FileStore) GetTopCategoryInterests(actorKey string, limit int) ([]string, error) {
+	actorKey = strings.TrimSpace(actorKey)
+	if actorKey == "" {
+		return []string{}, nil
+	}
+	if limit <= 0 {
+		limit = 3
+	}
+
+	fs.mu.RLock()
+	defer fs.mu.RUnlock()
+
+	p := filepath.Join(filepath.Dir(fs.filePath), "user_interests.json")
+	data := map[string]map[string]int{}
+	if b, err := os.ReadFile(p); err == nil {
+		_ = json.Unmarshal(b, &data)
+	}
+	scores := data[actorKey]
+	if len(scores) == 0 {
+		return []string{}, nil
+	}
+	type kv struct {
+		cat   string
+		score int
+	}
+	list := make([]kv, 0, len(scores))
+	for c, s := range scores {
+		list = append(list, kv{cat: c, score: s})
+	}
+	for i := 0; i < len(list); i++ {
+		for j := i + 1; j < len(list); j++ {
+			if list[j].score > list[i].score {
+				list[i], list[j] = list[j], list[i]
+			}
+		}
+	}
+	out := make([]string, 0, limit)
+	for i := 0; i < len(list) && i < limit; i++ {
+		out = append(out, list[i].cat)
+	}
+	return out, nil
+}

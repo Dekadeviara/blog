@@ -169,6 +169,9 @@ type Store interface {
 
 	GetGSCStateJSON() ([]byte, error)
 	SaveGSCStateJSON(payload []byte) error
+
+	RecordCategoryInterest(actorKey, category string, delta int) error
+	GetTopCategoryInterests(actorKey string, limit int) ([]string, error)
 }
 
 type userRecord struct {
@@ -297,6 +300,8 @@ func NormalizeAdRotationMode(mode string) string {
 		return "random"
 	case "capped", "c":
 		return "capped"
+	case "smart_interest", "smart", "d":
+		return "smart_interest"
 	default:
 		return "weighted"
 	}

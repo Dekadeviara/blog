@@ -29,6 +29,7 @@ import { ProfilePage } from './components/ProfilePage';
 import { PublicProfilePage } from './components/PublicProfilePage';
 import { InteractiveSitemapPage } from './components/InteractiveSitemapPage';
 import { ReadingQuotaBadge } from './components/ReadingQuotaBadge';
+import { syncInterestsFromServer } from './utils/interestTracker';
 import {
   ShortcutPromptBanner,
   shouldSuppressShortcutPrompt,
@@ -593,6 +594,7 @@ function AppContent({
     setCurrentUser(user);
     localStorage.setItem(TOKEN_STORAGE_KEY, token);
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    void syncInterestsFromServer(token);
     if (isNewGoogleUser && user.hasPassword === false) {
       setSetPasswordModalOpen(true);
     }
