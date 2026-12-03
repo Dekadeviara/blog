@@ -691,26 +691,116 @@ function AppContent({
 
   useEffect(() => {
     const suffix = siteCMS.brand.titleSuffix || `— ${siteCMS.brand.siteName}`;
+    const defaultTitle = `${siteCMS.brand.siteName} — ${siteCMS.brand.siteTagline}`;
+    const defaultDesc =
+      siteCMS.footer.description ||
+      'Kanal berita, riset teknologi, produk digital, dan tulisan kurasi redaksi serta kontributor di ADT Blog (sardeka.my.id).';
+    const siteOrigin = 'https://www.sardeka.my.id';
+    const siteJsonLdId = 'site-seo-jsonld';
+
+    const upsertMeta = (attr: 'name' | 'property', key: string, content: string) => {
+      let el = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    };
+
+    if (activeArticle) {
+      document.title = activeArticle.seo?.seoTitle || `${activeArticle.title} ${suffix}`;
+      document.getElementById(siteJsonLdId)?.remove();
+      return;
+    }
+
+    let pageTitle = defaultTitle;
+    let pageDesc = defaultDesc;
+    let shouldNoIndex = false;
+    let canonicalUrl = `${siteOrigin}/`;
+
     if (currentRoute.startsWith('/login')) {
-      document.title = `Log In ${suffix}`;
+      pageTitle = `Log In ${suffix}`;
+      shouldNoIndex = true;
     } else if (currentRoute.startsWith('/register')) {
-      document.title = `Register ${suffix}`;
+      pageTitle = `Register ${suffix}`;
+      shouldNoIndex = true;
     } else if (currentRoute.startsWith('/super-admin')) {
-      document.title = `Super Admin Panel ${suffix}`;
+      pageTitle = `Super Admin Panel ${suffix}`;
+      shouldNoIndex = true;
     } else if (currentRoute.startsWith('/admin')) {
-      document.title = `Admin Panel ${suffix}`;
+      pageTitle = `Admin Panel ${suffix}`;
+      shouldNoIndex = true;
     } else if (currentRoute.startsWith('/dashboard') || currentRoute.startsWith('/reader')) {
-      document.title = `${siteCMS.navbar.dashboardLabel || 'Dashboard'} ${suffix}`;
+      pageTitle = `${siteCMS.navbar.dashboardLabel || 'Dashboard'} ${suffix}`;
+      shouldNoIndex = true;
     } else if (currentRoute.startsWith('/write')) {
-      document.title = `${siteCMS.navbar.writeLabel || 'Tulis Artikel'} ${suffix}`;
+      pageTitle = `${siteCMS.navbar.writeLabel || 'Tulis Artikel'} ${suffix}`;
+      shouldNoIndex = true;
+    } else if (currentRoute.startsWith('/profile')) {
+      pageTitle = `Profil Saya ${suffix}`;
+      shouldNoIndex = true;
+    } else if (currentRoute.startsWith('/peta-situs')) {
+      pageTitle = `Peta Situs ${suffix}`;
+      pageDesc = `Direktori halaman dan indeks artikel publik ${siteCMS.brand.siteName}.`;
+      canonicalUrl = `${siteOrigin}/peta-situs`;
+    } else if (currentRoute.startsWith('/u/')) {
+      const cleanRoute = currentRoute.split('?')[0];
+      pageTitle = `Profil Penulis ${suffix}`;
+      canonicalUrl = `${siteOrigin}${cleanRoute}`;
     } else if (currentRoute.startsWith('/halaman/')) {
       const slug = currentRoute.replace('/halaman/', '').split('/')[0];
       const page = siteCMS.infoPages?.[slug] || INFO_PAGES[slug];
-      document.title = `${page ? page.title : 'Halaman'} ${suffix}`;
-    } else if (activeArticle) {
-      document.title = `${activeArticle.title} ${suffix}`;
+      pageTitle = `${page ? page.title : 'Halaman'} ${suffix}`;
+      pageDesc = page?.subtitle || defaultDesc;
+      canonicalUrl = `${siteOrigin}/halaman/${slug}`;
     } else {
-      document.title = `${siteCMS.brand.siteName} — ${siteCMS.brand.siteTagline}`;
+      pageTitle = defaultTitle;
+      canonicalUrl = `${siteOrigin}/`;
+    }
+
+    document.title = pageTitle;
+    upsertMeta('name', 'description', pageDesc);
+    upsertMeta('name', 'robots', shouldNoIndex ? 'noindex, nofollow' : 'index, follow');
+    upsertMeta('property', 'og:site_name', siteCMS.brand.siteName);
+    upsertMeta('property', 'og:type', 'website');
+    upsertMeta('property', 'og:title', pageTitle);
+    upsertMeta('property', 'og:description', pageDesc);
+    upsertMeta('property', 'og:url', canonicalUrl);
+    upsertMeta('property', 'og:image', `${siteOrigin}/adt-icon-512.png`);
+
+    let canonicalEl = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (shouldNoIndex) {
+      canonicalEl?.remove();
+    } else {
+      if (!canonicalEl) {
+        canonicalEl = document.createElement('link');
+        canonicalEl.setAttribute('rel', 'canonical');
+        document.head.appendChild(canonicalEl);
+      }
+      canonicalEl.setAttribute('href', canonicalUrl);
+    }
+
+    const isHomepage =
+      canonicalUrl === `${siteOrigin}/` && !shouldNoIndex && !currentRoute.startsWith('/halaman/') && !currentRoute.startsWith('/peta-situs') && !currentRoute.startsWith('/u/');
+    if (isHomepage) {
+      let ldEl = document.getElementById(siteJsonLdId) as HTMLScriptElement | null;
+      if (!ldEl) {
+        ldEl = document.createElement('script');
+        ldEl.id = siteJsonLdId;
+        ldEl.type = 'application/ld+json';
+        document.head.appendChild(ldEl);
+      }
+      ldEl.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: siteCMS.brand.siteName,
+        alternateName: 'sardeka.my.id',
+        description: pageDesc,
+        url: `${siteOrigin}/`,
+      });
+    } else {
+      document.getElementById(siteJsonLdId)?.remove();
     }
   }, [currentRoute, activeArticle, siteCMS]);
 
