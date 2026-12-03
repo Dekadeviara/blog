@@ -140,6 +140,17 @@ func TestScheduledPublishingAndSitemapAndRedirects(t *testing.T) {
 		t.Fatalf("unexpected robots.txt: %d %s", robotsRec.Code, robotsRec.Body.String())
 	}
 
+	// Spoofed Host / X-Forwarded-Host / X-Forwarded-Proto must never poison sitemap URLs
+	spoofReq := httptest.NewRequest(http.MethodGet, "/api/sitemap.xml", nil)
+	spoofReq.Host = "evil.attacker.test"
+	spoofReq.Header.Set("X-Forwarded-Host", "evil.attacker.test")
+	spoofReq.Header.Set("X-Forwarded-Proto", "http")
+	spoofRec := httptest.NewRecorder()
+	h.ServeSitemapXML(spoofRec, spoofReq)
+	if spoofRec.Code != http.StatusOK || strings.Contains(spoofRec.Body.String(), "evil.attacker.test") || !strings.Contains(spoofRec.Body.String(), "https://www.sardeka.my.id/sitemap-pages.xml") {
+		t.Fatalf("expected canonical www.sardeka.my.id on spoofed host, got: %s", spoofRec.Body.String())
+	}
+
 	// Slug redirect 301 vs 404
 	if err := fs.RecordSlugRedirect(model.SlugRedirect{
 		OldSlug:   "slug-lama-seo",

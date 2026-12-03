@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"net"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -31,19 +33,57 @@ func stripHTMLAndMarkdown(s string) string {
 	return strings.TrimSpace(clean)
 }
 
+func isSafePublicOriginHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	if h == "" || strings.ContainsAny(h, "/\\ \t\r\n@?#") {
+		return false
+	}
+	hostname := h
+	if parsedHost, _, err := net.SplitHostPort(h); err == nil {
+		hostname = parsedHost
+	}
+	if hostname == "www.sardeka.my.id" || hostname == "sardeka.my.id" || strings.HasSuffix(hostname, ".vercel.app") {
+		return true
+	}
+	if os.Getenv("VERCEL") == "" && (hostname == "localhost" || hostname == "127.0.0.1") {
+		return true
+	}
+	for _, envKey := range []string{"SITE_URL", "VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL"} {
+		if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
+			v = strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(v), "https://"), "http://")
+			v = strings.TrimRight(v, "/")
+			if v != "" && h == v {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func requestOrigin(r *http.Request) string {
-	proto := "https"
-	if p := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")); p != "" {
-		proto = p
-	} else if r.TLS == nil && strings.HasPrefix(r.Host, "localhost") {
-		proto = "http"
+	trustProxy := os.Getenv("VERCEL") != "" || strings.EqualFold(strings.TrimSpace(os.Getenv("TRUST_PROXY")), "true")
+	host := strings.TrimSpace(r.Host)
+	if trustProxy {
+		if h := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); h != "" {
+			host = strings.TrimSpace(strings.Split(h, ",")[0])
+		}
 	}
-	host := r.Host
-	if h := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); h != "" {
-		host = h
-	}
-	if host == "" {
+	if !isSafePublicOriginHost(host) {
 		host = "www.sardeka.my.id"
+	} else if strings.EqualFold(host, "sardeka.my.id") {
+		host = "www.sardeka.my.id"
+	}
+
+	proto := "https"
+	if os.Getenv("VERCEL") == "" && (strings.HasPrefix(strings.ToLower(host), "localhost") || strings.HasPrefix(strings.ToLower(host), "127.0.0.1")) {
+		if r.TLS == nil {
+			proto = "http"
+		}
+		if trustProxy {
+			if p := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto"))); p == "http" || p == "https" {
+				proto = p
+			}
+		}
 	}
 	return fmt.Sprintf("%s://%s", proto, host)
 }

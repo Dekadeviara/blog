@@ -257,8 +257,8 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
             </a>
           </div>
           <div className="p-3.5 rounded-xl bg-[#F9FAFB] border border-[#EAECF0]">
-            <div className="text-[#667085]">Artikel Terindeks</div>
-            <div className="font-bold text-[#101828] mt-1">{data?.totalIndexedPosts ?? 0} artikel</div>
+            <div className="text-[#667085]">Artikel di Sitemap</div>
+            <div className="font-bold text-[#101828] mt-1">{data?.totalIndexedPosts ?? 0} URL artikel</div>
           </div>
           <div className="p-3.5 rounded-xl bg-[#F9FAFB] border border-[#EAECF0]">
             <div className="text-[#667085]">Regenerasi Terakhir</div>
