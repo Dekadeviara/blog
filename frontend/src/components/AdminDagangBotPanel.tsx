@@ -125,11 +125,11 @@ const DEFAULT_CONFIG: DagangBotConfig = {
 
 const TABS: { id: StudioTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'site', label: '1. Data Website', icon: Globe },
-  { id: 'keywords', label: '2. Kata Kunci', icon: ListChecks },
-  { id: 'funnel', label: '3. Susun Funnel', icon: GitBranch },
-  { id: 'prompt', label: '4. Prompt Artikel', icon: Sparkles },
-  { id: 'upload', label: '5. Upload JSON', icon: Upload },
+  { id: 'site', label: 'Data Website', icon: Globe },
+  { id: 'keywords', label: 'Kata Kunci', icon: ListChecks },
+  { id: 'funnel', label: 'Susun Funnel', icon: GitBranch },
+  { id: 'prompt', label: 'Prompt Artikel', icon: Sparkles },
+  { id: 'upload', label: 'Upload JSON', icon: Upload },
   { id: 'queue', label: 'Antrean Otomatis', icon: CalendarClock },
   { id: 'history', label: 'Riwayat & Excel', icon: History },
   { id: 'images', label: 'Generator Gambar', icon: ImageIcon },
@@ -351,13 +351,12 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     const kwLines =
       activeKws.length > 0
         ? activeKws
-            .map(
-              (k, i) =>
-                `${i + 1}. Keyword: "${k.keyword}" | Funnel: ${k.funnel || 'TOFU'} | Kategori: "${
-                  k.category || 'Business Growth'
-                }"${k.title ? ` | Saran Judul: "${k.title}"` : ''}`
-            )
-            .join('\n')
+          .map(
+            (k, i) =>
+              `${i + 1}. Keyword: "${k.keyword}" | Funnel: ${k.funnel || 'TOFU'} | Kategori: "${k.category || 'Business Growth'
+              }"${k.title ? ` | Saran Judul: "${k.title}"` : ''}`
+          )
+          .join('\n')
         : '1. Keyword: "contoh kata kunci seo" | Funnel: TOFU | Kategori: "Business Growth"';
 
     return `Buatkan artikel SEO berbahasa ${p.language || 'Bahasa Indonesia'} untuk website "${p.siteName || 'Sardeka'
@@ -573,22 +572,20 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
           </div>
         </div>
 
-        <div className="px-3 sm:px-4 flex items-center gap-1 overflow-x-auto">
+        <div className="px-3 sm:px-4 flex flex-wrap items-center gap-1">
           {TABS.map((t) => {
-            const Icon = t.icon;
             const active = activeTab === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
                   active
                     ? 'border-[#101828] text-[#101828]'
                     : 'border-transparent text-[#667085] hover:text-[#101828]'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
                 <span>{t.label}</span>
                 {t.id === 'keywords' && config.keywords.length > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-700">
@@ -649,7 +646,10 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
           {/* 4 Summary KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1.5">
-              <span className="text-[11px] font-medium text-[#667085]">Provider AI Teks</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[#667085]">Provider AI Teks</span>
+                <Bot className="w-3.5 h-3.5 text-slate-400" />
+              </div>
               <div className="text-sm font-bold text-[#101828]">DagangBot (dagangbot)</div>
               <button
                 type="button"
@@ -663,7 +663,10 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
             </div>
 
             <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1.5">
-              <span className="text-[11px] font-medium text-[#667085]">Token API Blog</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[#667085]">Token API Blog</span>
+                <KeyRound className="w-3.5 h-3.5 text-slate-400" />
+              </div>
               <div className="text-lg font-extrabold text-[#101828]">
                 {config.blogApiToken ? 'Aktif' : 'Belum Ada'}
               </div>
@@ -677,7 +680,10 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
             </div>
 
             <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1.5">
-              <span className="text-[11px] font-medium text-[#667085]">Kata Kunci & Funnel</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[#667085]">Kata Kunci & Funnel</span>
+                <GitBranch className="w-3.5 h-3.5 text-slate-400" />
+              </div>
               <div className="text-lg font-extrabold text-[#101828]">
                 {config.keywords.length}{' '}
                 <span className="text-xs font-normal text-[#667085]">topik tersimpan</span>
@@ -692,7 +698,10 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
             </div>
 
             <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1.5">
-              <span className="text-[11px] font-medium text-[#667085]">Artikel Terimpor</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[#667085]">Artikel Terimpor</span>
+                <History className="w-3.5 h-3.5 text-slate-400" />
+              </div>
               <div className="text-lg font-extrabold text-[#101828]">
                 {importedArticleCount}{' '}
                 <span className="text-xs font-normal text-[#667085]">artikel</span>
@@ -723,47 +732,58 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                   title: 'Data Website',
                   desc: 'Profil dan struktur website sebagai acuan identitas artikel.',
                   tab: 'site' as const,
+                  icon: Globe,
                 },
                 {
                   num: '2',
                   title: 'Kata Kunci',
                   desc: 'Input keyword target SEO atau daftar topik artikel.',
                   tab: 'keywords' as const,
+                  icon: ListChecks,
                 },
                 {
                   num: '3',
                   title: 'Susun Funnel',
                   desc: 'Petakan intent pencarian ke tahap TOFU, MOFU, dan BOFU.',
                   tab: 'funnel' as const,
+                  icon: GitBranch,
                 },
                 {
                   num: '4',
                   title: 'Prompt / Antrean',
                   desc: 'Susun prompt otomatis lalu jalankan pembuatan artikel.',
                   tab: 'prompt' as const,
+                  icon: Sparkles,
                 },
                 {
                   num: '5',
                   title: 'Upload JSON',
                   desc: 'Impor file JSON hasil generator ke draf atau jadwal tayang.',
                   tab: 'upload' as const,
+                  icon: Upload,
                 },
-              ].map((step) => (
-                <div key={step.num} className="p-4 flex flex-col justify-between gap-3 bg-white">
-                  <div className="space-y-1.5">
-                    <div className="text-xl font-extrabold text-[#101828]">{step.num}</div>
-                    <div className="text-xs font-bold text-[#101828]">{step.title}</div>
-                    <p className="text-[11px] text-[#667085] leading-relaxed">{step.desc}</p>
+              ].map((step) => {
+                const StepIcon = step.icon;
+                return (
+                  <div key={step.num} className="p-4 flex flex-col justify-between gap-3 bg-white">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <div className="text-xl font-extrabold text-[#101828]">{step.num}</div>
+                        <StepIcon className="w-4 h-4 text-slate-400" />
+                      </div>
+                      <div className="text-xs font-bold text-[#101828]">{step.title}</div>
+                      <p className="text-[11px] text-[#667085] leading-relaxed">{step.desc}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab(step.tab)}
+                      className="text-left text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                    >
+                      Buka →
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab(step.tab)}
-                    className="text-left text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
-                  >
-                    Buka →
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
