@@ -178,6 +178,16 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   // Tab 3: Susun Funnel final line
   const [finalFunnelLine, setFinalFunnelLine] = useState('');
 
+  // Tab 4: Prompt Artikel options
+  const [promptCategory, setPromptCategory] = useState('auto');
+  const [promptTone, setPromptTone] = useState(
+    'Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.'
+  );
+  const [promptStatusMode, setPromptStatusMode] = useState<'draft' | 'scheduled' | 'published'>('draft');
+  const [batchSize, setBatchSize] = useState(10);
+  const [aiFileFormat, setAiFileFormat] = useState<'batch' | 'single'>('batch');
+  const [showManualPromptBox, setShowManualPromptBox] = useState(false);
+
   // Generator Gambar helpers
   const [imgKeyword, setImgKeyword] = useState('');
   const [imgStyle, setImgStyle] = useState('Editorial fotografi bersih, pencahayaan natural');
@@ -1655,41 +1665,311 @@ Format output sebagai tabel markdown:
         </div>
       )}
 
-      {/* TAB 4: PROMPT ARTIKEL */}
-      {activeTab === 'prompt' && (
-        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* TAB 4: PROMPT ARTIKEL (LANGKAH 4 DARI 5) */}
+      {activeTab === 'prompt' && (() => {
+        const parsedFinalItems = finalFunnelLine
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const bofuCountLine = parsedFinalItems.filter((s) => /\(BOFU\)/i.test(s)).length;
+        const mofuCountLine = parsedFinalItems.filter((s) => /\(MOFU\)/i.test(s)).length;
+        const tofuCountLine = parsedFinalItems.filter((s) => /\(TOFU\)/i.test(s)).length;
+        const totalItems = parsedFinalItems.length || config.keywords.length;
+        const totalBatches = Math.max(1, Math.ceil(totalItems / Math.max(1, batchSize)));
+
+        const effectivePrompt = `${generatedPrompt}\n\nPengaturan Tambahan:\n- Kategori: ${
+          promptCategory === 'auto' ? 'Pilih otomatis sesuai isi artikel' : promptCategory
+        }\n- Gaya Bahasa: ${promptTone}\n- Format Output: ${
+          aiFileFormat === 'batch'
+            ? `1 JSON Array berisi maksimal ${batchSize} artikel per batch`
+            : '1 objek JSON per artikel'
+        }`;
+
+        return (
+          <div className="space-y-5">
             <div>
-              <h2 className="text-base font-bold text-[#101828]">4. Prompt Artikel Siap Pakai</h2>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+                LANGKAH 4 DARI 5
+              </div>
+              <h2 className="text-xl font-extrabold tracking-tight text-[#101828] mt-0.5">
+                Prompt Artikel
+              </h2>
               <p className="text-xs text-[#667085] mt-0.5">
-                Prompt ini otomatis menggabungkan Data Website + Kata Kunci + Funnel. Salin ke DagangRank AI / LLM, lalu tempel JSON hasilnya di <strong>5. Upload JSON</strong>.
+                Atur ukuran batch lalu jalankan pembuatan artikel dan gambar.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => void handleCopy(generatedPrompt, 'prompt')}
-              className="min-h-[38px] px-3.5 py-2 rounded-xl bg-[#0044ff] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              {copiedField === 'prompt' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copiedField === 'prompt' ? 'Prompt Tersalin' : 'Copy Prompt'}
-            </button>
-          </div>
 
-          <pre className="p-4 rounded-xl bg-[#0C111D] text-slate-200 text-xs font-mono whitespace-pre-wrap leading-relaxed overflow-x-auto">
-            {generatedPrompt}
-          </pre>
+            <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-5">
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-[#101828]">Kata Kunci Artikel</h3>
+                <label className="block text-xs font-semibold text-[#344054]">
+                  Kata kunci artikel{' '}
+                  <span className="font-normal text-[#667085]">
+                    (dipisah koma, label funnel opsional)
+                  </span>
+                </label>
+                <textarea
+                  rows={4}
+                  value={finalFunnelLine}
+                  onChange={(e) => setFinalFunnelLine(e.target.value)}
+                  placeholder="Biaya pembuatan website Bandung (BOFU), Vendor software house Indonesia (BOFU)"
+                  className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                />
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#101828] text-white text-[10px] font-bold">
+                    BOFU
+                  </span>
+                  <span className="font-bold text-[#101828]">{bofuCountLine}</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-100 text-[#EA580C] text-[10px] font-bold">
+                    MOFU
+                  </span>
+                  <span className="font-bold text-[#101828]">{mofuCountLine}</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                    TOFU
+                  </span>
+                  <span className="font-bold text-[#101828]">{tofuCountLine}</span>
+                  <span className="text-[#667085]">
+                    → <strong className="text-[#101828]">{totalItems}</strong> artikel dalam{' '}
+                    <strong className="text-[#101828]">{totalBatches}</strong> batch
+                  </span>
+                </div>
+              </div>
 
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setActiveTab('upload')}
-              className="text-xs font-semibold text-[#0044ff] hover:underline inline-flex items-center gap-1 cursor-pointer"
-            >
-              Sudah punya hasil JSON? Lanjut ke 5. Upload JSON <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-[#344054]">Kategori</label>
+                  <select
+                    value={promptCategory}
+                    onChange={(e) => setPromptCategory(e.target.value)}
+                    className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
+                  >
+                    <option value="auto">— Dipilih AI sesuai isi artikel —</option>
+                    <option value="Business Growth">Business Growth</option>
+                    <option value="Design">Design</option>
+                    <option value="Product">Product</option>
+                    <option value="Development">Development</option>
+                    <option value="Customer Support">Customer Support</option>
+                    <option value="Leadership">Leadership</option>
+                    <option value="Management">Management</option>
+                    <option value="Interviews">Interviews</option>
+                  </select>
+                  <p className="text-[11px] text-[#667085]">
+                    Jika dipilih, semua artikel masuk ke kategori ini (mode otomatis dan manual).
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-[#344054]">
+                    Gaya bahasa artikel <span className="font-normal text-[#667085]">(tone of voice)</span>
+                  </label>
+                  <select
+                    value={promptTone}
+                    onChange={(e) => setPromptTone(e.target.value)}
+                    className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
+                  >
+                    <option value="Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.">
+                      Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.
+                    </option>
+                    <option value="Formal & Korporat — Tegas, terstruktur, dan berwibawa untuk segmen B2B.">
+                      Formal & Korporat — Tegas, terstruktur, dan berwibawa untuk segmen B2B.
+                    </option>
+                    <option value="Storytelling & Edukatif — Mengalir dengan studi kasus praktis dan contoh nyata.">
+                      Storytelling & Edukatif — Mengalir dengan studi kasus praktis dan contoh nyata.
+                    </option>
+                    <option value="Singkat, Padat & To-the-Point — Langsung ke inti solusi dan langkah aksi.">
+                      Singkat, Padat & To-the-Point — Langsung ke inti solusi dan langkah aksi.
+                    </option>
+                  </select>
+                  <p className="text-[11px] text-[#667085]">
+                    Pilih karakter gaya penyampaian artikel untuk branding bisnis dan kenyamanan pembaca.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-[#F9FAFB] border border-[#EAECF0] space-y-2.5">
+                <div className="text-xs font-bold text-[#101828]">Status artikel (mode otomatis)</div>
+                <div className="flex flex-wrap items-center gap-5 text-xs text-[#344054]">
+                  {[
+                    { id: 'draft' as const, label: 'Draft' },
+                    { id: 'scheduled' as const, label: 'Terjadwal' },
+                    { id: 'published' as const, label: 'Langsung terbit' },
+                  ].map((opt) => (
+                    <label key={opt.id} className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="promptStatusMode"
+                        checked={promptStatusMode === opt.id}
+                        onChange={() => {
+                          setPromptStatusMode(opt.id);
+                          setImportMode(opt.id);
+                        }}
+                        className="text-[#EA580C] accent-[#EA580C]"
+                      />
+                      <span className="font-medium">{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#667085]">
+                  Artikel baru diterbitkan/dijadwalkan setelah tulisan dan gambarnya selesai.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-[#344054]">
+                    Artikel per batch
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={batchSize}
+                      onChange={(e) => setBatchSize(Math.max(1, Number(e.target.value) || 10))}
+                      className="w-20 min-h-[38px] px-3 py-1.5 text-sm border border-[#EAECF0] rounded-xl bg-white outline-none"
+                    />
+                    {[5, 10, 15, 20].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setBatchSize(preset)}
+                        className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                          batchSize === preset
+                            ? 'border-[#EA580C] text-[#EA580C] bg-orange-50'
+                            : 'border-[#EAECF0] text-[#344054] bg-white hover:bg-[#F9FAFB]'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Disarankan <strong>10 artikel per batch</strong>. Setiap batch dikerjakan di chat AI baru pada mode manual.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-[#344054]">Format file dari AI</div>
+                  <div className="space-y-2 text-xs">
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="aiFileFormat"
+                        checked={aiFileFormat === 'batch'}
+                        onChange={() => setAiFileFormat('batch')}
+                        className="mt-0.5 accent-[#EA580C]"
+                      />
+                      <div>
+                        <div className="font-semibold text-[#101828]">
+                          1 file berisi semua artikel per batch
+                        </div>
+                        <div className="text-[11px] text-[#667085]">
+                          Disarankan, sekali upload langsung banyak artikel
+                        </div>
+                      </div>
+                    </label>
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="aiFileFormat"
+                        checked={aiFileFormat === 'single'}
+                        onChange={() => setAiFileFormat('single')}
+                        className="mt-0.5 accent-[#EA580C]"
+                      />
+                      <div>
+                        <div className="font-semibold text-[#101828]">1 file per artikel</div>
+                        <div className="text-[11px] text-[#667085]">
+                          AI menulis satu per satu, ketik &quot;lanjut&quot;
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowManualPromptBox((v) => !v)}
+                    className="min-h-[40px] px-4 py-2 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer"
+                  >
+                    {showManualPromptBox ? 'Tutup Prompt Manual' : 'Buat Prompt Artikel (Manual)'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const kws =
+                        parsedFinalItems.length > 0
+                          ? parsedFinalItems
+                          : config.keywords.map((k) => `${k.keyword} (${k.funnel || 'TOFU'})`);
+                      if (kws.length === 0) {
+                        onNotify?.('Tambahkan kata kunci dulu di Langkah 2 atau kolom di atas.');
+                        return;
+                      }
+                      const starterJson = kws.slice(0, batchSize).map((raw) => {
+                        const m = raw.match(/^(.*?)\s*\((BOFU|MOFU|TOFU)\)\s*$/i);
+                        const kw = (m ? m[1] : raw).trim();
+                        const cat =
+                          promptCategory === 'auto' ? 'Business Growth' : promptCategory;
+                        return {
+                          title: kw.charAt(0).toUpperCase() + kw.slice(1),
+                          summary: `Panduan lengkap membahas ${kw} untuk pembaca ${
+                            config.siteProfile.siteName || 'Sardeka'
+                          }.`,
+                          content: `<h2>Pengenalan ${kw}</h2><p>Artikel draf untuk kata kunci <strong>${kw}</strong>. Lengkapi isi artikel atau ganti dengan hasil generate AI.</p>`,
+                          category: cat,
+                          tags: [kw.split(' ')[0] || 'SEO', 'DagangRank'],
+                          focusKeyphrase: kw,
+                        };
+                      });
+                      setRawJsonInput(JSON.stringify(starterJson, null, 2));
+                      setImportMode(promptStatusMode);
+                      setActiveTab(promptStatusMode === 'scheduled' ? 'queue' : 'upload');
+                      onNotify?.(
+                        `Draf JSON untuk ${starterJson.length} kata kunci disiapkan. Periksa lalu impor!`
+                      );
+                    }}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Mulai Buat Artikel Otomatis
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#667085]">
+                  Mode otomatis: setiap kata kunci menjadi satu artikel draft siap review/impor. Pengaturan artikel per batch dan format file berlaku untuk mode manual.
+                </p>
+              </div>
+
+              {showManualPromptBox && (
+                <div className="p-4 rounded-xl bg-[#0C111D] text-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-300">
+                      Prompt Artikel Manual (Siap Copy)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopy(effectivePrompt, 'prompt')}
+                      className="px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-[11px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedField === 'prompt' ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      {copiedField === 'prompt' ? 'Prompt Tersalin' : 'Copy Prompt'}
+                    </button>
+                  </div>
+                  <pre className="text-xs font-mono text-slate-300 whitespace-pre-wrap leading-relaxed overflow-x-auto">
+                    {effectivePrompt}
+                  </pre>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* TAB 5: UPLOAD JSON */}
       {activeTab === 'upload' && (
