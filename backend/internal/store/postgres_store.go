@@ -221,9 +221,6 @@ func (ps *PostgresStore) migrate() error {
 	INSERT INTO settings (key, value) VALUES
 		('free_article_limit', '10'),
 		('enable_paywall', 'true'),
-		('midtrans_merchant_id', 'G098935550'),
-		('midtrans_client_key', 'SB-Mid-client-m5l0_wQCmxM0mOBG'),
-		('midtrans_server_key', 'SB-Mid-server-lFU0nRa_FT2XS9EPEUd8APgt'),
 		('midtrans_is_production', 'false'),
 		('ad_rotation_mode', 'weighted')
 	ON CONFLICT (key) DO NOTHING;
@@ -1006,10 +1003,10 @@ func (ps *PostgresStore) seedUsersIfEmpty() error {
 		return nil
 	}
 
-	// Ensure default admin@gmail.com always exists
+	// Ensure default admin@gmail.com only seeds when explicitly permitted (not with static password on empty prod DB)
 	var adminExists int
-	if err := ps.db.QueryRow("SELECT COUNT(*) FROM users WHERE LOWER(email) = 'admin@gmail.com'").Scan(&adminExists); err == nil && adminExists == 0 {
-		adminHash, _ := auth.HashPassword("admin123")
+	if err := ps.db.QueryRow("SELECT COUNT(*) FROM users WHERE LOWER(email) = 'admin@gmail.com'").Scan(&adminExists); err == nil && adminExists == 0 && count == 0 {
+		adminHash, _ := auth.HashPassword(initialAdminSeedPassword())
 		_, err := ps.db.Exec(`
 			INSERT INTO users (id, name, email, password_hash, role, status, avatar, created_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

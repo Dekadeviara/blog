@@ -1,9 +1,12 @@
 package store
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -464,8 +467,8 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 				changed = true
 			}
 		}
-		if !hasAdmin {
-			adminHash, _ := auth.HashPassword("admin123")
+		if !hasAdmin && os.Getenv("VERCEL") == "" {
+			adminHash, _ := auth.HashPassword(initialAdminSeedPassword())
 			fs.users = append([]model.User{{
 				ID:           "usr-admin-001",
 				Name:         "Super Admin Polindra",
@@ -811,9 +814,23 @@ func normalizeRole(role string) string {
 	}
 }
 
+func initialAdminSeedPassword() string {
+	if pw := strings.TrimSpace(os.Getenv("ADMIN_DEFAULT_PASSWORD")); pw != "" {
+		return pw
+	}
+	if os.Getenv("VERCEL") != "" {
+		buf := make([]byte, 16)
+		_, _ = rand.Read(buf)
+		log.Println("[store] PERINGATAN: ADMIN_DEFAULT_PASSWORD tidak diset di production; akun seed memakai password acak.")
+		return "adm_" + hex.EncodeToString(buf)
+	}
+	return "admin123"
+}
+
 func seedDefaultUsers() []model.User {
-	superHash, _ := auth.HashPassword("admin123")
-	adminHash, _ := auth.HashPassword("admin123")
+	pw := initialAdminSeedPassword()
+	superHash, _ := auth.HashPassword(pw)
+	adminHash, _ := auth.HashPassword(pw)
 	now := time.Now()
 	return []model.User{
 		{

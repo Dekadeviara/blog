@@ -88,6 +88,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 		originAllowed := isAllowedCORSOrigin(origin, r.Host)
 		if originAllowed {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Read-Slugs, X-Quota-Exceeded, X-Visitor-Id")
@@ -98,6 +99,9 @@ func corsMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+		if !strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/sitemap") {
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' https://app.midtrans.com https://app.sandbox.midtrans.com https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.midtrans.com https://api.sandbox.midtrans.com https://app.midtrans.com https://app.sandbox.midtrans.com https://accounts.google.com https://oauth2.googleapis.com https://api.microlink.io; frame-src 'self' https://app.midtrans.com https://app.sandbox.midtrans.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://app.midtrans.com https://app.sandbox.midtrans.com; frame-ancestors 'self'")
+		}
 
 		if strings.HasPrefix(r.URL.Path, "/api/") && !strings.HasPrefix(r.URL.Path, "/api/uploads/") {
 			w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate")

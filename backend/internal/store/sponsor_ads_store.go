@@ -13,14 +13,15 @@ import (
 
 func defaultMidtransSettings() model.MidtransSettings {
 	envGoogleClientID := strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID"))
-	if envGoogleClientID == "" {
-		envGoogleClientID = "505813221713-3b4a0g27cupv8h23sm1rsotb3qfq5u1h.apps.googleusercontent.com"
-	}
+	envMerchantID := strings.TrimSpace(os.Getenv("MIDTRANS_MERCHANT_ID"))
+	envClientKey := strings.TrimSpace(os.Getenv("MIDTRANS_CLIENT_KEY"))
+	envServerKey := strings.TrimSpace(os.Getenv("MIDTRANS_SERVER_KEY"))
+	isProd := strings.EqualFold(strings.TrimSpace(os.Getenv("MIDTRANS_IS_PRODUCTION")), "true")
 	return model.MidtransSettings{
-		MerchantID:         "G098935550",
-		ClientKey:          "SB-Mid-client-m5l0_wQCmxM0mOBG",
-		ServerKey:          "SB-Mid-server-lFU0nRa_FT2XS9EPEUd8APgt",
-		IsProduction:       false,
+		MerchantID:         envMerchantID,
+		ClientKey:          envClientKey,
+		ServerKey:          envServerKey,
+		IsProduction:       isProd,
 		AdRotationMode:     "weighted",
 		GoogleClientID:     envGoogleClientID,
 		GoogleLoginEnabled: envGoogleClientID != "",

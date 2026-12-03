@@ -8,23 +8,7 @@
     <meta name="theme-color" content="#0C111D" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ADT Blog</title>
-    <script>
-      try {
-        var raw = localStorage.getItem('adt_site_cms_v1');
-        if (raw) {
-          var cms = JSON.parse(raw);
-          if (cms && cms.brand) {
-            if (cms.brand.faviconUrl) {
-              var icon = document.querySelector('link[rel="icon"]');
-              if (icon) icon.setAttribute('href', cms.brand.faviconUrl);
-            }
-            if (cms.brand.siteName) {
-              document.title = cms.brand.siteName + (cms.brand.siteTagline ? ' — ' + cms.brand.siteTagline : '');
-            }
-          }
-        }
-      } catch (e) {}
-    </script>
+    <script src="/cms-boot.js"></script>
     <!-- Google Fonts: Plus Jakarta Sans & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

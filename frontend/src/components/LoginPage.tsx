@@ -216,15 +216,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ email, password }),
       });
       const json = await res.json();
-      if (!res.ok) {
+      if (!res.ok || !json?.data?.user) {
         throw new Error(json.error || 'Email atau password salah');
       }
 
       setLoginSuccess(true);
-      onLoginSuccess(json.data.token, json.data.user, rememberMe);
+      onLoginSuccess(json.data.token || '__cookie__', json.data.user, rememberMe);
       setTimeout(() => {
         setLoginSuccess(false);
         onNavigate(returnTo || getRoleHomePath(json.data.user.role));

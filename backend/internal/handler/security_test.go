@@ -230,3 +230,195 @@ func TestSecurityHardeningHTMLSSRFSecretsAndIP(t *testing.T) {
 	}
 }
 
+func TestPentestFixesXSSPaywallBypassCookieAuthAndAdsRedaction(t *testing.T) {
+	h, st := newTestHandler(t)
+	pwHash, _ := auth.HashPassword("StrongPass99!")
+	reader, err := st.CreateUser(model.User{
+		Name:         "Pentester",
+		Email:        "pentester@example.com",
+		PasswordHash: pwHash,
+		Role:         "pembaca",
+		Status:       "active",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser reader failed: %v", err)
+	}
+	author, err := st.CreateUser(model.User{
+		ID:           "usr-paid-author",
+		Name:         "Paid Author",
+		Username:     "paidauthor",
+		Email:        "paidauthor@example.com",
+		PasswordHash: pwHash,
+		Role:         "super_admin",
+		Status:       "active",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser author failed: %v", err)
+	}
+	readerJWT, _ := auth.SignToken(reader.ID, reader.Email, reader.Name, reader.Role)
+
+	// 1. F-01 Stored XSS via UpdateMyArticle + ?previewToken= + tricky HTML5 payloads
+	xssPayloads := `<h2>Intro</h2><img src=x onerror="document.documentElement.innerHTML='HACKED'"><svg onload=alert(1)></svg><details open ontoggle=alert(1)>x</details><img/src=x/onerror=alert(1)><a href="javascript:alert(1)">bad</a><a href="https://www.sardeka.my.id" target="_blank">good</a>`
+	draftArt, err := st.CreateArticle(model.Article{
+		Title:       "Pentest Uji XSS",
+		Slug:        "pentest-uji-xss",
+		Content:     "<p>awal</p>",
+		Category:    "Product",
+		Status:      "pending",
+		SubmittedBy: reader.ID,
+	})
+	if err != nil {
+		t.Fatalf("CreateArticle failed: %v", err)
+	}
+
+	updBody, _ := json.Marshal(map[string]interface{}{
+		"title":    "Pentest Uji XSS",
+		"content":  xssPayloads,
+		"category": "Product",
+		"status":   "pending",
+	})
+	updReq := httptest.NewRequest(http.MethodPut, "/api/my/articles/"+draftArt.ID, bytes.NewReader(updBody))
+	updReq.SetPathValue("id", draftArt.ID)
+	updReq.Header.Set("Authorization", "Bearer "+readerJWT)
+	updRR := httptest.NewRecorder()
+	h.UpdateMyArticle(updRR, updReq)
+	if updRR.Code != http.StatusOK {
+		t.Fatalf("UpdateMyArticle expected 200, got %d (%s)", updRR.Code, updRR.Body.String())
+	}
+
+	// Simulate pre-existing legacy XSS row directly stored in DB + opened anonymously via previewToken
+	legacyXSS, err := st.CreateArticle(model.Article{
+		Title:       "Legacy XSS Stored",
+		Slug:        "legacy-xss-stored",
+		Content:     `<img src=x onerror="alert('legacy')"><p>Aman</p>`,
+		Category:    "Product",
+		Status:      "pending",
+		SubmittedBy: reader.ID,
+	})
+	if err != nil {
+		t.Fatalf("CreateArticle legacy failed: %v", err)
+	}
+	_ = st.CreatePreviewToken(model.PreviewToken{
+		Token:     "prv-test-legacy-xss",
+		ArticleID: legacyXSS.ID,
+		ExpiresAt: time.Now().UTC().Add(1 * time.Hour),
+	})
+	prevReq := httptest.NewRequest(http.MethodGet, "/api/articles/wrong-slug?previewToken=prv-test-legacy-xss", nil)
+	prevReq.SetPathValue("slug", "wrong-slug")
+	prevRR := httptest.NewRecorder()
+	h.GetArticleBySlug(prevRR, prevReq)
+	if prevRR.Code != http.StatusOK {
+		t.Fatalf("GetArticleBySlug previewToken expected 200, got %d (%s)", prevRR.Code, prevRR.Body.String())
+	}
+	prevBody := prevRR.Body.String()
+	if strings.Contains(prevBody, "onerror") || strings.Contains(prevBody, "alert(") {
+		t.Fatalf("previewToken endpoint leaked unsanitized XSS payload: %s", prevBody)
+	}
+
+	// Check UpdateMyArticle stored content is sanitized and safe link keeps rel=noopener noreferrer
+	reloaded, _ := st.GetArticleByID(draftArt.ID)
+	if strings.Contains(reloaded.Content, "onerror") || strings.Contains(reloaded.Content, "onload") || strings.Contains(reloaded.Content, "ontoggle") || strings.Contains(reloaded.Content, "<svg") || strings.Contains(reloaded.Content, "javascript:") {
+		t.Fatalf("UpdateMyArticle failed to strip XSS vectors: %s", reloaded.Content)
+	}
+	if !strings.Contains(reloaded.Content, "noopener noreferrer") || !strings.Contains(reloaded.Content, "<h2>Intro</h2>") {
+		t.Fatalf("UpdateMyArticle did not preserve safe elements/rel: %s", reloaded.Content)
+	}
+
+	// 2. F-02 Paywall Bypass via GET /api/profiles/{id}
+	paidContentSecret := "PARAGRAF_RAHASIA_PREMIUM_TIDAK_BOLEH_BOCOR_KE_PUBLIK"
+	_, err = st.CreateArticle(model.Article{
+		Title:       "Materi Premium Rahasia",
+		Slug:        "materi-premium-rahasia",
+		Summary:     "Ringkasan publik",
+		Content:     "<p>Pembuka teaser.</p><p>" + paidContentSecret + "</p>",
+		Category:    "Product",
+		Author:      model.Author{Name: author.Name},
+		Status:      "published",
+		SubmittedBy: author.ID,
+		KeyPoints:   []string{"Poin rahasia"},
+		IsPaid:      true,
+	})
+	if err != nil {
+		t.Fatalf("CreateArticle paid failed: %v", err)
+	}
+
+	profReq := httptest.NewRequest(http.MethodGet, "/api/profiles/"+author.ID, nil)
+	profReq.SetPathValue("identifier", author.ID)
+	profRR := httptest.NewRecorder()
+	h.GetPublicProfile(profRR, profReq)
+	if profRR.Code != http.StatusOK {
+		t.Fatalf("GetPublicProfile expected 200, got %d (%s)", profRR.Code, profRR.Body.String())
+	}
+	if strings.Contains(profRR.Body.String(), paidContentSecret) || strings.Contains(profRR.Body.String(), "Pembuka teaser") || strings.Contains(profRR.Body.String(), "Poin rahasia") {
+		t.Fatalf("GetPublicProfile leaked paid article content/keyPoints: %s", profRR.Body.String())
+	}
+
+	// 3. HttpOnly; Secure; SameSite=Strict cookie session (no JWT in JSON body)
+	loginReq := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{"email":"pentester@example.com","password":"StrongPass99!"}`))
+	loginReq.RemoteAddr = "198.51.100.77:1000"
+	loginReq.Header.Set("X-Forwarded-Proto", "https")
+	loginRR := httptest.NewRecorder()
+	h.Login(loginRR, loginReq)
+	if loginRR.Code != http.StatusOK {
+		t.Fatalf("Login expected 200, got %d (%s)", loginRR.Code, loginRR.Body.String())
+	}
+	if strings.Contains(loginRR.Body.String(), `"token"`) {
+		t.Fatalf("Login JSON should not expose raw session token: %s", loginRR.Body.String())
+	}
+	cookies := loginRR.Result().Cookies()
+	var authCookie *http.Cookie
+	for _, c := range cookies {
+		if c.Name == "auth_token" {
+			authCookie = c
+			break
+		}
+	}
+	if authCookie == nil || !authCookie.HttpOnly || !authCookie.Secure || authCookie.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("expected HttpOnly; Secure; SameSite=Strict auth_token cookie, got %+v", authCookie)
+	}
+
+	// Cookie auth works on /api/auth/me even with __cookie__ sentinel header
+	meReq := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
+	meReq.AddCookie(authCookie)
+	meReq.Header.Set("Authorization", "Bearer __cookie__")
+	meRR := httptest.NewRecorder()
+	h.Me(meRR, meReq)
+	if meRR.Code != http.StatusOK {
+		t.Fatalf("/api/auth/me with HttpOnly cookie expected 200, got %d (%s)", meRR.Code, meRR.Body.String())
+	}
+
+	// 4. F-03 Internal Ad Statistics Redaction on public /api/ads/active
+	createdAd, err := st.CreateAd(model.AdBanner{
+		SponsorName:    "Acme Corp",
+		Title:          "Acme Promo",
+		ImageURL:       "https://example.com/ad.webp",
+		TargetURL:      "https://example.com",
+		Placements:     []string{"in-article"},
+		IsActive:       true,
+		MaxImpressions: 5000,
+	})
+	if err != nil {
+		t.Fatalf("CreateAd failed: %v", err)
+	}
+	_, _ = st.TrackAdEvent(createdAd.ID, "impression", "in-article", "", "")
+	_, _ = st.TrackAdEvent(createdAd.ID, "click", "in-article", "", "")
+	adsReq := httptest.NewRequest(http.MethodGet, "/api/ads/active", nil)
+	adsRR := httptest.NewRecorder()
+	h.ListActiveAds(adsRR, adsReq)
+	if adsRR.Code != http.StatusOK {
+		t.Fatalf("ListActiveAds expected 200, got %d", adsRR.Code)
+	}
+	var adsResp struct {
+		Data []model.AdBanner `json:"data"`
+	}
+	if err := json.Unmarshal(adsRR.Body.Bytes(), &adsResp); err != nil {
+		t.Fatalf("unmarshal ListActiveAds failed: %v", err)
+	}
+	for _, a := range adsResp.Data {
+		if a.Impressions != 0 || a.Clicks != 0 || a.Closes != 0 || a.MaxImpressions != 0 || a.PlacementStats != nil {
+			t.Fatalf("ListActiveAds leaked internal ad analytics: %+v", a)
+		}
+	}
+}
+
+

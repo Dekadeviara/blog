@@ -287,6 +287,15 @@ func sponsorAdToBanner(sp model.SponsorAd, placements []string) model.AdBanner {
 	}
 }
 
+func redactAdForPublic(ad model.AdBanner) model.AdBanner {
+	ad.Impressions = 0
+	ad.Clicks = 0
+	ad.Closes = 0
+	ad.MaxImpressions = 0
+	ad.PlacementStats = nil
+	return ad
+}
+
 func (h *APIHandler) ListActiveAds(w http.ResponseWriter, r *http.Request) {
 	ads, err := h.store.ListAds(true)
 	if err != nil {
@@ -297,7 +306,7 @@ func (h *APIHandler) ListActiveAds(w http.ResponseWriter, r *http.Request) {
 	eligible := make([]model.AdBanner, 0, len(ads))
 	for _, ad := range ads {
 		if isAdWithinScheduleAndQuota(ad, now) {
-			eligible = append(eligible, ad)
+			eligible = append(eligible, redactAdForPublic(ad))
 		}
 	}
 	if sponsorAds, spErr := h.store.ListSponsorAds(true); spErr == nil {
@@ -307,7 +316,7 @@ func (h *APIHandler) ListActiveAds(w http.ResponseWriter, r *http.Request) {
 			if !isAdWithinScheduleAndQuota(banner, now) {
 				continue
 			}
-			eligible = append(eligible, banner)
+			eligible = append(eligible, redactAdForPublic(banner))
 		}
 	}
 	mode, _ := h.store.GetAdRotationMode()
@@ -444,7 +453,7 @@ func (h *APIHandler) ServeAd(w http.ResponseWriter, r *http.Request) {
 		"success":   true,
 		"mode":      mode,
 		"placement": placement,
-		"data":      selected,
+		"data":      redactAdForPublic(*selected),
 	})
 }
 

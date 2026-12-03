@@ -42,8 +42,9 @@ import { SetPasswordModal } from './components/SetPasswordModal';
 import { UpgradePremiumModal } from './components/UpgradePremiumModal';
 import { useReadingQuota } from './hooks/useReadingQuota';
 import { getOrCreateVisitorId } from './utils/visitorId';
+import { COOKIE_SESSION_MARKER } from './utils/authSession';
 
-const TOKEN_STORAGE_KEY = 'polindra_auth_token';
+const LEGACY_TOKEN_STORAGE_KEY = 'polindra_auth_token';
 const USER_STORAGE_KEY = 'polindra_auth_user';
 const CMS_CACHE_KEY = 'adt_site_cms_v1';
 const ARTICLES_PER_PAGE = 6;
@@ -169,13 +170,21 @@ function AppContent({
       setDirectArticle(null);
     }
   }, [previewRoute]);
-  const [authToken, setAuthToken] = useState<string>(() => localStorage.getItem(TOKEN_STORAGE_KEY) || '');
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     try {
       const raw = localStorage.getItem(USER_STORAGE_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
+    }
+  });
+  const [authToken, setAuthToken] = useState<string>(() => {
+    try {
+      localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+      const raw = localStorage.getItem(USER_STORAGE_KEY);
+      return raw ? COOKIE_SESSION_MARKER : '';
+    } catch {
+      return '';
     }
   });
   const [articles, setArticles] = useState<Article[]>([]);
@@ -589,28 +598,29 @@ function AppContent({
 
   const [setPasswordModalOpen, setSetPasswordModalOpen] = useState(false);
 
-  const handleAuthSuccess = (token: string, user: User, _remember = true, isNewGoogleUser = false) => {
-    setAuthToken(token);
+  const handleAuthSuccess = (_token: string, user: User, _remember = true, isNewGoogleUser = false) => {
+    setAuthToken(COOKIE_SESSION_MARKER);
     setCurrentUser(user);
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-    void syncInterestsFromServer(token);
+    try {
+      localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    } catch {
+      // ignore storage quota errors
+    }
+    void syncInterestsFromServer(COOKIE_SESSION_MARKER);
     if (isNewGoogleUser && user.hasPassword === false) {
       setSetPasswordModalOpen(true);
     }
   };
 
   const handleLogout = () => {
-    const tokenToRevoke = authToken;
-    if (tokenToRevoke) {
-      void fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${tokenToRevoke}` },
-      }).catch(() => {});
-    }
+    void fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+    }).catch(() => {});
     setAuthToken('');
     setCurrentUser(null);
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
     localStorage.removeItem(USER_STORAGE_KEY);
     try {
       window.google?.accounts?.id?.disableAutoSelect?.();
@@ -640,13 +650,13 @@ function AppContent({
   }, [authToken, currentRoute]);
 
   const refreshCurrentUser = () => {
-    if (!authToken) return;
     fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${authToken}` },
+      credentials: 'same-origin',
     })
       .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((json) => {
         if (json.data) {
+          setAuthToken(COOKIE_SESSION_MARKER);
           setCurrentUser(json.data);
           localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(json.data));
         }
@@ -654,14 +664,14 @@ function AppContent({
       .catch(() => {
         setAuthToken('');
         setCurrentUser(null);
-        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
         localStorage.removeItem(USER_STORAGE_KEY);
       });
   };
 
   useEffect(() => {
     refreshCurrentUser();
-  }, [authToken]);
+  }, []);
 
   const activeArticleSlug = extractArticleSlug(currentRoute);
   const activeProfileIdentifier = currentRoute.startsWith('/u/')

@@ -1,5 +1,35 @@
 import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import type { PostSEO } from '../types';
+
+export function sanitizeHTMLContent(html: string): string {
+  if (!html) return '';
+  return DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: [
+      'script',
+      'style',
+      'iframe',
+      'object',
+      'embed',
+      'applet',
+      'form',
+      'input',
+      'textarea',
+      'button',
+      'select',
+      'option',
+      'svg',
+      'math',
+      'meta',
+      'link',
+      'base',
+      'template',
+    ],
+    FORBID_ATTR: ['style', 'srcdoc', 'formaction'],
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+  });
+}
 
 export type SEOIndicatorStatus = 'good' | 'ok' | 'problem' | 'unrated';
 
@@ -31,8 +61,8 @@ export function isLikelyHTML(raw: string): boolean {
 export function ensureHTMLContent(raw: string): string {
   const trimmed = (raw || '').trim();
   if (!trimmed) return '<p></p>';
-  if (isLikelyHTML(trimmed)) return trimmed;
-  return String(marked.parse(trimmed, { async: false }));
+  if (isLikelyHTML(trimmed)) return sanitizeHTMLContent(trimmed);
+  return sanitizeHTMLContent(String(marked.parse(trimmed, { async: false })));
 }
 
 export function stripHTML(html: string): string {
@@ -92,7 +122,7 @@ export function injectHeadingIDsAndExtractToC(rawContent: string): {
   });
 
   return {
-    html: transformed,
+    html: sanitizeHTMLContent(transformed),
     headings,
     h2Count: headings.filter((h) => h.level === 2).length,
   };

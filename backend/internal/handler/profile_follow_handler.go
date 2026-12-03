@@ -38,6 +38,7 @@ func (h *APIHandler) GetPublicProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	allArticles, _ := h.store.ListArticles("", "")
+	paywall, _ := h.store.GetPaywallSettings()
 	targetUser, err := h.store.GetUserByUsernameOrID(identifier)
 
 	if err == nil && targetUser != nil {
@@ -51,9 +52,13 @@ func (h *APIHandler) GetPublicProfile(w http.ResponseWriter, r *http.Request) {
 			matchByID := a.SubmittedBy != "" && a.SubmittedBy == targetUser.ID
 			matchByName := a.SubmittedBy == "" && strings.EqualFold(a.Author.Name, targetUser.Name)
 			if matchByID || matchByName {
-				userArticles = append(userArticles, a)
 				totalLikes += a.Likes
 				totalViews += a.Views
+				prepareArticleForViewer(&a, viewer, paywall, false, true)
+				// Public profile endpoint only needs article metadata for cards, never full HTML body
+				a.Content = ""
+				a.KeyPoints = nil
+				userArticles = append(userArticles, a)
 			}
 		}
 
@@ -107,9 +112,12 @@ func (h *APIHandler) GetPublicProfile(w http.ResponseWriter, r *http.Request) {
 				copyA := a.Author
 				matchedAuthor = &copyA
 			}
-			matchedArticles = append(matchedArticles, a)
 			totalLikes += a.Likes
 			totalViews += a.Views
+			prepareArticleForViewer(&a, viewer, paywall, false, true)
+			a.Content = ""
+			a.KeyPoints = nil
+			matchedArticles = append(matchedArticles, a)
 		}
 	}
 

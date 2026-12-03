@@ -42,15 +42,16 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ name: fullName, email, password }),
       });
       const json = await res.json();
-      if (!res.ok) {
+      if (!res.ok || !json?.data?.user) {
         throw new Error(json.error || 'Gagal mendaftarkan akun');
       }
 
       setSuccess(true);
-      onRegisterSuccess?.(json.data.token, json.data.user);
+      onRegisterSuccess?.(json.data.token || '__cookie__', json.data.user);
       setTimeout(() => {
         setSuccess(false);
         onNavigate(returnTo || '/dashboard');

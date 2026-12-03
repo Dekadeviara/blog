@@ -101,6 +101,71 @@ func redactSubmittedByForViewer(art *model.Article, viewer *model.User) {
 	}
 }
 
+// prepareArticleForViewer enforces centralized paywall/quota gating, HTML XSS sanitization,
+// and author identity redaction across all article endpoints (detail, list, profile).
+func prepareArticleForViewer(
+	art *model.Article,
+	viewer *model.User,
+	paywall *model.PaywallSettings,
+	isQuotaLocked bool,
+	listOrProfileMode bool,
+) {
+	if art == nil {
+		return
+	}
+	art.Content = sanitizeArticleHTML(art.Content)
+
+	isAuthed := viewer != nil
+	if art.IsPaid && !canViewerReadPaidArticle(viewer, art) {
+		art.IsLocked = true
+		art.LockedReason = "paid"
+		art.KeyPoints = nil
+		if listOrProfileMode {
+			art.Content = ""
+		} else {
+			art.Content = truncateLockedPreview(art.Content)
+		}
+	} else if !isAuthed && ((paywall != nil && paywall.Enabled && listOrProfileMode) || isQuotaLocked) {
+		art.IsLocked = true
+		art.LockedReason = "quota"
+		art.KeyPoints = nil
+		if listOrProfileMode {
+			art.Content = ""
+		} else {
+			art.Content = truncateLockedPreview(art.Content)
+		}
+	}
+
+	if listOrProfileMode {
+		// List and public profile cards never need the full HTML body.
+		if paywall != nil && paywall.Enabled && !isAuthed {
+			art.Content = ""
+		}
+	}
+	redactSubmittedByForViewer(art, viewer)
+}
+
+func requestUsesHTTPS(r *http.Request) bool {
+	if r == nil {
+		return os.Getenv("VERCEL") != ""
+	}
+	return r.TLS != nil ||
+		strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") ||
+		os.Getenv("VERCEL") != ""
+}
+
+func setAuthSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "auth_token",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   7 * 24 * 60 * 60,
+		HttpOnly: true,
+		Secure:   requestUsesHTTPS(r),
+		SameSite: http.SameSiteStrictMode,
+	})
+}
+
 func (h *APIHandler) userCanAccessPaidArticle(r *http.Request, article *model.Article) bool {
 	user, _, _ := h.extractUser(r)
 	return canViewerReadPaidArticle(user, article)
@@ -164,16 +229,11 @@ func (h *APIHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
 	likedMap, _ := h.store.GetLikedArticleIDs(actorKey)
 
 	paywall, _ := h.store.GetPaywallSettings()
-	isAuthed := viewer != nil
 	for i := range articles {
 		if likedMap[articles[i].ID] {
 			articles[i].LikedByMe = true
 		}
-		if (paywall != nil && paywall.Enabled && !isAuthed) || (articles[i].IsPaid && !canViewerReadPaidArticle(viewer, &articles[i])) {
-			articles[i].Content = ""
-			articles[i].KeyPoints = nil
-		}
-		redactSubmittedByForViewer(&articles[i], viewer)
+		prepareArticleForViewer(&articles[i], viewer, paywall, false, true)
 	}
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -249,51 +309,17 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 
 	seriesParts := h.buildSeriesPartSummaries(article.SeriesSlug)
 
-	if article.IsPaid && !canViewerReadPaidArticle(viewer, article) {
-		lockedCopy := *article
-		lockedCopy.Content = truncateLockedPreview(article.Content)
-		lockedCopy.KeyPoints = nil
-		lockedCopy.IsLocked = true
-		lockedCopy.LockedReason = "paid"
-		redactSubmittedByForViewer(&lockedCopy, viewer)
-		resp := map[string]interface{}{
-			"success": true,
-			"data":    lockedCopy,
-		}
-		if len(seriesParts) > 0 {
-			resp["seriesParts"] = seriesParts
-		}
-		h.writeJSON(w, http.StatusOK, resp)
-		return
-	}
-
 	paywall, _ := h.store.GetPaywallSettings()
 	isAuthed := viewer != nil
-	if !isAuthed && h.isRequestQuotaExceeded(r, slug, paywall) {
-		lockedCopy := *article
-		lockedCopy.Content = truncateLockedPreview(article.Content)
-		lockedCopy.KeyPoints = nil
-		lockedCopy.IsLocked = true
-		lockedCopy.LockedReason = "quota"
-		redactSubmittedByForViewer(&lockedCopy, viewer)
-		resp := map[string]interface{}{
-			"success": true,
-			"data":    lockedCopy,
-		}
-		if len(seriesParts) > 0 {
-			resp["seriesParts"] = seriesParts
-		}
-		h.writeJSON(w, http.StatusOK, resp)
-		return
-	}
-
-	// Increment view count in background
-	go func(s string) {
-		_ = h.store.IncrementViews(s)
-	}(slug)
+	quotaLocked := !isAuthed && h.isRequestQuotaExceeded(r, slug, paywall)
 
 	outCopy := *article
-	redactSubmittedByForViewer(&outCopy, viewer)
+	prepareArticleForViewer(&outCopy, viewer, paywall, quotaLocked, false)
+	if !outCopy.IsLocked {
+		go func(s string) {
+			_ = h.store.IncrementViews(s)
+		}(slug)
+	}
 
 	resp := map[string]interface{}{
 		"success": true,
@@ -445,6 +471,9 @@ func (h *APIHandler) MyArticles(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	for i := range list {
+		list[i].Content = sanitizeArticleHTML(list[i].Content)
+	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    list,
@@ -510,6 +539,7 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	payload.Status = nextStatus
+	payload.Content = sanitizeArticleHTML(payload.Content)
 	payload.Featured = existing.Featured
 	payload.SubmittedBy = existing.SubmittedBy
 	payload.Views = existing.Views
@@ -684,6 +714,7 @@ func (h *APIHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		_ = h.store.RevokeToken("tok:"+auth.TokenDigest(rawToken), expAt)
 	}
 
+	isSec := requestUsesHTTPS(r)
 	for _, name := range []string{"auth_token", "token"} {
 		http.SetCookie(w, &http.Cookie{
 			Name:     name,
@@ -691,8 +722,8 @@ func (h *APIHandler) Logout(w http.ResponseWriter, r *http.Request) {
 			Path:     "/",
 			MaxAge:   -1,
 			HttpOnly: true,
-			Secure:   true,
-			SameSite: http.SameSiteLaxMode,
+			Secure:   isSec,
+			SameSite: http.SameSiteStrictMode,
 		})
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -809,12 +840,13 @@ func (h *APIHandler) Login(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal membuat sesi login"})
 		return
 	}
+	setAuthSessionCookie(w, r, token)
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
-			"token": token,
-			"user":  h.withUserPermissions(user),
+			"sessionMode": "cookie",
+			"user":        h.withUserPermissions(user),
 		},
 	})
 }
@@ -869,12 +901,13 @@ func (h *APIHandler) Register(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Akun dibuat tapi gagal membuat sesi"})
 		return
 	}
+	setAuthSessionCookie(w, r, token)
 
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
-			"token": token,
-			"user":  h.withUserPermissions(created),
+			"sessionMode": "cookie",
+			"user":        h.withUserPermissions(created),
 		},
 	})
 }
@@ -1022,13 +1055,14 @@ func (h *APIHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal membuat sesi login Google"})
 		return
 	}
+	setAuthSessionCookie(w, r, token)
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
-			"token":     token,
-			"user":      h.withUserPermissions(user),
-			"isNewUser": isNewUser,
+			"sessionMode": "cookie",
+			"user":        h.withUserPermissions(user),
+			"isNewUser":   isNewUser,
 		},
 	})
 }
@@ -1087,10 +1121,15 @@ func (h *APIHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Website != nil {
 		wStr := strings.TrimSpace(*req.Website)
-		if wStr != "" && !strings.HasPrefix(wStr, "http://") && !strings.HasPrefix(wStr, "https://") {
+		if wStr != "" && !strings.HasPrefix(strings.ToLower(wStr), "http://") && !strings.HasPrefix(strings.ToLower(wStr), "https://") {
 			wStr = "https://" + wStr
 		}
-		req.Website = &wStr
+		cleanWeb, ok := sanitizePublicLinkURL(wStr)
+		if !ok {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL website profil tidak valid"})
+			return
+		}
+		req.Website = &cleanWeb
 	}
 
 	updates := model.UserUpdate{
@@ -1343,6 +1382,9 @@ func (h *APIHandler) AdminListArticles(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
+	}
+	for i := range articles {
+		articles[i].Content = sanitizeArticleHTML(articles[i].Content)
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

@@ -1,18 +1,21 @@
 package handler
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	stdhtml "html"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"blog-backend/internal/model"
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 func hashKeyPart(val string) string {
@@ -21,32 +24,257 @@ func hashKeyPart(val string) string {
 }
 
 var (
-	reDangerousTagBlocks = []*regexp.Regexp{
-		regexp.MustCompile(`(?is)<\s*script\b[^>]*>.*?<\s*/\s*script\s*>`),
-		regexp.MustCompile(`(?is)<\s*iframe\b[^>]*>.*?<\s*/\s*iframe\s*>`),
-		regexp.MustCompile(`(?is)<\s*object\b[^>]*>.*?<\s*/\s*object\s*>`),
-		regexp.MustCompile(`(?is)<\s*embed\b[^>]*>.*?<\s*/\s*embed\s*>`),
-		regexp.MustCompile(`(?is)<\s*form\b[^>]*>.*?<\s*/\s*form\s*>`),
-		regexp.MustCompile(`(?is)<\s*style\b[^>]*>.*?<\s*/\s*style\s*>`),
+	blockedHTMLSubtreeTags = map[string]bool{
+		"script":   true,
+		"style":    true,
+		"iframe":   true,
+		"object":   true,
+		"embed":    true,
+		"applet":   true,
+		"svg":      true,
+		"math":     true,
+		"template": true,
+		"noscript": true,
+		"form":     true,
+		"input":    true,
+		"textarea": true,
+		"button":   true,
+		"select":   true,
+		"option":   true,
+		"meta":     true,
+		"link":     true,
+		"base":     true,
+		"title":    true,
 	}
-	reDangerousVoidTag  = regexp.MustCompile(`(?is)<\s*(?:script|iframe|object|embed|meta|link|base)\b[^>]*/?>`)
-	reInlineEventAttr   = regexp.MustCompile(`(?is)\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)`)
-	reDangerousURIAttr  = regexp.MustCompile(`(?is)\s+(?:href|src|action|formaction)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text/html)[^"]*"|'\s*(?:javascript|vbscript|data:text/html)[^']*')`)
+	allowedArticleTags = map[string]bool{
+		"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
+		"p": true, "br": true, "hr": true,
+		"strong": true, "b": true, "em": true, "i": true, "u": true, "s": true, "del": true, "ins": true,
+		"blockquote": true, "pre": true, "code": true,
+		"ul": true, "ol": true, "li": true,
+		"a": true, "img": true, "figure": true, "figcaption": true,
+		"table": true, "thead": true, "tbody": true, "tfoot": true, "tr": true, "th": true, "td": true,
+		"div": true, "span": true, "sup": true, "sub": true,
+	}
+	voidHTMLTags = map[string]bool{
+		"br": true, "hr": true, "img": true,
+	}
 )
 
-// sanitizeArticleHTML strips script/iframe/object/embed tags, inline event handlers, and javascript: URIs.
+func isSafeSafeID(val string) bool {
+	if len(val) == 0 || len(val) > 80 {
+		return false
+	}
+	for _, r := range val {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func isPositiveDigits(val string) bool {
+	if len(val) == 0 || len(val) > 4 {
+		return false
+	}
+	for _, r := range val {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func sanitizeAnchorHref(raw string) (string, bool) {
+	u := strings.TrimSpace(raw)
+	if u == "" {
+		return "", false
+	}
+	// Strip ASCII control characters / tabs / newlines that browsers may ignore inside schemes
+	for _, r := range u {
+		if r < 0x20 || r == 0x7f {
+			return "", false
+		}
+	}
+	if strings.HasPrefix(u, "#") {
+		return u, true
+	}
+	if strings.HasPrefix(u, "/") && !strings.HasPrefix(u, "//") {
+		return u, true
+	}
+	parsed, err := url.Parse(u)
+	if err != nil {
+		return "", false
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	switch scheme {
+	case "http", "https":
+		if strings.TrimSpace(parsed.Host) == "" {
+			return "", false
+		}
+		return parsed.String(), true
+	case "mailto":
+		if strings.TrimSpace(parsed.Opaque) == "" {
+			return "", false
+		}
+		return parsed.String(), true
+	default:
+		return "", false
+	}
+}
+
+func writeSanitizedHTMLNode(buf *bytes.Buffer, n *html.Node) {
+	if n == nil {
+		return
+	}
+	switch n.Type {
+	case html.TextNode:
+		buf.WriteString(stdhtml.EscapeString(n.Data))
+	case html.ElementNode:
+		tag := strings.ToLower(strings.TrimSpace(n.Data))
+		if blockedHTMLSubtreeTags[tag] {
+			return
+		}
+		if !allowedArticleTags[tag] {
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				writeSanitizedHTMLNode(buf, c)
+			}
+			return
+		}
+
+		// Filter attributes strictly by allow-list
+		var attrs []html.Attribute
+		hasTargetBlank := false
+		for _, a := range n.Attr {
+			if a.Namespace != "" {
+				continue
+			}
+			key := strings.ToLower(strings.TrimSpace(a.Key))
+			val := strings.TrimSpace(a.Val)
+			if strings.HasPrefix(key, "on") || key == "style" || key == "srcdoc" || key == "formaction" {
+				continue
+			}
+			switch key {
+			case "class", "title":
+				if val != "" && len(val) <= 300 {
+					attrs = append(attrs, html.Attribute{Key: key, Val: val})
+				}
+			case "dir":
+				if val == "ltr" || val == "rtl" || val == "auto" {
+					attrs = append(attrs, html.Attribute{Key: "dir", Val: val})
+				}
+			case "id":
+				if isSafeSafeID(val) {
+					attrs = append(attrs, html.Attribute{Key: "id", Val: val})
+				}
+			case "href":
+				if tag == "a" {
+					if safeHref, ok := sanitizeAnchorHref(val); ok {
+						attrs = append(attrs, html.Attribute{Key: "href", Val: safeHref})
+					}
+				}
+			case "target":
+				if tag == "a" && (val == "_blank" || val == "_self") {
+					attrs = append(attrs, html.Attribute{Key: "target", Val: val})
+					if val == "_blank" {
+						hasTargetBlank = true
+					}
+				}
+			case "rel":
+				if tag == "a" && val != "" && len(val) <= 100 {
+					attrs = append(attrs, html.Attribute{Key: "rel", Val: val})
+				}
+			case "src":
+				if tag == "img" {
+					if safeSrc, ok := sanitizeImageAssetURL(val); ok && safeSrc != "" {
+						attrs = append(attrs, html.Attribute{Key: "src", Val: safeSrc})
+					}
+				}
+			case "alt":
+				if tag == "img" {
+					attrs = append(attrs, html.Attribute{Key: "alt", Val: val})
+				}
+			case "width", "height":
+				if tag == "img" && isPositiveDigits(val) {
+					attrs = append(attrs, html.Attribute{Key: key, Val: val})
+				}
+			case "loading":
+				if tag == "img" && (val == "lazy" || val == "eager") {
+					attrs = append(attrs, html.Attribute{Key: "loading", Val: val})
+				}
+			case "colspan", "rowspan":
+				if (tag == "td" || tag == "th") && isPositiveDigits(val) {
+					attrs = append(attrs, html.Attribute{Key: key, Val: val})
+				}
+			}
+		}
+
+		if hasTargetBlank {
+			relIdx := -1
+			for idx, a := range attrs {
+				if a.Key == "rel" {
+					relIdx = idx
+					break
+				}
+			}
+			if relIdx >= 0 {
+				attrs[relIdx].Val = "noopener noreferrer"
+			} else {
+				attrs = append(attrs, html.Attribute{Key: "rel", Val: "noopener noreferrer"})
+			}
+		}
+
+		buf.WriteByte('<')
+		buf.WriteString(tag)
+		for _, a := range attrs {
+			buf.WriteByte(' ')
+			buf.WriteString(a.Key)
+			buf.WriteString(`="`)
+			buf.WriteString(stdhtml.EscapeString(a.Val))
+			buf.WriteByte('"')
+		}
+		buf.WriteByte('>')
+
+		if voidHTMLTags[tag] {
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			writeSanitizedHTMLNode(buf, c)
+		}
+		buf.WriteString("</")
+		buf.WriteString(tag)
+		buf.WriteByte('>')
+	default:
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			writeSanitizedHTMLNode(buf, c)
+		}
+	}
+}
+
+// sanitizeArticleHTML strictly enforces an HTML5 allow-list using an AST parser so XSS vectors
+// (<script>, <iframe>, <svg>, on* attributes, javascript: URIs, malformed tags) are neutralized.
 func sanitizeArticleHTML(raw string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {
 		return ""
 	}
-	for _, re := range reDangerousTagBlocks {
-		s = re.ReplaceAllString(s, "")
+	if !strings.Contains(s, "<") {
+		return s
 	}
-	s = reDangerousVoidTag.ReplaceAllString(s, "")
-	s = reInlineEventAttr.ReplaceAllString(s, "")
-	s = reDangerousURIAttr.ReplaceAllString(s, "")
-	return s
+	contextNode := &html.Node{
+		Type:     html.ElementNode,
+		DataAtom: atom.Body,
+		Data:     "body",
+	}
+	nodes, err := html.ParseFragment(strings.NewReader(s), contextNode)
+	if err != nil {
+		return stdhtml.EscapeString(s)
+	}
+	var buf bytes.Buffer
+	for _, n := range nodes {
+		writeSanitizedHTMLNode(&buf, n)
+	}
+	return strings.TrimSpace(buf.String())
 }
 
 func maskSecretValue(raw string) string {
@@ -116,7 +344,10 @@ func (h *APIHandler) enforceRateLimit(w http.ResponseWriter, key string, limit i
 func rawTokenFromRequest(r *http.Request) string {
 	authHeader := r.Header.Get("Authorization")
 	if strings.HasPrefix(authHeader, "Bearer ") {
-		return strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+		tok := strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+		if tok != "" && tok != "__cookie__" && tok != "null" && tok != "undefined" {
+			return tok
+		}
 	}
 	if c, err := r.Cookie("auth_token"); err == nil && c.Value != "" {
 		return strings.TrimSpace(c.Value)

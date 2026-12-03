@@ -236,6 +236,9 @@ func (h *APIHandler) ListArticleRevisions(w http.ResponseWriter, r *http.Request
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	for i := range revs {
+		revs[i].Content = sanitizeArticleHTML(revs[i].Content)
+	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data":    revs,

@@ -24,6 +24,7 @@ import type {
 } from '../types';
 import { ROLE_LABELS } from '../types';
 import { uploadImageAsWebP } from '../utils/imageUpload';
+import { sanitizeExternalLinkURL, sanitizeImageURL } from '../utils/authSession';
 
 interface PublicProfilePageProps {
   identifier: string;
@@ -337,15 +338,18 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
     return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
   });
 
+  const safeCoverURL = sanitizeImageURL(profile.coverImage);
+  const safeWebsiteURL = sanitizeExternalLinkURL(profile.website);
+
   return (
     <div className="bg-white min-h-screen pt-4 sm:pt-6 pb-16">
       {/* Main Container (Sampul & Konten sejajar dengan border rapi) */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Top Soft Ambient / Custom Cover Banner */}
         <div
-          style={profile.coverImage ? { backgroundImage: `url(${profile.coverImage})` } : undefined}
+          style={safeCoverURL ? { backgroundImage: `url("${encodeURI(safeCoverURL)}")` } : undefined}
           className={`relative z-0 h-32 sm:h-48 w-full rounded-2xl sm:rounded-3xl border border-[#EAECF0] overflow-hidden bg-cover bg-center ${
-            profile.coverImage
+            safeCoverURL
               ? ''
               : 'bg-gradient-to-r from-[#EEF4FF] via-[#E8EEFF] to-[#F5F7FA]'
           }`}
@@ -452,9 +456,9 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                   )
                 )}
 
-                {profile.website ? (
+                {safeWebsiteURL ? (
                   <a
-                    href={profile.website}
+                    href={safeWebsiteURL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[#101828] transition-colors"
