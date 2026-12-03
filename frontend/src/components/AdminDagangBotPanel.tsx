@@ -175,6 +175,9 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   const [researchPromptText, setResearchPromptText] = useState('');
   const [researchResultText, setResearchResultText] = useState('');
 
+  // Tab 3: Susun Funnel final line
+  const [finalFunnelLine, setFinalFunnelLine] = useState('');
+
   // Generator Gambar helpers
   const [imgKeyword, setImgKeyword] = useState('');
   const [imgStyle, setImgStyle] = useState('Editorial fotografi bersih, pencahayaan natural');
@@ -192,12 +195,22 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
         throw new Error(json.error || 'Gagal memuat konfigurasi DagangRank AI');
       }
       const incoming = json.data?.config || {};
+      const loadedKeywords: DagangBotKeywordItem[] = Array.isArray(incoming.keywords)
+        ? incoming.keywords
+        : [];
       setConfig({
         ...DEFAULT_CONFIG,
         ...incoming,
         siteProfile: { ...DEFAULT_CONFIG.siteProfile, ...(incoming.siteProfile || {}) },
-        keywords: Array.isArray(incoming.keywords) ? incoming.keywords : [],
+        keywords: loadedKeywords,
       });
+      if (loadedKeywords.length > 0) {
+        const rank: Record<string, number> = { BOFU: 0, MOFU: 1, TOFU: 2 };
+        const sorted = [...loadedKeywords].sort(
+          (a, b) => (rank[a.funnel || 'TOFU'] ?? 3) - (rank[b.funnel || 'TOFU'] ?? 3)
+        );
+        setFinalFunnelLine(sorted.map((k) => `${k.keyword} (${k.funnel || 'TOFU'})`).join(', '));
+      }
       setLogs(Array.isArray(json.data?.logs) ? json.data.logs : []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data DagangRank AI');
@@ -1412,84 +1425,233 @@ Format output sebagai tabel markdown:
         </div>
       )}
 
-      {/* TAB 3: SUSUN FUNNEL */}
+      {/* TAB 3: SUSUN FUNNEL (LANGKAH 3 DARI 5) */}
       {activeTab === 'funnel' && (
-        <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-[#101828]">3. Susun Funnel (TOFU / MOFU / BOFU)</h2>
-              <p className="text-xs text-[#667085] mt-0.5">
-                Tentukan tahapan funnel & saran judul artikel untuk setiap kata kunci sebelum membuat prompt.
-              </p>
+        <div className="space-y-5">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+              LANGKAH 3 DARI 5
             </div>
-            <button
-              type="button"
-              disabled={saving || config.keywords.length === 0}
-              onClick={() =>
-                void persistConfig({ keywords: config.keywords }, 'Susunan funnel berhasil disimpan.')
-              }
-              className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" />
-              {saving ? 'Menyimpan...' : 'Simpan Funnel'}
-            </button>
+            <h2 className="text-xl font-extrabold tracking-tight text-[#101828] mt-0.5">
+              Susun Kata Kunci
+            </h2>
+            <p className="text-xs text-[#667085] mt-0.5">
+              Petakan intent pencarian ke tahap BOFU, MOFU, dan TOFU.
+            </p>
           </div>
 
-          {config.keywords.length === 0 ? (
-            <div className="p-6 rounded-xl border border-dashed border-[#EAECF0] text-center space-y-2">
-              <p className="text-xs text-[#667085]">Belum ada kata kunci untuk disusun.</p>
+          {/* Card 1: Susun & Klasifikasikan Kata Kunci */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
+            <h3 className="text-sm font-bold text-[#101828]">Susun &amp; Klasifikasikan Kata Kunci</h3>
+
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#F9FAFB] border border-[#EAECF0] text-xs text-[#475467]">
+              Prompt ini dipakai di <strong>chat AI yang sama</strong> dengan langkah 2. AI hanya akan menyusun seluruh kata kunci yang telah dibuat sebelumnya menjadi satu baris dipisah tanda koma (lengkap dengan label funnel).
+            </div>
+
+            <div>
               <button
                 type="button"
-                onClick={() => setActiveTab('keywords')}
-                className="text-xs font-semibold text-[#0044ff] hover:underline cursor-pointer"
+                onClick={() => {
+                  const rank: Record<string, number> = { BOFU: 0, MOFU: 1, TOFU: 2 };
+                  const sorted = [...config.keywords].sort(
+                    (a, b) => (rank[a.funnel || 'TOFU'] ?? 3) - (rank[b.funnel || 'TOFU'] ?? 3)
+                  );
+                  const line = sorted
+                    .map((k) => `${k.keyword} (${(k.funnel || 'TOFU').toUpperCase()})`)
+                    .join(', ');
+                  setFinalFunnelLine(line);
+                  onNotify?.(
+                    line
+                      ? 'Kata kunci otomatis disusun berdasarkan urutan BOFU → MOFU → TOFU.'
+                      : 'Belum ada kata kunci. Tambahkan dulu di Langkah 2.'
+                  );
+                }}
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                Tambah di 2. Kata Kunci
+                <Sparkles className="w-3.5 h-3.5" />
+                Susun Otomatis
               </button>
             </div>
-          ) : (
-            <div className="space-y-3">
-              {config.keywords.map((kw) => (
-                <div
-                  key={kw.id}
-                  className="p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] grid grid-cols-1 md:grid-cols-[200px_130px_minmax(0,1fr)] gap-3 items-center"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#101828] truncate">{kw.keyword}</div>
-                    <div className="text-[11px] text-[#667085]">{kw.category || 'Business Growth'}</div>
-                  </div>
-                  <select
-                    value={kw.funnel || 'TOFU'}
-                    onChange={(e) =>
-                      handleUpdateKeywordField(kw.id, {
-                        funnel: e.target.value as 'TOFU' | 'MOFU' | 'BOFU',
-                      })
-                    }
-                    className="min-h-[36px] px-2.5 py-1.5 text-xs font-semibold border border-[#EAECF0] rounded-lg bg-white"
-                  >
-                    <option value="TOFU">TOFU (Edukasi)</option>
-                    <option value="MOFU">MOFU (Solusi)</option>
-                    <option value="BOFU">BOFU (Konversi)</option>
-                  </select>
-                  <input
-                    type="text"
-                    value={kw.title || ''}
-                    onChange={(e) => handleUpdateKeywordField(kw.id, { title: e.target.value })}
-                    placeholder="Saran judul artikel (opsional)..."
-                    className="min-h-[36px] px-3 py-1.5 text-xs border border-[#EAECF0] rounded-lg bg-white outline-none focus:border-[#0044ff]"
-                  />
-                </div>
-              ))}
-              <div className="flex justify-end pt-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('prompt')}
-                  className="text-xs font-semibold text-[#0044ff] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                >
-                  Lanjut ke 4. Prompt Artikel <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#344054]">
+                Daftar kata kunci final terakhir{' '}
+                <span className="font-normal text-[#667085]">(ber-label funnel)</span>
+              </label>
+              <textarea
+                rows={4}
+                value={finalFunnelLine}
+                onChange={(e) => setFinalFunnelLine(e.target.value)}
+                placeholder="Biaya pembuatan website Bandung (BOFU), Vendor software house Indonesia (BOFU), Cara memilih software kasir (MOFU)"
+                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+              />
             </div>
-          )}
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  const parts = finalFunnelLine
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  if (parts.length === 0) {
+                    void persistConfig(
+                      { keywords: config.keywords },
+                      'Perubahan kata kunci final disimpan.'
+                    );
+                    return;
+                  }
+                  const existingMap = new Map(
+                    config.keywords.map((k) => [k.keyword.toLowerCase(), k])
+                  );
+                  const parsed: DagangBotKeywordItem[] = parts.map((raw, idx) => {
+                    const match = raw.match(/^(.*?)\s*\((BOFU|MOFU|TOFU)\)\s*$/i);
+                    const kwText = (match ? match[1] : raw).trim();
+                    const funnel = (match ? match[2].toUpperCase() : 'TOFU') as
+                      | 'BOFU'
+                      | 'MOFU'
+                      | 'TOFU';
+                    const prev = existingMap.get(kwText.toLowerCase());
+                    return {
+                      id: prev?.id || `kw_${Date.now()}_${idx}`,
+                      keyword: kwText,
+                      title: prev?.title || '',
+                      category: prev?.category || keywordCategory || 'Business Growth',
+                      funnel,
+                      status: prev?.status || 'pending',
+                    };
+                  });
+                  void persistConfig(
+                    { keywords: parsed },
+                    `${parsed.length} kata kunci final berhasil disimpan.`
+                  );
+                }}
+                className="min-h-[38px] px-4 py-2 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                Simpan Perubahan Kata Kunci Final
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('prompt')}
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Lanjut ke Langkah 4: Eksekusi Artikel</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {config.keywords.length > 0 && (
+              <div className="border-t border-[#EAECF0] pt-4 space-y-2">
+                <div className="text-xs font-bold text-[#101828]">
+                  Atur Funnel &amp; Judul per Item ({config.keywords.length})
+                </div>
+                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  {config.keywords.map((kw) => (
+                    <div
+                      key={kw.id}
+                      className="p-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] grid grid-cols-1 md:grid-cols-[200px_135px_minmax(0,1fr)] gap-2.5 items-center"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[#101828] truncate">{kw.keyword}</div>
+                        <div className="text-[11px] text-[#667085]">
+                          {kw.category || 'Business Growth'}
+                        </div>
+                      </div>
+                      <select
+                        value={kw.funnel || 'TOFU'}
+                        onChange={(e) =>
+                          handleUpdateKeywordField(kw.id, {
+                            funnel: e.target.value as 'TOFU' | 'MOFU' | 'BOFU',
+                          })
+                        }
+                        className="min-h-[34px] px-2.5 py-1 text-xs font-semibold border border-[#EAECF0] rounded-lg bg-white"
+                      >
+                        <option value="BOFU">BOFU (Konversi)</option>
+                        <option value="MOFU">MOFU (Solusi)</option>
+                        <option value="TOFU">TOFU (Edukasi)</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={kw.title || ''}
+                        onChange={(e) => handleUpdateKeywordField(kw.id, { title: e.target.value })}
+                        placeholder="Saran judul artikel (opsional)..."
+                        className="min-h-[34px] px-3 py-1 text-xs border border-[#EAECF0] rounded-lg bg-white outline-none focus:border-[#EA580C]"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Card 2: Cara manual via chat AI */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#101828]">Cara manual via chat AI</h3>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Tanpa API key: salin prompt, jalankan di chat AI, lalu tempel hasilnya.
+              </p>
+            </div>
+
+            <ol className="space-y-2 text-xs text-[#344054]">
+              <li className="flex items-center gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-[#101828] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  1
+                </span>
+                <span>Salin prompt di bawah, lalu tempel ke chat AI yang sama dengan langkah 2.</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-[#101828] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  2
+                </span>
+                <span>Salin satu baris hasilnya.</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-[#101828] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  3
+                </span>
+                <span>
+                  Tempel di kotak di atas atau langsung ke{' '}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('prompt')}
+                    className="font-semibold text-[#EA580C] underline cursor-pointer"
+                  >
+                    langkah 4: Prompt Artikel
+                  </button>
+                  .
+                </span>
+              </li>
+            </ol>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-xs font-semibold text-[#344054]">Prompt 3: Susun Kata Kunci</span>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleCopy(
+                    `Dari seluruh daftar kata kunci yang telah kamu buat sebelumnya, susun dan tuliskan kembali SEMUA kata kunci tersebut ke dalam SATU BARIS saja dipisahkan dengan tanda koma, lengkap dengan label funnel di dalam kurung: (BOFU), (MOFU), atau (TOFU).\n\nHANYA susun dari kata kunci yang sudah dibuat sebelumnya, DILARANG membuat atau menambah kata kunci baru. Urutkan: semua BOFU dulu, lalu MOFU, lalu TOFU. Tanpa penomoran dan tanpa penjelasan tambahan.\n\nContoh format:\nkata kunci satu (BOFU), kata kunci dua (BOFU), kata kunci tiga (MOFU), kata kunci empat (TOFU)`,
+                    'prompt3'
+                  )
+                }
+                className="min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {copiedField === 'prompt3' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedField === 'prompt3' ? 'Tersalin' : 'Salin Prompt'}
+              </button>
+            </div>
+
+            <textarea
+              readOnly
+              rows={6}
+              value={`Dari seluruh daftar kata kunci yang telah kamu buat sebelumnya, susun dan tuliskan kembali SEMUA kata kunci tersebut ke dalam SATU BARIS saja dipisahkan dengan tanda koma, lengkap dengan label funnel di dalam kurung: (BOFU), (MOFU), atau (TOFU).\n\nHANYA susun dari kata kunci yang sudah dibuat sebelumnya, DILARANG membuat atau menambah kata kunci baru. Urutkan: semua BOFU dulu, lalu MOFU, lalu TOFU. Tanpa penomoran dan tanpa penjelasan tambahan.\n\nContoh format:\nkata kunci satu (BOFU), kata kunci dua (BOFU), kata kunci tiga (MOFU), kata kunci empat (TOFU)`}
+              className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] rounded-xl text-[#344054] outline-none"
+            />
+          </div>
         </div>
       )}
 
