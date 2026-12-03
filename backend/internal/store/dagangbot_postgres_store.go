@@ -95,3 +95,4 @@ func (ps *PostgresStore) AppendDagangBotLog(entry model.DagangBotRequestLog) err
 	`, dagangBotLogsSettingKey, string(raw))
 	return err
 }
+

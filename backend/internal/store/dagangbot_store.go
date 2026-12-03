@@ -30,6 +30,15 @@ func normalizeDagangBotConfig(cfg model.DagangBotConfig) model.DagangBotConfig {
 		st = "draft"
 	}
 	cfg.DefaultStatus = st
+	if strings.TrimSpace(cfg.SiteProfile.Language) == "" {
+		cfg.SiteProfile.Language = "Bahasa Indonesia"
+	}
+	if strings.TrimSpace(cfg.SiteProfile.ToneOfVoice) == "" {
+		cfg.SiteProfile.ToneOfVoice = "Profesional, informatif, dan mudah dipahami"
+	}
+	if cfg.Keywords == nil {
+		cfg.Keywords = []model.DagangBotKeywordItem{}
+	}
 	return cfg
 }
 
@@ -113,3 +122,4 @@ func (fs *FileStore) AppendDagangBotLog(entry model.DagangBotRequestLog) error {
 	}
 	return os.WriteFile(fs.dagangBotLogsPath(), b, 0644)
 }
+

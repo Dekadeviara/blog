@@ -378,11 +378,12 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("GET /api/admin/membership/orders", api.AdminListMembershipOrders)
 	mux.HandleFunc("PUT /api/admin/membership/orders/{id}/confirm", api.AdminConfirmMembershipOrder)
 
-	// Dagang Bot Integration & Automated Article API
+	// Dagang Bot Studio & Automated Article API
 	mux.HandleFunc("GET /api/admin/integrations/dagangbot", api.AdminGetDagangBotIntegration)
 	mux.HandleFunc("PUT /api/admin/integrations/dagangbot", api.AdminUpdateDagangBotIntegration)
 	mux.HandleFunc("POST /api/admin/integrations/dagangbot/token/generate", api.AdminGenerateDagangBotToken)
 	mux.HandleFunc("DELETE /api/admin/integrations/dagangbot/token", api.AdminRevokeDagangBotToken)
+	mux.HandleFunc("POST /api/admin/integrations/dagangbot/import", api.AdminImportDagangBotArticles)
 	mux.HandleFunc("POST /api/integrations/dagangbot/articles", api.DagangBotCreateArticle)
 
 	if serveSPA {

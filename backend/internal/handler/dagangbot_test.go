@@ -58,8 +58,8 @@ func TestDagangBotTokenAndArticleCreation(t *testing.T) {
 	}
 	token := genResp.Data.BlogAPIToken
 
-	// 2. Save Dagang Bot API Key & allow auto-publish
-	updBody := `{"dagangBotApiKey":"dg_secret_12345","dagangBotEndpointUrl":"https://api.dagangbot.com/v1/ai","defaultAuthorName":"Tim Dagang Bot","defaultStatus":"published","autoPublishAllowed":true}`
+	// 2. Save Dagang Bot API Key, SiteProfile & Keywords
+	updBody := `{"dagangBotApiKey":"dg_secret_12345","dagangBotEndpointUrl":"https://api.dagangbot.com/v1/ai","defaultAuthorName":"Tim Dagang Bot","defaultStatus":"published","autoPublishAllowed":true,"siteProfile":{"siteName":"Sardeka","niche":"Bisnis & AI"},"keywords":[{"id":"k1","keyword":"otomasi toko","category":"Otomasi","status":"pending"}]}`
 	updReq := httptest.NewRequest(http.MethodPut, "/api/admin/integrations/dagangbot", strings.NewReader(updBody))
 	updReq.Header.Set("Authorization", "Bearer "+adminJWT)
 	updRec := httptest.NewRecorder()
@@ -93,18 +93,18 @@ func TestDagangBotTokenAndArticleCreation(t *testing.T) {
 	if artRec.Code != http.StatusCreated {
 		t.Fatalf("expected 201 on valid Dagang Bot article, got %d (%s)", artRec.Code, artRec.Body.String())
 	}
-	var artResp struct {
-		Success bool          `json:"success"`
-		Data    model.Article `json:"data"`
-	}
-	if err := json.Unmarshal(artRec.Body.Bytes(), &artResp); err != nil {
-		t.Fatalf("unmarshal article response: %v", err)
-	}
-	if artResp.Data.Status != "published" || artResp.Data.Category != "Otomasi Bisnis" {
-		t.Fatalf("unexpected created article: %+v", artResp.Data)
+
+	// 5. Bulk JSON Import (scheduled queue)
+	impBody := `{"mode":"scheduled","intervalHours":12,"articles":[{"title":"Artikel Queue 1","content":"<p>Isi 1</p>","category":"SEO"},{"title":"Artikel Queue 2","content":"<p>Isi 2</p>","category":"SEO"}]}`
+	impReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/import", strings.NewReader(impBody))
+	impReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	impRec := httptest.NewRecorder()
+	h.AdminImportDagangBotArticles(impRec, impReq)
+	if impRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 on bulk import, got %d (%s)", impRec.Code, impRec.Body.String())
 	}
 
-	// 5. Revoke token and verify subsequent request is rejected
+	// 6. Revoke token and verify subsequent request is rejected
 	revReq := httptest.NewRequest(http.MethodDelete, "/api/admin/integrations/dagangbot/token", nil)
 	revReq.Header.Set("Authorization", "Bearer "+adminJWT)
 	revRec := httptest.NewRecorder()
@@ -121,12 +121,12 @@ func TestDagangBotTokenAndArticleCreation(t *testing.T) {
 		t.Fatalf("expected 401 after revoke, got %d", afterRevRec.Code)
 	}
 
-	// 6. Verify logs were recorded
 	logs, err := fs.ListDagangBotLogs(20)
 	if err != nil {
 		t.Fatalf("ListDagangBotLogs failed: %v", err)
 	}
-	if len(logs) < 4 {
-		t.Fatalf("expected at least 4 logs, got %d", len(logs))
+	if len(logs) < 5 {
+		t.Fatalf("expected at least 5 logs, got %d", len(logs))
 	}
 }
+

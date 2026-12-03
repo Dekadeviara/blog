@@ -13,6 +13,26 @@ import (
 	"blog-backend/internal/model"
 )
 
+type dagangBotArticleInput struct {
+	Title           string   `json:"title"`
+	Slug            string   `json:"slug"`
+	Summary         string   `json:"summary"`
+	Content         string   `json:"content"`
+	Category        string   `json:"category"`
+	Tags            []string `json:"tags"`
+	CoverImage      string   `json:"coverImage"`
+	CoverAlt        string   `json:"coverAlt"`
+	CoverCaption    string   `json:"coverCaption"`
+	Status          string   `json:"status"`
+	AuthorName      string   `json:"authorName"`
+	KeyPoints       []string `json:"keyPoints"`
+	FocusKeyphrase  string   `json:"focusKeyphrase"`
+	SEOTitle        string   `json:"seoTitle"`
+	MetaTitle       string   `json:"metaTitle"`
+	MetaDescription string   `json:"metaDescription"`
+	ScheduledAt     string   `json:"scheduledAt"`
+}
+
 func generateDagangBotSecretToken() (string, error) {
 	buf := make([]byte, 20)
 	if _, err := rand.Read(buf); err != nil {
@@ -40,6 +60,63 @@ func newDagangBotLogID() string {
 		return fmt.Sprintf("log_%d", time.Now().UnixNano())
 	}
 	return "log_" + hex.EncodeToString(buf)
+}
+
+func (h *APIHandler) buildArticleFromDagangBotInput(
+	in dagangBotArticleInput,
+	defaultAuthor string,
+	status string,
+	scheduledAt *time.Time,
+) (model.Article, error) {
+	coverImage := ""
+	if strings.TrimSpace(in.CoverImage) != "" {
+		cleanCover, ok := sanitizeImageAssetURL(in.CoverImage)
+		if !ok {
+			return model.Article{}, fmt.Errorf("URL coverImage tidak valid")
+		}
+		coverImage = cleanCover
+	}
+	category := strings.TrimSpace(in.Category)
+	if category == "" {
+		category = "Business Growth"
+	}
+	authorName := strings.TrimSpace(in.AuthorName)
+	if authorName == "" {
+		authorName = defaultAuthor
+	}
+	seoTitleVal := strings.TrimSpace(in.SEOTitle)
+	if seoTitleVal == "" {
+		seoTitleVal = strings.TrimSpace(in.MetaTitle)
+	}
+	var seo *model.PostSEO
+	if strings.TrimSpace(in.FocusKeyphrase) != "" || seoTitleVal != "" || strings.TrimSpace(in.MetaDescription) != "" {
+		seo = &model.PostSEO{
+			FocusKeyphrase:  strings.TrimSpace(in.FocusKeyphrase),
+			SEOTitle:        seoTitleVal,
+			MetaDescription: strings.TrimSpace(in.MetaDescription),
+			SchemaType:      "BlogPosting",
+		}
+	}
+	return model.Article{
+		Title:        strings.TrimSpace(in.Title),
+		Slug:         strings.TrimSpace(in.Slug),
+		Summary:      strings.TrimSpace(in.Summary),
+		Content:      strings.TrimSpace(in.Content),
+		Category:     category,
+		Tags:         in.Tags,
+		CoverImage:   coverImage,
+		CoverAlt:     strings.TrimSpace(in.CoverAlt),
+		CoverCaption: strings.TrimSpace(in.CoverCaption),
+		KeyPoints:    in.KeyPoints,
+		Status:       status,
+		ScheduledAt:  scheduledAt,
+		SEO:          seo,
+		Author: model.Author{
+			Name: authorName,
+			Role: "Automation Bot",
+			Bio:  "Konten otomatis terintegrasi melalui Dagang Bot Studio.",
+		},
+	}, nil
 }
 
 func (h *APIHandler) AdminGetDagangBotIntegration(w http.ResponseWriter, r *http.Request) {
@@ -70,11 +147,13 @@ func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *h
 		return
 	}
 	var body struct {
-		DagangBotAPIKey      string `json:"dagangBotApiKey"`
-		DagangBotEndpointURL string `json:"dagangBotEndpointUrl"`
-		DefaultAuthorName    string `json:"defaultAuthorName"`
-		DefaultStatus        string `json:"defaultStatus"`
-		AutoPublishAllowed   bool   `json:"autoPublishAllowed"`
+		DagangBotAPIKey      *string                      `json:"dagangBotApiKey"`
+		DagangBotEndpointURL *string                      `json:"dagangBotEndpointUrl"`
+		DefaultAuthorName    *string                      `json:"defaultAuthorName"`
+		DefaultStatus        *string                      `json:"defaultStatus"`
+		AutoPublishAllowed   *bool                        `json:"autoPublishAllowed"`
+		SiteProfile          *model.DagangBotSiteProfile  `json:"siteProfile"`
+		Keywords             []model.DagangBotKeywordItem `json:"keywords"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
@@ -87,11 +166,27 @@ func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *h
 		return
 	}
 
-	current.DagangBotAPIKey = strings.TrimSpace(body.DagangBotAPIKey)
-	current.DagangBotEndpointURL = strings.TrimSpace(body.DagangBotEndpointURL)
-	current.DefaultAuthorName = strings.TrimSpace(body.DefaultAuthorName)
-	current.DefaultStatus = strings.TrimSpace(body.DefaultStatus)
-	current.AutoPublishAllowed = body.AutoPublishAllowed
+	if body.DagangBotAPIKey != nil {
+		current.DagangBotAPIKey = strings.TrimSpace(*body.DagangBotAPIKey)
+	}
+	if body.DagangBotEndpointURL != nil {
+		current.DagangBotEndpointURL = strings.TrimSpace(*body.DagangBotEndpointURL)
+	}
+	if body.DefaultAuthorName != nil {
+		current.DefaultAuthorName = strings.TrimSpace(*body.DefaultAuthorName)
+	}
+	if body.DefaultStatus != nil {
+		current.DefaultStatus = strings.TrimSpace(*body.DefaultStatus)
+	}
+	if body.AutoPublishAllowed != nil {
+		current.AutoPublishAllowed = *body.AutoPublishAllowed
+	}
+	if body.SiteProfile != nil {
+		current.SiteProfile = *body.SiteProfile
+	}
+	if body.Keywords != nil {
+		current.Keywords = body.Keywords
+	}
 
 	updated, err := h.store.UpdateDagangBotConfig(*current)
 	if err != nil {
@@ -104,7 +199,7 @@ func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *h
 		Source:     "config_update",
 		StatusCode: http.StatusOK,
 		Success:    true,
-		Message:    fmt.Sprintf("Konfigurasi Dagang Bot diperbarui oleh %s.", admin.Name),
+		Message:    fmt.Sprintf("Konfigurasi Dagang Bot Studio diperbarui oleh %s.", admin.Name),
 	})
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -184,6 +279,95 @@ func (h *APIHandler) AdminRevokeDagangBotToken(w http.ResponseWriter, r *http.Re
 	})
 }
 
+func (h *APIHandler) AdminImportDagangBotArticles(w http.ResponseWriter, r *http.Request) {
+	admin, ok := h.requirePermission(w, r, "articles:manage")
+	if !ok {
+		return
+	}
+	var body struct {
+		Articles      []dagangBotArticleInput `json:"articles"`
+		Mode          string                  `json:"mode"` // "draft" | "published" | "scheduled"
+		StartAt       string                  `json:"startAt"`
+		IntervalHours int                     `json:"intervalHours"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format JSON import tidak valid"})
+		return
+	}
+	if len(body.Articles) == 0 {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Minimal 1 artikel diperlukan untuk import"})
+		return
+	}
+
+	cfg, err := h.store.GetDagangBotConfig()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	mode := strings.ToLower(strings.TrimSpace(body.Mode))
+	if mode != "published" && mode != "scheduled" {
+		mode = "draft"
+	}
+	interval := body.IntervalHours
+	if interval <= 0 {
+		interval = 24
+	}
+	startTime := time.Now().UTC().Add(1 * time.Hour)
+	if strings.TrimSpace(body.StartAt) != "" {
+		if parsed, parseErr := time.Parse(time.RFC3339, strings.TrimSpace(body.StartAt)); parseErr == nil {
+			startTime = parsed.UTC()
+		}
+	}
+
+	createdList := make([]*model.Article, 0, len(body.Articles))
+	for idx, item := range body.Articles {
+		if strings.TrimSpace(item.Title) == "" || strings.TrimSpace(item.Content) == "" {
+			continue
+		}
+		var sched *time.Time
+		st := mode
+		if mode == "scheduled" {
+			t := startTime.Add(time.Duration(idx*interval) * time.Hour)
+			sched = &t
+		}
+		art, buildErr := h.buildArticleFromDagangBotInput(item, cfg.DefaultAuthorName, st, sched)
+		if buildErr != nil {
+			continue
+		}
+		created, createErr := h.store.CreateArticle(art)
+		if createErr != nil {
+			continue
+		}
+		h.ensureCategoryExists(created.Category)
+		if created.Status == "published" {
+			h.notifySubscribersNewArticle(r.Context(), created)
+		}
+		createdList = append(createdList, created)
+		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
+			ID:            newDagangBotLogID(),
+			Source:        "json_import",
+			StatusCode:    http.StatusCreated,
+			Success:       true,
+			ArticleID:     created.ID,
+			ArticleTitle:  created.Title,
+			ArticleStatus: created.Status,
+			Message:       fmt.Sprintf("Import JSON oleh %s: \"%s\" (%s).", admin.Name, created.Title, created.Status),
+		})
+	}
+
+	if len(createdList) == 0 {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tidak ada artikel valid yang berhasil diimpor (pastikan title & content terisi)"})
+		return
+	}
+
+	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true,
+		"count":   len(createdList),
+		"data":    createdList,
+	})
+}
+
 func (h *APIHandler) DagangBotCreateArticle(w http.ResponseWriter, r *http.Request) {
 	cfg, err := h.store.GetDagangBotConfig()
 	if err != nil {
@@ -205,20 +389,7 @@ func (h *APIHandler) DagangBotCreateArticle(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	var body struct {
-		Title        string   `json:"title"`
-		Slug         string   `json:"slug"`
-		Summary      string   `json:"summary"`
-		Content      string   `json:"content"`
-		Category     string   `json:"category"`
-		Tags         []string `json:"tags"`
-		CoverImage   string   `json:"coverImage"`
-		CoverAlt     string   `json:"coverAlt"`
-		CoverCaption string   `json:"coverCaption"`
-		Status       string   `json:"status"`
-		AuthorName   string   `json:"authorName"`
-		KeyPoints    []string `json:"keyPoints"`
-	}
+	var body dagangBotArticleInput
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
 			ID:         newDagangBotLogID(),
@@ -246,16 +417,6 @@ func (h *APIHandler) DagangBotCreateArticle(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	coverImage := ""
-	if strings.TrimSpace(body.CoverImage) != "" {
-		cleanCover, ok := sanitizeImageAssetURL(body.CoverImage)
-		if !ok {
-			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL coverImage tidak valid"})
-			return
-		}
-		coverImage = cleanCover
-	}
-
 	requestedStatus := strings.ToLower(strings.TrimSpace(body.Status))
 	if requestedStatus == "" {
 		requestedStatus = cfg.DefaultStatus
@@ -265,32 +426,10 @@ func (h *APIHandler) DagangBotCreateArticle(w http.ResponseWriter, r *http.Reque
 		finalStatus = "published"
 	}
 
-	category := strings.TrimSpace(body.Category)
-	if category == "" {
-		category = "Business Growth"
-	}
-	authorName := strings.TrimSpace(body.AuthorName)
-	if authorName == "" {
-		authorName = cfg.DefaultAuthorName
-	}
-
-	article := model.Article{
-		Title:        title,
-		Slug:         strings.TrimSpace(body.Slug),
-		Summary:      strings.TrimSpace(body.Summary),
-		Content:      content,
-		Category:     category,
-		Tags:         body.Tags,
-		CoverImage:   coverImage,
-		CoverAlt:     strings.TrimSpace(body.CoverAlt),
-		CoverCaption: strings.TrimSpace(body.CoverCaption),
-		KeyPoints:    body.KeyPoints,
-		Status:       finalStatus,
-		Author: model.Author{
-			Name: authorName,
-			Role: "Automation Bot",
-			Bio:  "Konten otomatis terintegrasi melalui Dagang Bot API.",
-		},
+	article, buildErr := h.buildArticleFromDagangBotInput(body, cfg.DefaultAuthorName, finalStatus, nil)
+	if buildErr != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": buildErr.Error()})
+		return
 	}
 
 	created, err := h.store.CreateArticle(article)

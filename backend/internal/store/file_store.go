@@ -254,17 +254,17 @@ func (r userRecord) toModel() model.User {
 }
 
 type FileStore struct {
-	mu                   sync.RWMutex
-	filePath             string
-	usersPath            string
-	subscribersPath      string
-	categoriesPath       string
-	rbacPath             string
-	adsPath              string
-	heroSettingsPath     string
-	paywallSettingsPath  string
-	adSettingsPath       string
-	midtransSettingsPath string
+	mu                    sync.RWMutex
+	filePath              string
+	usersPath             string
+	subscribersPath       string
+	categoriesPath        string
+	rbacPath              string
+	adsPath               string
+	heroSettingsPath      string
+	paywallSettingsPath   string
+	adSettingsPath        string
+	midtransSettingsPath  string
 	sponsorAdsPath        string
 	sponsorAdPackagesPath string
 	membershipPlansPath   string
@@ -287,16 +287,16 @@ type FileStore struct {
 	membershipOrders      []model.MembershipOrder
 	articleLikes          map[string]map[string]bool
 	comments              []model.ArticleComment
-	notifications        []model.Notification
-	trafficDaily         map[string]*model.TrafficDayPoint
-	rateLimits           map[string]*rateLimitEntry
-	revokedTokens        map[string]time.Time
-	heroSettings         model.HeroBannerSettings
-	paywallSettings      model.PaywallSettings
-	midtransSettings     model.MidtransSettings
-	adRotationMode       string
-	revenueShareState    model.RevenueShareState
-	siteCMS              model.SiteCMSConfig
+	notifications         []model.Notification
+	trafficDaily          map[string]*model.TrafficDayPoint
+	rateLimits            map[string]*rateLimitEntry
+	revokedTokens         map[string]time.Time
+	heroSettings          model.HeroBannerSettings
+	paywallSettings       model.PaywallSettings
+	midtransSettings      model.MidtransSettings
+	adRotationMode        string
+	revenueShareState     model.RevenueShareState
+	siteCMS               model.SiteCMSConfig
 }
 
 func NormalizeAdRotationMode(mode string) string {
@@ -377,48 +377,48 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 	}
 
 	fs := &FileStore{
-		filePath:             storagePath,
-		usersPath:            filepath.Join(dir, "users.json"),
-		subscribersPath:      filepath.Join(dir, "subscribers.json"),
-		categoriesPath:       filepath.Join(dir, "categories.json"),
-		rbacPath:             filepath.Join(dir, "rbac.json"),
-		adsPath:              filepath.Join(dir, "ads.json"),
-		heroSettingsPath:     filepath.Join(dir, "hero_settings.json"),
-		paywallSettingsPath:  filepath.Join(dir, "paywall_settings.json"),
-		adSettingsPath:       filepath.Join(dir, "ad_settings.json"),
-		midtransSettingsPath: filepath.Join(dir, "midtrans_settings.json"),
+		filePath:              storagePath,
+		usersPath:             filepath.Join(dir, "users.json"),
+		subscribersPath:       filepath.Join(dir, "subscribers.json"),
+		categoriesPath:        filepath.Join(dir, "categories.json"),
+		rbacPath:              filepath.Join(dir, "rbac.json"),
+		adsPath:               filepath.Join(dir, "ads.json"),
+		heroSettingsPath:      filepath.Join(dir, "hero_settings.json"),
+		paywallSettingsPath:   filepath.Join(dir, "paywall_settings.json"),
+		adSettingsPath:        filepath.Join(dir, "ad_settings.json"),
+		midtransSettingsPath:  filepath.Join(dir, "midtrans_settings.json"),
 		sponsorAdsPath:        filepath.Join(dir, "sponsor_ads.json"),
 		sponsorAdPackagesPath: filepath.Join(dir, "sponsor_ad_packages.json"),
 		membershipPlansPath:   filepath.Join(dir, "membership_plans.json"),
-		membershipOrdersPath: filepath.Join(dir, "membership_orders.json"),
-		articleLikesPath:     filepath.Join(dir, "article_likes.json"),
-		revenueSharePath:     filepath.Join(dir, "revenue_share.json"),
-		siteCMSPath:          filepath.Join(dir, "site_cms.json"),
-		commentsPath:         filepath.Join(dir, "article_comments.json"),
-		notificationsPath:    filepath.Join(dir, "notifications.json"),
-		trafficDailyPath:     filepath.Join(dir, "traffic_daily.json"),
-		articles:             []model.Article{},
-		users:                []model.User{},
-		subscribers:          []model.Subscriber{},
-		categories:           []model.Category{},
-		rbac:                 DefaultRBACMatrix(),
-		ads:                  []model.AdBanner{},
-		sponsorAds:           []model.SponsorAd{},
-		sponsorAdPackages:    DefaultSponsorAdPackages(),
-		membershipPlans:      DefaultMembershipPlans(),
-		membershipOrders:     []model.MembershipOrder{},
-		articleLikes:         make(map[string]map[string]bool),
-		comments:             []model.ArticleComment{},
-		notifications:        []model.Notification{},
-		trafficDaily:         make(map[string]*model.TrafficDayPoint),
-		rateLimits:           make(map[string]*rateLimitEntry),
-		revokedTokens:        make(map[string]time.Time),
-		heroSettings:         defaultHeroSettings(),
-		paywallSettings:      defaultPaywallSettings(),
-		midtransSettings:     defaultMidtransSettings(),
-		adRotationMode:       "weighted",
-		revenueShareState:    defaultRevenueShareState(),
-		siteCMS:              DefaultSiteCMSConfig(),
+		membershipOrdersPath:  filepath.Join(dir, "membership_orders.json"),
+		articleLikesPath:      filepath.Join(dir, "article_likes.json"),
+		revenueSharePath:      filepath.Join(dir, "revenue_share.json"),
+		siteCMSPath:           filepath.Join(dir, "site_cms.json"),
+		commentsPath:          filepath.Join(dir, "article_comments.json"),
+		notificationsPath:     filepath.Join(dir, "notifications.json"),
+		trafficDailyPath:      filepath.Join(dir, "traffic_daily.json"),
+		articles:              []model.Article{},
+		users:                 []model.User{},
+		subscribers:           []model.Subscriber{},
+		categories:            []model.Category{},
+		rbac:                  DefaultRBACMatrix(),
+		ads:                   []model.AdBanner{},
+		sponsorAds:            []model.SponsorAd{},
+		sponsorAdPackages:     DefaultSponsorAdPackages(),
+		membershipPlans:       DefaultMembershipPlans(),
+		membershipOrders:      []model.MembershipOrder{},
+		articleLikes:          make(map[string]map[string]bool),
+		comments:              []model.ArticleComment{},
+		notifications:         []model.Notification{},
+		trafficDaily:          make(map[string]*model.TrafficDayPoint),
+		rateLimits:            make(map[string]*rateLimitEntry),
+		revokedTokens:         make(map[string]time.Time),
+		heroSettings:          defaultHeroSettings(),
+		paywallSettings:       defaultPaywallSettings(),
+		midtransSettings:      defaultMidtransSettings(),
+		adRotationMode:        "weighted",
+		revenueShareState:     defaultRevenueShareState(),
+		siteCMS:               DefaultSiteCMSConfig(),
 	}
 
 	if _, err := os.Stat(storagePath); os.IsNotExist(err) {
@@ -1668,7 +1668,6 @@ func (fs *FileStore) GetStats() (map[string]interface{}, error) {
 		"totalSubscribers": len(fs.subscribers),
 	}, nil
 }
-
 
 func seedArticles() []model.Article {
 	return []model.Article{}

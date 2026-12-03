@@ -1,16 +1,38 @@
 package model
 
-// DagangBotConfig stores integration credentials and automation defaults for Dagang Bot.
+// DagangBotSiteProfile stores website context used to build SEO article prompts.
+type DagangBotSiteProfile struct {
+	SiteName       string `json:"siteName"`
+	SiteURL        string `json:"siteUrl"`
+	Niche          string `json:"niche"`
+	TargetAudience string `json:"targetAudience"`
+	ToneOfVoice    string `json:"toneOfVoice"`
+	Language       string `json:"language"`
+	CallToAction   string `json:"callToAction"`
+}
+
+// DagangBotKeywordItem represents a planned SEO keyword / article topic.
+type DagangBotKeywordItem struct {
+	ID       string `json:"id"`
+	Keyword  string `json:"keyword"`
+	Title    string `json:"title,omitempty"`
+	Category string `json:"category,omitempty"`
+	Status   string `json:"status"` // "pending" | "queued" | "done"
+}
+
+// DagangBotConfig stores integration credentials, studio profile, keywords, and defaults.
 type DagangBotConfig struct {
-	BlogAPIToken         string `json:"blogApiToken"`
-	BlogTokenCreatedAt   string `json:"blogTokenCreatedAt,omitempty"`
-	BlogTokenLastUsedAt  string `json:"blogTokenLastUsedAt,omitempty"`
-	DagangBotAPIKey      string `json:"dagangBotApiKey"`
-	DagangBotEndpointURL string `json:"dagangBotEndpointUrl,omitempty"`
-	DefaultAuthorName    string `json:"defaultAuthorName"`
-	DefaultStatus        string `json:"defaultStatus"`
-	AutoPublishAllowed   bool   `json:"autoPublishAllowed"`
-	UpdatedAt            string `json:"updatedAt,omitempty"`
+	BlogAPIToken         string                 `json:"blogApiToken"`
+	BlogTokenCreatedAt   string                 `json:"blogTokenCreatedAt,omitempty"`
+	BlogTokenLastUsedAt  string                 `json:"blogTokenLastUsedAt,omitempty"`
+	DagangBotAPIKey      string                 `json:"dagangBotApiKey"`
+	DagangBotEndpointURL string                 `json:"dagangBotEndpointUrl,omitempty"`
+	DefaultAuthorName    string                 `json:"defaultAuthorName"`
+	DefaultStatus        string                 `json:"defaultStatus"`
+	AutoPublishAllowed   bool                   `json:"autoPublishAllowed"`
+	SiteProfile          DagangBotSiteProfile   `json:"siteProfile"`
+	Keywords             []DagangBotKeywordItem `json:"keywords"`
+	UpdatedAt            string                 `json:"updatedAt,omitempty"`
 }
 
 // DagangBotRequestLog captures compact request/audit history for Dagang Bot integration.
@@ -25,3 +47,4 @@ type DagangBotRequestLog struct {
 	ArticleStatus string `json:"articleStatus,omitempty"`
 	Message       string `json:"message"`
 }
+
