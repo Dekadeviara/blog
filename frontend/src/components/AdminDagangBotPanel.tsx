@@ -49,6 +49,7 @@ interface DagangBotSiteProfile {
   toneOfVoice: string;
   language: string;
   callToAction: string;
+  companyProfile: string;
 }
 
 interface DagangBotKeywordItem {
@@ -119,6 +120,7 @@ const DEFAULT_CONFIG: DagangBotConfig = {
     toneOfVoice: 'Profesional, informatif, dan mudah dipahami',
     language: 'Bahasa Indonesia',
     callToAction: '',
+    companyProfile: '',
   },
   keywords: [],
 };
@@ -161,6 +163,9 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     return d.toISOString().slice(0, 16);
   });
   const [queueIntervalHours, setQueueIntervalHours] = useState(24);
+
+  // Tab 1: Prompt Analisa Website
+  const [analysisPromptText, setAnalysisPromptText] = useState('');
 
   // Generator Gambar helpers
   const [imgKeyword, setImgKeyword] = useState('');
@@ -364,7 +369,11 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
 - Niche/Topik: ${p.niche || 'Bisnis & Teknologi'}
 - Target Audiens: ${p.targetAudience || 'Pembaca umum & pelaku usaha'}
 - Gaya Bahasa: ${p.toneOfVoice || 'Profesional & mudah dipahami'}
-${p.callToAction ? `- CTA Penutup: ${p.callToAction}\n` : ''}
+${p.callToAction ? `- CTA Penutup: ${p.callToAction}\n` : ''}${
+      p.companyProfile?.trim()
+        ? `\nData Profil Perusahaan / Website (Acuan Konten & Internal Link):\n${p.companyProfile.trim()}\n`
+        : ''
+    }
 Daftar Kata Kunci & Funnel Target (TOFU=Edukasi, MOFU=Perbandingan/Solusi, BOFU=Konversi/Aksi):
 ${kwLines}
 
@@ -881,43 +890,34 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
         </div>
       )}
 
-      {/* TAB 1: DATA WEBSITE */}
+      {/* TAB 1: DATA WEBSITE (LANGKAH 1 DARI 5) */}
       {activeTab === 'site' && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void persistConfig(
-              { siteProfile: config.siteProfile },
-              'Data Website berhasil disimpan.'
-            );
-          }}
-          className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4"
-        >
+        <div className="space-y-5">
           <div>
-            <h2 className="text-base font-bold text-[#101828]">1. Data Website</h2>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+              LANGKAH 1 DARI 5
+            </div>
+            <h2 className="text-xl font-extrabold tracking-tight text-[#101828] mt-0.5">
+              Data Website
+            </h2>
             <p className="text-xs text-[#667085] mt-0.5">
-              Konteks dasar website ini otomatis dimasukkan ke Prompt Artikel di langkah 4.
+              Profil dan struktur website sebagai acuan identitas artikel.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">Nama Website / Brand</label>
-              <input
-                type="text"
-                value={config.siteProfile.siteName}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    siteProfile: { ...prev.siteProfile, siteName: e.target.value },
-                  }))
-                }
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
-              />
+          {/* A. Buat Prompt Analisa Website */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#101828]">A. Buat Prompt Analisa Website</h3>
+              <p className="text-xs text-[#667085] mt-0.5">
+                Sistem otomatis menyertakan URL website, nama brand, dan niche ke dalam prompt analisa.
+              </p>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">URL Website</label>
+            <div className="space-y-1.5 max-w-md">
+              <label className="block text-xs font-semibold text-[#344054]">
+                URL website klien
+              </label>
               <input
                 type="url"
                 value={config.siteProfile.siteUrl}
@@ -927,109 +927,206 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                     siteProfile: { ...prev.siteProfile, siteUrl: e.target.value },
                   }))
                 }
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
+                placeholder="https://www.sardeka.my.id/"
+                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-white border border-[#EAECF0] focus:border-[#EA580C] rounded-xl outline-none"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">Niche / Topik Utama</label>
-              <input
-                type="text"
-                value={config.siteProfile.niche}
-                onChange={(e) =>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const targetUrl = config.siteProfile.siteUrl || 'https://www.sardeka.my.id';
+                  const prompt = `Analisa website ${targetUrl} dan susun # DATA PROFIL PERUSAHAAN (SEO & CONTENT GUIDELINE) secara terstruktur meliputi:
+1. Nama Perusahaan / Brand
+2. Bidang Usaha & Niche (${config.siteProfile.niche || 'Bisnis & Teknologi'})
+3. Layanan & Produk Utama (beserta URL internal jika ada)
+4. Target Audiens (${config.siteProfile.targetAudience || 'Pelaku usaha & pembaca umum'})
+5. Gaya Bahasa (${config.siteProfile.toneOfVoice || 'Profesional & informatif'})
+6. Call-to-Action (CTA) penutup artikel.`;
+                  setAnalysisPromptText(prompt);
+                  onNotify?.('Prompt analisa website siap disalin.');
+                }}
+                className="min-h-[38px] px-4 py-2 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] cursor-pointer"
+              >
+                Buat Prompt (Manual)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const brand = config.siteProfile.siteName || 'Sardeka';
+                  const url = config.siteProfile.siteUrl || 'https://www.sardeka.my.id';
+                  const template = `Berikut adalah ringkasan profil website **${url}** untuk acuan penulisan artikel SEO:
+
+---
+
+# DATA PROFIL PERUSAHAAN (SEO & CONTENT GUIDELINE)
+
+### 1. Nama Perusahaan / Brand
+* **Brand / Nama Komersial:** ${brand}
+* **Website Resmi:** ${url}
+
+### 2. Bidang Usaha
+${config.siteProfile.niche || 'Media, edukasi, dan solusi digital untuk UMKM hingga korporasi di Indonesia.'}
+
+### 3. Target Audiens & Gaya Bahasa
+* **Target Pembaca:** ${config.siteProfile.targetAudience || 'Pemilik usaha, kreator, dan tim digital'}
+* **Gaya Bahasa:** ${config.siteProfile.toneOfVoice || 'Profesional, informatif, dan mudah dipahami'}
+* **Bahasa:** ${config.siteProfile.language || 'Bahasa Indonesia'}
+
+### 4. CTA Penutup Artikel
+${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan panduan lengkap lainnya.`}`;
                   setConfig((prev) => ({
                     ...prev,
-                    siteProfile: { ...prev.siteProfile, niche: e.target.value },
-                  }))
-                }
-                placeholder="Mis. Bisnis, SaaS, Digital Marketing"
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
-              />
+                    siteProfile: { ...prev.siteProfile, companyProfile: template },
+                  }));
+                  onNotify?.('Template Data Perusahaan otomatis diisi. Silakan sesuaikan lalu klik Simpan.');
+                }}
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Analisa Otomatis
+              </button>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">Target Pembaca</label>
-              <input
-                type="text"
-                value={config.siteProfile.targetAudience}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    siteProfile: { ...prev.siteProfile, targetAudience: e.target.value },
-                  }))
-                }
-                placeholder="Mis. Pemilik UMKM, developer, marketer"
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">Gaya Bahasa</label>
-              <input
-                type="text"
-                value={config.siteProfile.toneOfVoice}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    siteProfile: { ...prev.siteProfile, toneOfVoice: e.target.value },
-                  }))
-                }
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-[#344054]">Bahasa</label>
-              <input
-                type="text"
-                value={config.siteProfile.language}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    siteProfile: { ...prev.siteProfile, language: e.target.value },
-                  }))
-                }
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
-              />
-            </div>
+            {analysisPromptText && (
+              <div className="p-4 rounded-xl bg-[#0C111D] text-slate-200 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-300">
+                    Prompt Analisa Website (Manual)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(analysisPromptText, 'siteAnalysis')}
+                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    {copiedField === 'siteAnalysis' ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    Copy Prompt
+                  </button>
+                </div>
+                <pre className="text-xs font-mono text-slate-300 whitespace-pre-wrap leading-relaxed">
+                  {analysisPromptText}
+                </pre>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-[#344054]">
-              Catatan / Call-to-Action Penutup (Opsional)
-            </label>
-            <input
-              type="text"
-              value={config.siteProfile.callToAction}
-              onChange={(e) =>
-                setConfig((prev) => ({
-                  ...prev,
-                  siteProfile: { ...prev.siteProfile, callToAction: e.target.value },
-                }))
-              }
-              placeholder="Mis. Ajak pembaca mencoba DagangRank AI di akhir artikel..."
-              className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
-            />
-          </div>
+          {/* B. Data Perusahaan */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void persistConfig(
+                { siteProfile: config.siteProfile },
+                'Data perusahaan berhasil disimpan.'
+              );
+            }}
+            className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4"
+          >
+            <h3 className="text-sm font-bold text-[#101828]">B. Data Perusahaan</h3>
 
-          <div className="flex items-center justify-between pt-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('keywords')}
-              className="text-xs font-semibold text-[#0044ff] hover:underline inline-flex items-center gap-1 cursor-pointer"
-            >
-              Lanjut ke 2. Kata Kunci <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              {saving ? 'Menyimpan...' : 'Simpan Data Website'}
-            </button>
-          </div>
-        </form>
+            {config.siteProfile.companyProfile?.trim() && (
+              <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>
+                  Data perusahaan sudah tersimpan dan otomatis dipakai di prompt Kata Kunci dan Prompt Artikel.
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[#344054]">
+                  Nama Brand
+                </label>
+                <input
+                  type="text"
+                  value={config.siteProfile.siteName}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      siteProfile: { ...prev.siteProfile, siteName: e.target.value },
+                    }))
+                  }
+                  className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[#344054]">
+                  Niche / Bidang Usaha
+                </label>
+                <input
+                  type="text"
+                  value={config.siteProfile.niche}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      siteProfile: { ...prev.siteProfile, niche: e.target.value },
+                    }))
+                  }
+                  className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-[#344054]">
+                  Gaya Bahasa
+                </label>
+                <input
+                  type="text"
+                  value={config.siteProfile.toneOfVoice}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      siteProfile: { ...prev.siteProfile, toneOfVoice: e.target.value },
+                    }))
+                  }
+                  className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#344054]">
+                Profil perusahaan
+              </label>
+              <textarea
+                rows={12}
+                value={config.siteProfile.companyProfile}
+                onChange={(e) =>
+                  setConfig((prev) => ({
+                    ...prev,
+                    siteProfile: { ...prev.siteProfile, companyProfile: e.target.value },
+                  }))
+                }
+                placeholder={`# DATA PROFIL PERUSAHAAN (SEO & CONTENT GUIDELINE)\n\n### 1. Nama Perusahaan / Brand\n...\n\n### 2. Bidang Usaha\n...\n\n### 3. Layanan & Produk Utama\n...`}
+                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="submit"
+                disabled={saving}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                {saving ? 'Menyimpan...' : 'Simpan Data Perusahaan'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('keywords')}
+                className="text-xs font-semibold text-[#EA580C] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                Lanjut ke 2. Kata Kunci <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* TAB 2: KATA KUNCI */}

@@ -9,6 +9,7 @@ type DagangBotSiteProfile struct {
 	ToneOfVoice    string `json:"toneOfVoice"`
 	Language       string `json:"language"`
 	CallToAction   string `json:"callToAction"`
+	CompanyProfile string `json:"companyProfile"`
 }
 
 // DagangBotKeywordItem represents a planned SEO keyword / article topic.
