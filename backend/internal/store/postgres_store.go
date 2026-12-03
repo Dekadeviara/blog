@@ -61,6 +61,8 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 		return nil, fmt.Errorf("gagal reset seed produksi: %w", err)
 	}
 
+	_ = ps.cleanupPentestArtifactsOnce()
+
 	if err := ps.seedIfEmpty(); err != nil {
 		return nil, fmt.Errorf("gagal seeding artikel awal: %w", err)
 	}
@@ -108,6 +110,55 @@ func (ps *PostgresStore) resetProductionSeedOnce() error {
 		TRUNCATE TABLE articles, users, ad_banners, ads, subscribers, article_likes, membership_orders RESTART IDENTITY CASCADE
 	`)
 	return err
+}
+
+// cleanupPentestArtifactsOnce removes leftover non-production pentest accounts/articles once on Vercel.
+func (ps *PostgresStore) cleanupPentestArtifactsOnce() error {
+	if os.Getenv("VERCEL") == "" {
+		return nil
+	}
+	var inserted string
+	err := ps.db.QueryRow(`
+		INSERT INTO schema_migrations (name)
+		VALUES ('cleanup_pentest_rifqy_20261203')
+		ON CONFLICT (name) DO NOTHING
+		RETURNING name
+	`).Scan(&inserted)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+
+	_, _ = ps.db.Exec(`
+		DELETE FROM preview_tokens
+		WHERE token = 'prv-13bed023ba833f546bd0584ea7a9e7a5'
+		   OR article_id = 'art-1796284242696957311'
+		   OR article_id IN (SELECT id FROM articles WHERE LOWER(slug) = 'pentest-uji-oleh-rifqy-ganteng')
+	`)
+	_, _ = ps.db.Exec(`
+		DELETE FROM post_revisions
+		WHERE article_id = 'art-1796284242696957311'
+		   OR article_id IN (SELECT id FROM articles WHERE LOWER(slug) = 'pentest-uji-oleh-rifqy-ganteng')
+	`)
+	_, _ = ps.db.Exec(`
+		DELETE FROM notifications
+		WHERE message ILIKE '%pentest-uji-oleh-rifqy-ganteng%'
+		   OR message ILIKE '%Pentest Uji oleh RIFQY GANTENG%'
+		   OR user_id IN (SELECT id FROM users WHERE LOWER(email) IN ('pentest1796283159@example.com', 'pentest21796283908@example.com'))
+	`)
+	_, _ = ps.db.Exec(`
+		DELETE FROM articles
+		WHERE id = 'art-1796284242696957311'
+		   OR LOWER(slug) = 'pentest-uji-oleh-rifqy-ganteng'
+		   OR content ILIKE '%HACKED BY RIFQY GANTENG%'
+	`)
+	_, _ = ps.db.Exec(`
+		DELETE FROM users
+		WHERE LOWER(email) IN ('pentest1796283159@example.com', 'pentest21796283908@example.com')
+	`)
+	return nil
 }
 
 func (ps *PostgresStore) migrate() error {

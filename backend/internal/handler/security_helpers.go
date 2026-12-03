@@ -277,6 +277,42 @@ func sanitizeArticleHTML(raw string) string {
 	return strings.TrimSpace(buf.String())
 }
 
+func stripPlainTextHTML(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" || !strings.Contains(s, "<") {
+		return s
+	}
+	contextNode := &html.Node{
+		Type:     html.ElementNode,
+		DataAtom: atom.Body,
+		Data:     "body",
+	}
+	nodes, err := html.ParseFragment(strings.NewReader(s), contextNode)
+	if err != nil {
+		return strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(s, "<", ""), ">", ""))
+	}
+	var buf strings.Builder
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		if n == nil {
+			return
+		}
+		if n.Type == html.ElementNode && blockedHTMLSubtreeTags[strings.ToLower(n.Data)] {
+			return
+		}
+		if n.Type == html.TextNode {
+			buf.WriteString(n.Data)
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	for _, n := range nodes {
+		walk(n)
+	}
+	return strings.Join(strings.Fields(buf.String()), " ")
+}
+
 func maskSecretValue(raw string) string {
 	s := strings.TrimSpace(raw)
 	if s == "" {

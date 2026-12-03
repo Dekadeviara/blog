@@ -3614,8 +3614,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#667085]">
-                        <span>
-                          Menampilkan <strong className="text-[#101828]">{filteredArticles.length}</strong> artikel
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <span>
+                            Menampilkan <strong className="text-[#101828]">{filteredArticles.length}</strong> artikel
+                          </span>
+                          {(articleSearch ||
+                            articleCategoryFilter !== 'all' ||
+                            articlePeriodFilter !== 'all' ||
+                            articleAccessFilter !== 'all') && (
+                            <span className="text-[#EA580C] font-medium">
+                              (filter aktif
+                              {articleCategoryFilter !== 'all' ? ` • Kategori: ${articleCategoryFilter}` : ''}
+                              {articlePeriodFilter !== 'all' ? ` • Periode` : ''}
+                              {articleAccessFilter !== 'all' ? ` • Akses: ${articleAccessFilter}` : ''}
+                              {articleSearch ? ` • Cari: "${articleSearch}"` : ''})
+                            </span>
+                          )}
                         </span>
                         {filteredArticles.length > 0 && (
                           <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-[#344054]">

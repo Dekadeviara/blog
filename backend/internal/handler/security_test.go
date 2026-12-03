@@ -315,6 +315,35 @@ func TestPentestFixesXSSPaywallBypassCookieAuthAndAdsRedaction(t *testing.T) {
 		t.Fatalf("previewToken endpoint leaked unsanitized XSS payload: %s", prevBody)
 	}
 
+	// Rejected articles must NOT be accessible via anonymous previewToken, and Author.Name XSS tags must be stripped
+	rejectedArt, err := st.CreateArticle(model.Article{
+		Title:       "Rejected Pentest",
+		Slug:        "rejected-pentest",
+		Content:     "<p>Ditolak</p>",
+		Category:    "Design",
+		Status:      "rejected",
+		Author:      model.Author{Name: `Attacker <img src=x onerror=alert(1)>`},
+		SubmittedBy: reader.ID,
+	})
+	if err != nil {
+		t.Fatalf("CreateArticle rejected failed: %v", err)
+	}
+	_ = st.CreatePreviewToken(model.PreviewToken{
+		Token:     "prv-rejected-test",
+		ArticleID: rejectedArt.ID,
+		ExpiresAt: time.Now().UTC().Add(1 * time.Hour),
+	})
+	rejReq := httptest.NewRequest(http.MethodGet, "/api/articles/rejected-pentest?previewToken=prv-rejected-test", nil)
+	rejReq.SetPathValue("slug", "rejected-pentest")
+	rejRR := httptest.NewRecorder()
+	h.GetArticleBySlug(rejRR, rejReq)
+	if rejRR.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for rejected article previewToken, got %d (%s)", rejRR.Code, rejRR.Body.String())
+	}
+	if stripped := stripPlainTextHTML(`RIFQY <img src=x onerror=alert(1)>`); strings.Contains(stripped, "<img") || strings.Contains(stripped, "onerror") {
+		t.Fatalf("stripPlainTextHTML failed: %s", stripped)
+	}
+
 	// Check UpdateMyArticle stored content is sanitized and safe link keeps rel=noopener noreferrer
 	reloaded, _ := st.GetArticleByID(draftArt.ID)
 	if strings.Contains(reloaded.Content, "onerror") || strings.Contains(reloaded.Content, "onload") || strings.Contains(reloaded.Content, "ontoggle") || strings.Contains(reloaded.Content, "<svg") || strings.Contains(reloaded.Content, "javascript:") {

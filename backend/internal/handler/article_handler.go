@@ -114,6 +114,16 @@ func prepareArticleForViewer(
 		return
 	}
 	art.Content = sanitizeArticleHTML(art.Content)
+	art.Title = stripPlainTextHTML(art.Title)
+	art.Summary = stripPlainTextHTML(art.Summary)
+	art.Author.Name = stripPlainTextHTML(art.Author.Name)
+	art.Author.Role = stripPlainTextHTML(art.Author.Role)
+	art.Author.Bio = stripPlainTextHTML(art.Author.Bio)
+	if cleanAv, ok := sanitizeImageAssetURL(art.Author.Avatar); ok {
+		art.Author.Avatar = cleanAv
+	} else {
+		art.Author.Avatar = ""
+	}
 
 	isAuthed := viewer != nil
 	if art.IsPaid && !canViewerReadPaidArticle(viewer, art) {
@@ -259,14 +269,16 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 
 	article, err := h.store.GetArticleBySlug(slug)
 	if err != nil {
-		// 1. Check authorized preview token (noindex + private cache)
+		// 1. Check authorized preview token (noindex + private cache; block rejected/trashed articles)
 		if previewToken != "" {
 			if pt, pErr := h.store.GetPreviewToken(previewToken); pErr == nil && pt != nil {
 				if pArt, aErr := h.store.GetArticleByID(pt.ArticleID); aErr == nil && pArt != nil {
-					w.Header().Set("X-Robots-Tag", "noindex, nofollow")
-					w.Header().Set("Cache-Control", "private, no-store")
-					article = pArt
-					err = nil
+					if pArt.Status != "rejected" && pArt.Status != "trash" {
+						w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+						w.Header().Set("Cache-Control", "private, no-store")
+						article = pArt
+						err = nil
+					}
 				}
 			}
 		}
@@ -294,7 +306,8 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
-			if strings.Contains(strings.ToLower(err.Error()), "tidak ditemukan") {
+			errLower := strings.ToLower(err.Error())
+			if strings.Contains(errLower, "tidak ditemukan") || strings.Contains(errLower, "not found") {
 				h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Artikel tidak ditemukan"})
 				return
 			}
@@ -395,7 +408,12 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	payload.SubmittedBy = user.ID
+	payload.Title = stripPlainTextHTML(payload.Title)
+	payload.Summary = stripPlainTextHTML(payload.Summary)
 	payload.Content = sanitizeArticleHTML(payload.Content)
+	payload.Author.Name = stripPlainTextHTML(payload.Author.Name)
+	payload.Author.Role = stripPlainTextHTML(payload.Author.Role)
+	payload.Author.Bio = stripPlainTextHTML(payload.Author.Bio)
 	payload.Views = 0
 	payload.Likes = 0
 	if cleanCover, ok := sanitizeImageAssetURL(payload.CoverImage); ok {
@@ -539,7 +557,12 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	payload.Status = nextStatus
+	payload.Title = stripPlainTextHTML(payload.Title)
+	payload.Summary = stripPlainTextHTML(payload.Summary)
 	payload.Content = sanitizeArticleHTML(payload.Content)
+	payload.Author.Name = stripPlainTextHTML(payload.Author.Name)
+	payload.Author.Role = stripPlainTextHTML(payload.Author.Role)
+	payload.Author.Bio = stripPlainTextHTML(payload.Author.Bio)
 	payload.Featured = existing.Featured
 	payload.SubmittedBy = existing.SubmittedBy
 	payload.Views = existing.Views
