@@ -600,19 +600,22 @@ export const Navbar: React.FC<NavbarProps> = ({
                   >
                     <button
                       type="button"
-                      onClick={() => setAccountOpen((prev) => !prev)}
+                      onClick={() => {
+                        setAccountOpen(false);
+                        onNavigate(isAdminRole(currentUser.role) ? getRoleHomePath(currentUser.role) : '/dashboard');
+                      }}
                       aria-expanded={accountOpen}
                       aria-haspopup="menu"
                       title={`${currentUser.name} • ${
                         currentUser.subscriptionTier === 'premium'
                           ? 'Premium'
                           : ROLE_LABELS[currentUser.role] || currentUser.role
-                      }`}
+                      } (Klik ke Dashboard)`}
                       aria-label={`${currentUser.name} (${
                         currentUser.subscriptionTier === 'premium'
                           ? 'Premium'
                           : ROLE_LABELS[currentUser.role] || currentUser.role
-                      })`}
+                      }) - Buka Dashboard`}
                       className="relative w-8 h-8 rounded-full flex items-center justify-center cursor-pointer shrink-0 group"
                     >
                       <span
