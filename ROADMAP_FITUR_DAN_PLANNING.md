@@ -62,9 +62,9 @@ Dokumen ini menyusun seluruh permintaan fitur baru, perbaikan bug, dan integrasi
 14. **[x] Deteksi Minat Kategori Pembaca & Targeting Iklan Otomatis** *(Selesai)*
     - Sistem mencatat kategori artikel yang paling sering dibaca/dibuka oleh pengunjung atau user (tersimpan lokal + database per user/visitor).
     - Tersedia **Mode D: Smart Interest** di Engine Mode Rotasi Iklan (`/super-admin/iklan/midtrans`) yang memprioritaskan iklan sesuai minat kategori pembaca (dan tetap *fallback* ke semua iklan aktif saat jumlah iklan masih sedikit), serta memprioritaskan rekomendasi artikel terkait.
-15. **[ ] API Artikel Otomatis & Manajemen Token "Dagang Bot"**
-    - Endpoint API khusus eksternal (berautentikasi API Token) agar **Dagang Bot** bisa mengirim/membuat artikel otomatis (*draft* atau langsung *published*).
-    - Halaman/panel khusus di Admin Dashboard untuk **Generate, Lihat (Show/Hide), Copy, dan Revoke Token Dagang Bot** beserta log request ringkas.
+15. **[x] API Artikel Otomatis & Manajemen Token "Dagang Bot"**
+    - Endpoint API khusus eksternal (berautentikasi API Token) agar **Dagang Bot** bisa mengirim/membuat artikel otomatis (*draft* atau langsung *published*) di `POST /api/integrations/dagangbot/articles`.
+    - Halaman/panel khusus di Super Admin Dashboard (`/super-admin/dagang-bot`) untuk menyimpan API Key Dagang Bot serta **Generate, Lihat (Show/Hide), Copy, dan Revoke Token** beserta log request ringkas.
 
 ---
 

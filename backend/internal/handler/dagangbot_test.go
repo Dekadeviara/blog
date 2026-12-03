@@ -1,0 +1,132 @@
+package handler
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"blog-backend/internal/auth"
+	"blog-backend/internal/model"
+	"blog-backend/internal/store"
+)
+
+func TestDagangBotTokenAndArticleCreation(t *testing.T) {
+	tmpDir := t.TempDir()
+	fs, err := store.NewFileStore(filepath.Join(tmpDir, "articles.json"))
+	if err != nil {
+		t.Fatalf("NewFileStore failed: %v", err)
+	}
+	h := NewAPIHandler(fs)
+
+	admin, err := fs.CreateUser(model.User{
+		Name:         "Super Admin",
+		Email:        "superadmin@dagangbot.test",
+		PasswordHash: "hashed",
+		Role:         "super_admin",
+		Status:       "active",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser failed: %v", err)
+	}
+	adminJWT, err := auth.SignToken(admin.ID, admin.Email, admin.Name, admin.Role)
+	if err != nil {
+		t.Fatalf("SignToken failed: %v", err)
+	}
+
+	// 1. Generate Blog API Token
+	genReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/token/generate", nil)
+	genReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	genRec := httptest.NewRecorder()
+	h.AdminGenerateDagangBotToken(genRec, genReq)
+	if genRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on token generate, got %d (%s)", genRec.Code, genRec.Body.String())
+	}
+
+	var genResp struct {
+		Success bool                  `json:"success"`
+		Data    model.DagangBotConfig `json:"data"`
+	}
+	if err := json.Unmarshal(genRec.Body.Bytes(), &genResp); err != nil {
+		t.Fatalf("unmarshal generate response: %v", err)
+	}
+	if !strings.HasPrefix(genResp.Data.BlogAPIToken, "dbot_live_") {
+		t.Fatalf("expected dbot_live_ prefix, got %q", genResp.Data.BlogAPIToken)
+	}
+	token := genResp.Data.BlogAPIToken
+
+	// 2. Save Dagang Bot API Key & allow auto-publish
+	updBody := `{"dagangBotApiKey":"dg_secret_12345","dagangBotEndpointUrl":"https://api.dagangbot.com/v1/ai","defaultAuthorName":"Tim Dagang Bot","defaultStatus":"published","autoPublishAllowed":true}`
+	updReq := httptest.NewRequest(http.MethodPut, "/api/admin/integrations/dagangbot", strings.NewReader(updBody))
+	updReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	updRec := httptest.NewRecorder()
+	h.AdminUpdateDagangBotIntegration(updRec, updReq)
+	if updRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on config update, got %d (%s)", updRec.Code, updRec.Body.String())
+	}
+
+	// 3. Reject unauthorized inbound article request
+	badReq := httptest.NewRequest(http.MethodPost, "/api/integrations/dagangbot/articles", strings.NewReader(`{"title":"Test","content":"Body"}`))
+	badReq.Header.Set("Authorization", "Bearer wrong-token")
+	badRec := httptest.NewRecorder()
+	h.DagangBotCreateArticle(badRec, badReq)
+	if badRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on wrong token, got %d", badRec.Code)
+	}
+
+	// 4. Create article via Dagang Bot token with new category
+	artPayload, _ := json.Marshal(map[string]interface{}{
+		"title":    "Tips Jualan Otomatis dengan Dagang Bot",
+		"summary":  "Ringkasan singkat artikel otomatis.",
+		"content":  "<p>Isi artikel otomatis dari Dagang Bot.</p>",
+		"category": "Otomasi Bisnis",
+		"tags":     []string{"DagangBot", "AI"},
+		"status":   "published",
+	})
+	artReq := httptest.NewRequest(http.MethodPost, "/api/integrations/dagangbot/articles", bytes.NewReader(artPayload))
+	artReq.Header.Set("X-DagangBot-Token", token)
+	artRec := httptest.NewRecorder()
+	h.DagangBotCreateArticle(artRec, artReq)
+	if artRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 on valid Dagang Bot article, got %d (%s)", artRec.Code, artRec.Body.String())
+	}
+	var artResp struct {
+		Success bool          `json:"success"`
+		Data    model.Article `json:"data"`
+	}
+	if err := json.Unmarshal(artRec.Body.Bytes(), &artResp); err != nil {
+		t.Fatalf("unmarshal article response: %v", err)
+	}
+	if artResp.Data.Status != "published" || artResp.Data.Category != "Otomasi Bisnis" {
+		t.Fatalf("unexpected created article: %+v", artResp.Data)
+	}
+
+	// 5. Revoke token and verify subsequent request is rejected
+	revReq := httptest.NewRequest(http.MethodDelete, "/api/admin/integrations/dagangbot/token", nil)
+	revReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	revRec := httptest.NewRecorder()
+	h.AdminRevokeDagangBotToken(revRec, revReq)
+	if revRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on revoke, got %d", revRec.Code)
+	}
+
+	afterRevReq := httptest.NewRequest(http.MethodPost, "/api/integrations/dagangbot/articles", bytes.NewReader(artPayload))
+	afterRevReq.Header.Set("Authorization", "Bearer "+token)
+	afterRevRec := httptest.NewRecorder()
+	h.DagangBotCreateArticle(afterRevRec, afterRevReq)
+	if afterRevRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 after revoke, got %d", afterRevRec.Code)
+	}
+
+	// 6. Verify logs were recorded
+	logs, err := fs.ListDagangBotLogs(20)
+	if err != nil {
+		t.Fatalf("ListDagangBotLogs failed: %v", err)
+	}
+	if len(logs) < 4 {
+		t.Fatalf("expected at least 4 logs, got %d", len(logs))
+	}
+}

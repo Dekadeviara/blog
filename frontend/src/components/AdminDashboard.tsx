@@ -27,6 +27,7 @@ import { seoStatusLabel } from '../utils/seoAnalyzer';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import { AdminCMSPanel } from './AdminCMSPanel';
 import { AdminGSCPanel } from './AdminGSCPanel';
+import { AdminDagangBotPanel } from './AdminDagangBotPanel';
 import { ArticleEditor, ARTICLE_CATEGORY_OPTIONS } from './ArticleEditor';
 import { AdManagerPanel } from './AdManagerPanel';
 import { SponsorAdManagerPanel } from './SponsorAdManagerPanel';
@@ -73,6 +74,7 @@ import {
   BookOpen,
   Lock,
   Unlock,
+  Bot,
   Crown,
   Palette,
 } from 'lucide-react';
@@ -90,7 +92,7 @@ interface AdminDashboardProps {
   onCMSUpdated?: (next?: SiteCMSConfig) => void;
 }
 
-type AdminTab = 'overview' | 'revenue' | 'users' | 'articles' | 'series' | 'moderation' | 'categories' | 'write' | 'ads' | 'subscribers' | 'cms' | 'seo' | 'rbac';
+type AdminTab = 'overview' | 'revenue' | 'users' | 'articles' | 'series' | 'moderation' | 'categories' | 'write' | 'ads' | 'subscribers' | 'cms' | 'seo' | 'dagangbot' | 'rbac';
 
 const ROLE_STYLES: Record<UserRole, string> = {
   super_admin: 'bg-[#0C111D] text-white border-[#0C111D]',
@@ -148,13 +150,17 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
     title: 'SEO — Sitemap & Search Console',
     subtitle: 'Pantau indeks sitemap XML, uji koneksi Google Search Console, dan kirim pembaruan sitemap.',
   },
+  dagangbot: {
+    title: 'Integrasi Dagang Bot & API Artikel',
+    subtitle: 'Kelola API Key Dagang Bot, Token API artikel otomatis (Show/Hide/Copy/Revoke), dan log request.',
+  },
   rbac: {
     title: 'Hak Akses (RBAC)',
     subtitle: 'Atur izin akses tiap role (Super Admin, Admin, Penulis, Pembaca).',
   },
 };
 
-const VALID_TABS: AdminTab[] = ['overview', 'revenue', 'users', 'articles', 'series', 'moderation', 'categories', 'write', 'ads', 'subscribers', 'cms', 'seo', 'rbac'];
+const VALID_TABS: AdminTab[] = ['overview', 'revenue', 'users', 'articles', 'series', 'moderation', 'categories', 'write', 'ads', 'subscribers', 'cms', 'seo', 'dagangbot', 'rbac'];
 
 const ADMIN_TAB_SLUGS: Record<AdminTab, string> = {
   overview: '',
@@ -169,6 +175,7 @@ const ADMIN_TAB_SLUGS: Record<AdminTab, string> = {
   subscribers: 'newsletter',
   cms: 'cms',
   seo: 'seo',
+  dagangbot: 'dagang-bot',
   rbac: 'hak-akses',
 };
 
@@ -195,6 +202,9 @@ const ADMIN_SLUG_TO_TAB: Record<string, AdminTab> = {
   newsletter: 'subscribers',
   cms: 'cms',
   seo: 'seo',
+  dagangbot: 'dagangbot',
+  'dagang-bot': 'dagangbot',
+  integrasi: 'dagangbot',
   rbac: 'rbac',
   'hak-akses': 'rbac',
 };
@@ -1579,6 +1589,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ...(canManageSubscribers ? [{ id: 'subscribers' as const, label: 'Newsletter', icon: Mail }] : []),
         { id: 'cms' as const, label: 'CMS & Tampilan', icon: Palette },
         { id: 'seo' as const, label: 'SEO & Sitemap GSC', icon: Search },
+        { id: 'dagangbot' as const, label: 'Dagang Bot & API', icon: Bot },
         { id: 'rbac' as const, label: 'Hak Akses (RBAC)', icon: ShieldCheck },
       ],
     },
@@ -5051,6 +5062,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               )}
 
               {activeTab === 'seo' && <AdminGSCPanel token={token} />}
+
+              {activeTab === 'dagangbot' && (
+                <AdminDagangBotPanel token={token} onNotify={showToast} />
+              )}
 
               {activeTab === 'rbac' && (
                 <div className="space-y-5">

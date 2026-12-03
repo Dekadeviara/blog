@@ -172,6 +172,11 @@ type Store interface {
 
 	RecordCategoryInterest(actorKey, category string, delta int) error
 	GetTopCategoryInterests(actorKey string, limit int) ([]string, error)
+
+	GetDagangBotConfig() (*model.DagangBotConfig, error)
+	UpdateDagangBotConfig(cfg model.DagangBotConfig) (*model.DagangBotConfig, error)
+	ListDagangBotLogs(limit int) ([]model.DagangBotRequestLog, error)
+	AppendDagangBotLog(entry model.DagangBotRequestLog) error
 }
 
 type userRecord struct {
