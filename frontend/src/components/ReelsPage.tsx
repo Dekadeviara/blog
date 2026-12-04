@@ -879,19 +879,6 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               <span className={railLabelClass}>Reels</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleShareActive}
-              title="Bagikan"
-              aria-label="Bagikan Reels"
-              className={railBtnClass(false)}
-            >
-              <span className="w-7 h-7 flex items-center justify-center shrink-0">
-                <Send className="w-5 h-5" />
-              </span>
-              <span className={railLabelClass}>Bagikan</span>
-            </button>
-
             <div className="relative">
               <button
                 type="button"
@@ -1073,7 +1060,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
           commentsOpen ? 'lg:gap-6' : 'gap-0'
         }`}
       >
-        {/* Mobile Floating Top Overlay Bar (Reels + Category Filter) */}
+        {/* Mobile Floating Top Overlay Bar (Reels) */}
         <div className="md:hidden absolute inset-x-0 top-0 z-30 px-3 pt-3 pb-8 bg-gradient-to-b from-black/70 via-black/25 to-transparent flex items-center justify-between gap-2 pointer-events-none">
           <div className="flex items-center gap-2 pointer-events-auto">
             <button
@@ -1087,24 +1074,6 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
             <span className="text-base font-bold text-white tracking-tight drop-shadow-sm">
               Reels
             </span>
-          </div>
-
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              aria-label="Filter kategori Reels"
-              className="h-8 max-w-[125px] px-2.5 rounded-full bg-black/45 backdrop-blur-xs border border-white/25 text-xs font-semibold text-white outline-none cursor-pointer"
-            >
-              <option value="all" className="text-[#101828]">
-                Semua Topik
-              </option>
-              {categoryNames.map((cat) => (
-                <option key={cat} value={cat} className="text-[#101828]">
-                  {cat}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
 
@@ -1295,7 +1264,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       }}
                       aria-label={isMuted ? 'Nyalakan suara' : 'Bisukan suara'}
                       title={isMuted ? 'Nyalakan suara' : 'Bisukan suara'}
-                      className="absolute top-14 right-3 md:top-3 z-20 w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
+                      className="absolute top-3.5 right-3 md:top-3 z-30 w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
                     >
                       {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                     </button>
