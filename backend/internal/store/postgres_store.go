@@ -53,15 +53,9 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v7"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v8"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
-		if err := ps.ensureReelsV2AndCleanupOnce(); err != nil {
-			return nil, fmt.Errorf("gagal migrasi reels v2: %w", err)
-		}
-		if err := ps.ensureReelsV3TagsOnce(); err != nil {
-			return nil, fmt.Errorf("gagal migrasi reels v3: %w", err)
-		}
 		return ps, nil
 	}
 

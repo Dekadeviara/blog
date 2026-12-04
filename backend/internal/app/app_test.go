@@ -27,7 +27,7 @@ func TestNewHandlerDoesNotPanic(t *testing.T) {
 		t.Fatalf("expected 200 on /api/articles, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	for _, path := range []string{"/sitemap.xml", "/sitemap.xml/", "/sitemap_index.xml", "/sitemap-pages.xml", "/sitemap-legal.xml", "/sitemap-authors.xml", "/sitemap-posts-1.xml", "/sitemap.xsl", "/robots.txt"} {
+	for _, path := range []string{"/sitemap.xml", "/sitemap.xml/", "/sitemap_index.xml", "/sitemap-all.xml", "/sitemap-pages.xml", "/sitemap-legal.xml", "/sitemap-authors.xml", "/sitemap-posts-1.xml", "/sitemap.xsl", "/robots.txt"} {
 		sReq := httptest.NewRequest(http.MethodGet, path, nil)
 		sReq.Host = "www.sardeka.my.id"
 		sRec := httptest.NewRecorder()

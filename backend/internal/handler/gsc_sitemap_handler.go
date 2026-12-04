@@ -61,6 +61,7 @@ type sitemapSnapshot struct {
 	Origin             string
 	Store              store.Store
 	IndexXML           []byte
+	AllXML             []byte
 	PagesXML           []byte
 	LegalXML           []byte
 	AuthorsXML         []byte
@@ -278,11 +279,28 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 		return sitemapSnapshot{}, err
 	}
 
+	allURLs := make([]xmlSitemapURL, 0, len(pageURLs)+len(legalURLs)+len(authorURLs)+len(postURLs))
+	allURLs = append(allURLs, pageURLs...)
+	allURLs = append(allURLs, legalURLs...)
+	allURLs = append(allURLs, authorURLs...)
+	allURLs = append(allURLs, postURLs...)
+	if len(allURLs) > maxURLsPerSitemap {
+		allURLs = allURLs[:maxURLsPerSitemap]
+	}
+	allXML, err := encodeXMLValidated(xmlSitemapURLSet{
+		Xmlns: "http://www.sitemaps.org/schemas/sitemap/0.9",
+		URLs:  allURLs,
+	})
+	if err != nil {
+		return sitemapSnapshot{}, err
+	}
+
 	now := time.Now().UTC()
 	next := sitemapSnapshot{
 		Origin:             origin,
 		Store:              h.store,
 		IndexXML:           indexXML,
+		AllXML:             allXML,
 		PagesXML:           pagesXML,
 		LegalXML:           legalXML,
 		AuthorsXML:         authorsXML,
@@ -356,6 +374,23 @@ func (h *APIHandler) ServeSitemapXML(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeSitemapXMLResponse(w, r, snap.IndexXML)
+}
+
+func (h *APIHandler) ServeSitemapAllXML(w http.ResponseWriter, r *http.Request) {
+	origin := requestOrigin(r)
+	snap, err := h.getOrRegenerateSitemapsForOrigin(origin)
+	if err != nil {
+		sitemapCacheMu.RLock()
+		fallback := sitemapCache.AllXML
+		sitemapCacheMu.RUnlock()
+		if len(fallback) > 0 {
+			writeSitemapXMLResponse(w, r, fallback)
+			return
+		}
+		http.Error(w, "Gagal membuat sitemap lengkap", http.StatusInternalServerError)
+		return
+	}
+	writeSitemapXMLResponse(w, r, snap.AllXML)
 }
 
 func (h *APIHandler) ServeSitemapPagesXML(w http.ResponseWriter, r *http.Request) {
