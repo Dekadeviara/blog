@@ -772,10 +772,16 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
           </div>
         ) : (
           <>
-            {/* Center Stage: Bottom-Left Caption (when comments closed) + 9:16 Video + Side Action Rail */}
-            <div className="flex-1 min-w-0 flex flex-col lg:flex-row items-center justify-center gap-3 sm:gap-5 w-full lg:h-full">
+            {/* Center Stage: Bottom-Left Caption (when comments closed) + 9:16 Video (dead-center) + Side Action Rail */}
+            <div
+              className={`flex-1 min-w-0 w-full lg:h-full flex flex-col items-center justify-center gap-3 sm:gap-5 ${
+                !commentsOpen
+                  ? 'lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center'
+                  : 'lg:flex-row'
+              }`}
+            >
               {!commentsOpen && (
-                <div className="hidden lg:flex flex-col justify-end self-end w-[250px] xl:w-[290px] pb-3 shrink-0 space-y-2.5">
+                <div className="hidden lg:flex flex-col justify-end self-end justify-self-end max-w-[280px] w-full pb-3 space-y-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <button
                       type="button"
@@ -838,8 +844,12 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 </div>
               )}
 
-              <div className="flex items-center justify-center gap-2.5 sm:gap-4 w-full lg:w-auto lg:h-full">
-              <div className="relative w-full max-w-[340px] sm:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] aspect-[9/16] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-[#EAECF0] shadow-xl flex items-center justify-center">
+              <div
+                className={`flex items-center justify-center gap-2.5 sm:gap-4 w-full ${
+                  !commentsOpen ? 'lg:contents' : 'lg:w-auto lg:h-full'
+                }`}
+              >
+              <div className="relative w-full max-w-[340px] sm:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] aspect-[9/16] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-[#EAECF0] shadow-xl flex items-center justify-center lg:justify-self-center">
                 {resolvedVideo?.kind === 'iframe' ? (
                   <iframe
                     key={activeReel.id}
@@ -877,8 +887,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 {/* Video bersih tanpa overlay menutupi kontrol pemutar */}
               </div>
 
-              {/* Right Social Action Rail (Like, Komen, Share ala IG Reels) */}
-              <div className="flex flex-col items-center gap-4 shrink-0">
+              {/* Right Social Action Rail (Like, Komen, Simpan, Bagikan ala IG Reels) */}
+              <div className="flex flex-col items-center gap-4 shrink-0 lg:justify-self-start">
                 <button
                   type="button"
                   disabled={activeIndex <= 0}
