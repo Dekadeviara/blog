@@ -271,9 +271,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <div className="relative z-10 p-5 sm:p-6 flex items-center">
             <div 
               onClick={() => onNavigate('/')}
-              className={`flex items-center gap-2 cursor-pointer group select-none ${
-                cms.brand.logoMode === 'wide' ? 'px-3 py-1.5 rounded-xl bg-white/95 shadow-sm' : ''
-              }`}
+              className="flex items-center gap-2 cursor-pointer group select-none"
               title="Kembali ke Beranda Blog"
             >
               <img 
