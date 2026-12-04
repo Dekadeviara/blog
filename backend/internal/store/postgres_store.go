@@ -420,6 +420,11 @@ func (ps *PostgresStore) migrate() error {
 		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 		PRIMARY KEY (comment_id, user_id)
 	);
+	DELETE FROM reel_comment_likes WHERE comment_id IN (SELECT id FROM reel_comments WHERE reel_id = 'reel-seed-admin-001');
+	DELETE FROM reel_comments WHERE reel_id = 'reel-seed-admin-001';
+	DELETE FROM reel_likes WHERE reel_id = 'reel-seed-admin-001';
+	DELETE FROM reel_saves WHERE reel_id = 'reel-seed-admin-001';
+	DELETE FROM reels WHERE id = 'reel-seed-admin-001';
 	CREATE TABLE IF NOT EXISTS membership_orders (
 		id VARCHAR(64) PRIMARY KEY,
 		user_id VARCHAR(64) NOT NULL,
