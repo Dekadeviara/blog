@@ -354,7 +354,9 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
             <div className="text-[#667085]">Error / Peringatan</div>
             <div className="font-semibold text-[#101828] mt-1">
               {data?.googleStatus
-                ? `${data.googleStatus.errors || '0'} error • ${data.googleStatus.warnings || '0'} warning`
+                ? `${data.googleStatus.errors || '0'} error • ${data.googleStatus.warnings || '0'} warning${
+                    data.googleStatus.isPending ? ' • Dalam antrean Google' : ''
+                  }`
                 : '-'}
             </div>
           </div>

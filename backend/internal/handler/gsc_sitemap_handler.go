@@ -333,8 +333,8 @@ func (h *APIHandler) getOrRegenerateSitemapsForOrigin(origin string) (sitemapSna
 
 func writeSitemapXMLResponse(w http.ResponseWriter, r *http.Request, payload []byte) {
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=600")
-	w.Header().Set("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600")
+	w.Header().Set("Cache-Control", "public, max-age=300, s-maxage=300, stale-while-revalidate=3600")
+	w.Header().Set("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=3600")
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(payload)
