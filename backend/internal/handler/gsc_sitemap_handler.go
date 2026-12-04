@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"blog-backend/internal/model"
 	"blog-backend/internal/service"
 	"blog-backend/internal/store"
 )
@@ -173,18 +174,37 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 		return sitemapSnapshot{}, err
 	}
 
-	// 1c. Authors sitemap (Profil publik penulis aktif)
+	// 1c. Authors sitemap (Profil publik penulis aktif dengan username bersih, skip akun internal sistem)
+	usersList, _ := h.store.ListUsers()
+	userByID := make(map[string]model.User, len(usersList))
+	for _, u := range usersList {
+		userByID[u.ID] = u
+	}
 	authorSeen := map[string]bool{}
 	var authorURLs []xmlSitemapURL
 	for _, a := range articles {
 		if a.Status != "published" {
 			continue
 		}
-		ident := strings.TrimSpace(a.SubmittedBy)
-		if ident == "" {
-			ident = strings.TrimSpace(a.Author.Name)
+		if a.SEO != nil && a.SEO.NoIndex {
+			continue
 		}
-		if ident == "" || authorSeen[strings.ToLower(ident)] {
+		rawID := strings.TrimSpace(a.SubmittedBy)
+		if rawID == "" {
+			continue
+		}
+		if rawID == "usr-superadmin-001" || strings.HasPrefix(strings.ToLower(rawID), "usr-admin") {
+			continue
+		}
+		u, exists := userByID[rawID]
+		if !exists || u.Status == "suspended" {
+			continue
+		}
+		ident := strings.TrimSpace(u.Username)
+		if ident == "" || strings.HasPrefix(strings.ToLower(ident), "usr-") {
+			continue
+		}
+		if authorSeen[strings.ToLower(ident)] {
 			continue
 		}
 		authorSeen[strings.ToLower(ident)] = true
