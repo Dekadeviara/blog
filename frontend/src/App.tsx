@@ -223,6 +223,10 @@ function AppContent({
   );
   const [articleFetchError, setArticleFetchError] = useState<string | null>(null);
   const [articleRetryNonce, setArticleRetryNonce] = useState(0);
+  const articleCacheRef = useRef<
+    Map<string, { article: Article; seriesParts: SeriesPartSummary[]; cachedAt: number }>
+  >(new Map());
+  const lastArticleRetryNonceRef = useRef(0);
   const [popularActive, setPopularActive] = useState(false);
   const [articleSortBy, setArticleSortBy] = useState<ArticleSortOption>('latest');
   const [currentPage, setCurrentPage] = useState(1);
@@ -385,11 +389,29 @@ function AppContent({
       return;
     }
 
-    const controller = new AbortController();
     const forcedByRelated = forcedQuotaLockSlugRef.current === slug;
     const lockedByQuota =
       !authToken && (forcedByRelated || isQuotaExceededForSlug(slug));
     const previewToken = new URLSearchParams(window.location.search).get('previewToken') || '';
+    const cacheKey = `${slug}|${authToken ? currentUser?.subscriptionTier || 'auth' : 'guest'}|${lockedByQuota ? 'locked' : 'open'}`;
+    const retryRequested = articleRetryNonce !== lastArticleRetryNonceRef.current;
+    lastArticleRetryNonceRef.current = articleRetryNonce;
+
+    if (!previewToken && !retryRequested) {
+      const cached = articleCacheRef.current.get(cacheKey);
+      if (cached && Date.now() - cached.cachedAt < 5 * 60 * 1000) {
+        setDirectArticle(cached.article);
+        setSeriesParts(cached.seriesParts);
+        setArticleFetchError(null);
+        setArticleLoading(false);
+        if (!cached.article.isLocked && !authToken) {
+          recordArticleRead(slug);
+        }
+        return;
+      }
+    }
+
+    const controller = new AbortController();
     const qsParams = new URLSearchParams();
     if (lockedByQuota) qsParams.set('quotaExceeded', '1');
     if (previewToken) qsParams.set('previewToken', previewToken);
@@ -446,8 +468,16 @@ function AppContent({
         }
         const data = await res.json();
         if (data?.data) {
+          const nextParts = Array.isArray(data.seriesParts) ? data.seriesParts : [];
+          if (!previewToken) {
+            articleCacheRef.current.set(cacheKey, {
+              article: data.data,
+              seriesParts: nextParts,
+              cachedAt: Date.now(),
+            });
+          }
           setDirectArticle(data.data);
-          setSeriesParts(Array.isArray(data.seriesParts) ? data.seriesParts : []);
+          setSeriesParts(nextParts);
           setArticleFetchError(null);
           if (!data.data.isLocked && !authToken) {
             recordArticleRead(slug);
