@@ -747,7 +747,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       )}
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 w-full px-3 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 lg:gap-6 lg:h-screen lg:overflow-hidden">
+      <main
+        className={`flex-1 min-w-0 w-full px-3 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 lg:gap-6 lg:h-screen lg:overflow-hidden transition-[padding] duration-200 ${
+          commentsOpen ? 'lg:pr-20' : ''
+        }`}
+      >
         {loading ? (
           <div className="w-full max-w-[360px] aspect-[9/16] rounded-3xl bg-[#EAECF0] animate-pulse flex items-center justify-center text-xs font-medium text-[#667085]">
             Memuat Reels...
@@ -1001,31 +1005,29 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </div>
               </div>
 
-              {/* Desktop Far-Right Up/Down Scroll Buttons (when comments closed) */}
-              {!commentsOpen && (
-                <div className="hidden lg:flex flex-col gap-2.5 fixed right-5 top-1/2 -translate-y-1/2 z-20">
-                  <button
-                    type="button"
-                    disabled={activeIndex <= 0}
-                    onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-                    className="w-10 h-10 rounded-full border border-[#EAECF0] bg-white hover:bg-[#F2F4F7] text-[#344054] disabled:opacity-35 flex items-center justify-center shadow-sm transition-colors cursor-pointer"
-                    title="Reels sebelumnya"
-                    aria-label="Reels sebelumnya"
-                  >
-                    <ChevronUp className="w-5 h-5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={activeIndex >= reels.length - 1}
-                    onClick={() => setActiveIndex((i) => Math.min(reels.length - 1, i + 1))}
-                    className="w-10 h-10 rounded-full border border-[#EAECF0] bg-white hover:bg-[#F2F4F7] text-[#344054] disabled:opacity-35 flex items-center justify-center shadow-sm transition-colors cursor-pointer"
-                    title="Reels berikutnya"
-                    aria-label="Reels berikutnya"
-                  >
-                    <ChevronDown className="w-5 h-5" />
-                  </button>
-                </div>
-              )}
+              {/* Desktop Far-Right Up/Down Scroll Buttons */}
+              <div className="hidden lg:flex flex-col gap-2.5 fixed right-5 top-1/2 -translate-y-1/2 z-20">
+                <button
+                  type="button"
+                  disabled={activeIndex <= 0}
+                  onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+                  className="w-10 h-10 rounded-full border border-[#101828] bg-[#101828]/85 hover:bg-[#101828] text-white disabled:bg-[#E4E7EC] disabled:text-[#667085] disabled:border-[#D0D5DD] disabled:opacity-85 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-md transition-colors cursor-pointer"
+                  title="Reels sebelumnya"
+                  aria-label="Reels sebelumnya"
+                >
+                  <ChevronUp className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={activeIndex >= reels.length - 1}
+                  onClick={() => setActiveIndex((i) => Math.min(reels.length - 1, i + 1))}
+                  className="w-10 h-10 rounded-full border border-[#101828] bg-[#101828]/85 hover:bg-[#101828] text-white disabled:bg-[#E4E7EC] disabled:text-[#667085] disabled:border-[#D0D5DD] disabled:opacity-85 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-md transition-colors cursor-pointer"
+                  title="Reels berikutnya"
+                  aria-label="Reels berikutnya"
+                >
+                  <ChevronDown className="w-5 h-5" />
+                </button>
+              </div>
 
               {/* Mobile/Tablet Creator + Caption below video when comments closed */}
               {!commentsOpen && (
