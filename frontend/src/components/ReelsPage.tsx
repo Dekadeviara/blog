@@ -65,10 +65,12 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const commentInputRef = useRef<HTMLInputElement | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
+  const [mobileCaptionExpanded, setMobileCaptionExpanded] = useState(false);
   const [replyToComment, setReplyToComment] = useState<{ id: string; userName: string } | null>(null);
   const [deleteConfirmReel, setDeleteConfirmReel] = useState<Reel | null>(null);
   const [deletingReel, setDeletingReel] = useState(false);
@@ -192,6 +194,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     setVideoProgress(0);
     setVideoDuration(0);
     setIsPlaying(true);
+    setMobileCaptionExpanded(false);
     setReplyToComment(null);
     if (!activeReel) return;
     if (!viewedIdsRef.current.has(activeReel.id)) {
@@ -669,7 +672,6 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
   const siteName = brand?.siteName || 'sardeka.my.id';
   const compactLogo = brand?.faviconUrl || brand?.logoUrl || '/favicon.png';
-  const fullLogo = brand?.logoUrl || '/logo.png';
 
   const handleShareActive = async () => {
     const url = activeReel
@@ -709,7 +711,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       })
     : reels.slice(0, 8);
 
-  const renderReelCaptionAndTags = (reel: Reel, compact = false) => {
+  const renderReelCaptionAndTags = (reel: Reel, compact = false, darkOverlay = false) => {
     const captionText = (reel.caption || (reel.title !== 'Reels' ? reel.title : '')).trim();
     const captionLower = captionText.toLowerCase();
     const extraHashtags = (reel.hashtags || []).filter(
@@ -718,36 +720,62 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     const extraTags = (reel.tags || []).filter(
       (t) => !captionLower.includes(t.toLowerCase())
     );
+    const isLongCaption = darkOverlay && (captionText.length > 75 || captionText.includes('\n'));
     return (
       <div className="space-y-1">
         {captionText && (
-          <p
-            className={`${
-              compact ? 'text-xs leading-relaxed' : 'text-[13px] leading-[1.5] line-clamp-3'
-            } font-normal text-[#344054] whitespace-pre-line break-words`}
+          <div
+            onClick={
+              isLongCaption
+                ? (e) => {
+                    e.stopPropagation();
+                    setMobileCaptionExpanded((v) => !v);
+                  }
+                : undefined
+            }
+            className={isLongCaption ? 'cursor-pointer' : ''}
           >
-            {captionText.split(/([#@][a-zA-Z0-9_.-]+)/g).map((part, idx) =>
-              part.startsWith('#') ? (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery(part);
-                    setSearchOpen(true);
-                  }}
-                  className="text-[var(--brand-accent)] font-medium hover:underline cursor-pointer"
-                >
-                  {part}
-                </button>
-              ) : part.startsWith('@') ? (
-                <span key={idx} className="text-[#101828] font-medium">
-                  {part}
-                </span>
-              ) : (
-                <React.Fragment key={idx}>{part}</React.Fragment>
-              )
+            <p
+              className={`${
+                compact
+                  ? 'text-xs leading-relaxed'
+                  : darkOverlay
+                    ? `text-[13px] leading-snug ${mobileCaptionExpanded ? '' : 'line-clamp-2'}`
+                    : 'text-[13px] leading-[1.5] line-clamp-3'
+              } font-normal ${darkOverlay ? 'text-white/95 drop-shadow-sm' : 'text-[#344054]'} whitespace-pre-line break-words`}
+            >
+              {captionText.split(/([#@][a-zA-Z0-9_.-]+)/g).map((part, idx) =>
+                part.startsWith('#') ? (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSearchQuery(part);
+                      setSearchOpen(true);
+                    }}
+                    className={`${
+                      darkOverlay ? 'text-white font-semibold' : 'text-[var(--brand-accent)] font-medium'
+                    } hover:underline cursor-pointer`}
+                  >
+                    {part}
+                  </button>
+                ) : part.startsWith('@') ? (
+                  <span
+                    key={idx}
+                    className={darkOverlay ? 'text-white font-semibold' : 'text-[#101828] font-medium'}
+                  >
+                    {part}
+                  </span>
+                ) : (
+                  <React.Fragment key={idx}>{part}</React.Fragment>
+                )
+              )}
+            </p>
+            {isLongCaption && !mobileCaptionExpanded && (
+              <span className="text-[11.5px] font-medium text-white/75">... lainnya</span>
             )}
-          </p>
+          </div>
         )}
         {(extraHashtags.length > 0 || extraTags.length > 0) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -755,11 +783,14 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               <button
                 key={tag}
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   setSearchQuery(tag);
                   setSearchOpen(true);
                 }}
-                className="text-[11.5px] font-medium text-[var(--brand-accent)] hover:underline cursor-pointer"
+                className={`text-[11.5px] font-medium hover:underline cursor-pointer ${
+                  darkOverlay ? 'text-white/90 drop-shadow-sm' : 'text-[var(--brand-accent)]'
+                }`}
               >
                 {tag}
               </button>
@@ -767,7 +798,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
             {extraTags.map((person) => (
               <span
                 key={person}
-                className="text-[11.5px] font-medium text-[#475467] bg-[#F2F4F7] px-2 py-0.5 rounded-full"
+                className={`text-[11.5px] font-medium px-2 py-0.5 rounded-full ${
+                  darkOverlay
+                    ? 'text-white bg-white/15 backdrop-blur-xs'
+                    : 'text-[#475467] bg-[#F2F4F7]'
+                }`}
               >
                 {person}
               </span>
@@ -789,7 +824,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     'text-sm whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[130px] transition-all duration-200 truncate';
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#101828] flex flex-col md:pl-[72px]">
+    <div className="h-[100dvh] md:h-auto md:min-h-screen bg-black md:bg-[#F9FAFB] text-white md:text-[#101828] flex flex-col md:pl-[72px] overflow-hidden md:overflow-visible">
       {/* Desktop Left Navigation Rail (Logo paling atas + Beranda, Reels, Pencarian, Bagikan, Buat, Profil) */}
       <aside className="group/rail hidden md:flex flex-col justify-between fixed left-0 top-0 bottom-0 w-[72px] hover:w-[220px] border-r border-[#EAECF0] bg-white hover:shadow-[8px_0_30px_rgba(16,24,40,0.08)] py-4 px-3 transition-[width,box-shadow] duration-200 ease-out z-40 overflow-visible">
         <div className="flex flex-col gap-3 w-full">
@@ -1026,81 +1061,66 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         </div>
       </aside>
 
-      {/* Mobile Top Bar */}
-      <header className="md:hidden sticky top-0 z-30 border-b border-[#EAECF0] bg-white/95 backdrop-blur-md">
-        <div className="px-3 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={onBack}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-xs font-semibold text-[#344054] inline-flex items-center gap-1 cursor-pointer shrink-0"
-              aria-label="Kembali ke Beranda"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onBack}
-              className="flex items-center gap-2 min-w-0 cursor-pointer"
-            >
-              <img
-                src={fullLogo}
-                alt={siteName}
-                className="h-7 w-auto max-w-[120px] object-contain shrink-0"
-              />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              aria-label="Filter kategori Reels"
-              className="min-h-[36px] max-w-[125px] px-2.5 py-1.5 rounded-xl bg-[#F9FAFB] border border-[#D0D5DD] text-xs font-semibold text-[#344054] outline-none cursor-pointer"
-            >
-              <option value="all">Semua Topik</option>
-              {categoryNames.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Buat</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
       {toast && (
-        <div className="fixed top-16 md:top-5 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#101828] text-white text-xs font-semibold shadow-lg">
+        <div className="fixed top-16 md:top-5 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-4 z-50 px-4 py-2.5 rounded-xl bg-[#101828]/90 backdrop-blur-sm text-white text-xs font-semibold shadow-lg whitespace-nowrap">
           {toast}
         </div>
       )}
 
       {/* Main Content */}
       <main
-        className={`flex-1 min-w-0 w-full px-3 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center lg:h-screen lg:overflow-hidden transition-all duration-300 ease-out ${
-          commentsOpen ? 'gap-5 lg:gap-6' : 'gap-0'
+        className={`relative flex-1 min-h-0 min-w-0 w-full p-0 md:px-6 md:py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center lg:h-screen lg:overflow-hidden transition-all duration-300 ease-out ${
+          commentsOpen ? 'lg:gap-6' : 'gap-0'
         }`}
       >
+        {/* Mobile Floating Top Overlay Bar (Reels + Category Filter) */}
+        <div className="md:hidden absolute inset-x-0 top-0 z-30 px-3 pt-3 pb-8 bg-gradient-to-b from-black/70 via-black/25 to-transparent flex items-center justify-between gap-2 pointer-events-none">
+          <div className="flex items-center gap-2 pointer-events-auto">
+            <button
+              type="button"
+              onClick={onBack}
+              className="w-9 h-9 rounded-full bg-black/35 backdrop-blur-xs text-white flex items-center justify-center cursor-pointer"
+              aria-label="Kembali ke Beranda"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <span className="text-base font-bold text-white tracking-tight drop-shadow-sm">
+              Reels
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 pointer-events-auto">
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              aria-label="Filter kategori Reels"
+              className="h-8 max-w-[125px] px-2.5 rounded-full bg-black/45 backdrop-blur-xs border border-white/25 text-xs font-semibold text-white outline-none cursor-pointer"
+            >
+              <option value="all" className="text-[#101828]">
+                Semua Topik
+              </option>
+              {categoryNames.map((cat) => (
+                <option key={cat} value={cat} className="text-[#101828]">
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
         {loading ? (
-          <div className="w-full max-w-[360px] aspect-[9/16] rounded-3xl bg-[#EAECF0] animate-pulse flex items-center justify-center text-xs font-medium text-[#667085]">
+          <div className="w-full h-full md:h-auto md:max-w-[360px] md:aspect-[9/16] md:rounded-3xl bg-neutral-900 md:bg-[#EAECF0] animate-pulse flex items-center justify-center text-xs font-medium text-white/70 md:text-[#667085]">
             Memuat Reels...
           </div>
         ) : !activeReel ? (
-          <div className="max-w-md text-center py-20 space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-white border border-[#EAECF0] shadow-xs flex items-center justify-center mx-auto">
+          <div className="max-w-md text-center px-6 py-20 space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-white/10 md:bg-white border border-white/15 md:border-[#EAECF0] shadow-xs flex items-center justify-center mx-auto">
               <Clapperboard className="w-7 h-7 text-[var(--brand-accent)]" />
             </div>
-            <h2 className="text-lg font-bold text-[#101828]">Belum ada Reels di kategori ini</h2>
-            <p className="text-xs text-[#667085]">
+            <h2 className="text-lg font-bold text-white md:text-[#101828]">
+              Belum ada Reels di kategori ini
+            </h2>
+            <p className="text-xs text-white/70 md:text-[#667085]">
               Bagikan video pendek, demo produk, atau ringkasan artikel dalam format vertikal.
             </p>
             <button
@@ -1114,8 +1134,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
           </div>
         ) : (
           <>
-            {/* Center Stage: Bottom-Left Caption (when comments closed) + 9:16 Video + Side Action Rail */}
-            <div className="flex-1 min-w-0 w-full lg:h-full flex flex-col lg:flex-row items-center justify-center gap-3 sm:gap-5 transition-all duration-300 ease-out">
+            {/* Center Stage: Bottom-Left Caption (desktop) + 9:16 Video (full-bleed on mobile) + Side Action Rail (tablet/desktop) */}
+            <div className="flex-1 min-h-0 min-w-0 w-full h-full flex flex-col lg:flex-row items-center justify-center gap-0 md:gap-4 lg:gap-5 transition-all duration-300 ease-out">
               <div
                 className={`hidden lg:flex flex-col justify-end self-end pb-4 space-y-2 transition-all duration-300 ease-out overflow-hidden ${
                   !commentsOpen
@@ -1179,8 +1199,25 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-center gap-2.5 sm:gap-4 w-full lg:w-auto lg:h-full shrink-0">
-              <div className="relative w-full max-w-[340px] sm:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] aspect-[9/16] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-[#EAECF0] shadow-xl flex items-center justify-center lg:justify-self-center">
+              <div className="flex items-center justify-center gap-0 md:gap-4 w-full h-full md:h-auto lg:w-auto lg:h-full shrink-0">
+              <div
+                onTouchStart={(e) => {
+                  touchStartYRef.current = e.touches[0]?.clientY ?? null;
+                }}
+                onTouchEnd={(e) => {
+                  const startY = touchStartYRef.current;
+                  touchStartYRef.current = null;
+                  if (startY === null || commentsOpen || searchOpen || createOpen) return;
+                  const endY = e.changedTouches[0]?.clientY ?? startY;
+                  const delta = startY - endY;
+                  if (delta > 55 && activeIndex < reels.length - 1) {
+                    setActiveIndex((i) => Math.min(reels.length - 1, i + 1));
+                  } else if (delta < -55 && activeIndex > 0) {
+                    setActiveIndex((i) => Math.max(0, i - 1));
+                  }
+                }}
+                className="relative w-full h-full md:h-auto md:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] md:aspect-[9/16] rounded-none md:rounded-3xl overflow-hidden bg-black border-0 md:border md:border-[#EAECF0] shadow-none md:shadow-xl flex items-center justify-center lg:justify-self-center"
+              >
                 {isResolvingDirectVideo ? (
                   <div className="flex flex-col items-center gap-2 text-white/75">
                     <div className="w-7 h-7 rounded-full border-2 border-white/25 border-t-white animate-spin" />
@@ -1258,7 +1295,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       }}
                       aria-label={isMuted ? 'Nyalakan suara' : 'Bisukan suara'}
                       title={isMuted ? 'Nyalakan suara' : 'Bisukan suara'}
-                      className="absolute top-3 right-3 z-20 w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
+                      className="absolute top-14 right-3 md:top-3 z-20 w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
                     >
                       {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                     </button>
@@ -1276,7 +1313,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                         el.currentTime = ratio * dur;
                         setVideoProgress(ratio * 100);
                       }}
-                      className="absolute inset-x-0 bottom-0 z-20 pt-3 cursor-pointer group/seek"
+                      className="absolute inset-x-0 bottom-0 z-30 pt-3 cursor-pointer group/seek"
                       aria-label="Progress video"
                     >
                       <div className="h-[3px] group-hover/seek:h-[5px] w-full bg-white/30 transition-all overflow-hidden">
@@ -1302,11 +1339,154 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   </div>
                 )}
 
-                {/* Video bersih tanpa overlay menutupi kontrol pemutar */}
+                {/* Mobile-only IG Reels Overlays (bottom gradient + creator/caption + right vertical white action icons) */}
+                <div className="md:hidden absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none z-10" />
+
+                {/* Mobile Bottom-Left Creator + Follow + Caption */}
+                <div className="md:hidden absolute left-3.5 right-16 bottom-4 z-20 space-y-2 text-white">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNavigate(
+                          `/u/${encodeURIComponent(activeReel.authorUsername || activeReel.authorId)}`
+                        );
+                      }}
+                      className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                    >
+                      <img
+                        src={
+                          activeReel.authorAvatar ||
+                          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
+                        }
+                        alt={activeReel.authorName}
+                        className="w-8 h-8 rounded-full object-cover ring-1 ring-white/60 shrink-0"
+                      />
+                      <span className="text-[13px] font-semibold text-white leading-tight flex items-center gap-1 truncate drop-shadow-sm">
+                        <span className="truncate">{activeReel.authorName}</span>
+                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
+                      </span>
+                    </button>
+
+                    {currentUser?.id !== activeReel.authorId && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleToggleFollow(activeReel);
+                        }}
+                        className={`px-2.5 py-0.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
+                          activeReel.isFollowing
+                            ? 'border-white/40 bg-white/15 text-white/90'
+                            : 'border-white/80 bg-black/25 text-white'
+                        }`}
+                      >
+                        {activeReel.isFollowing ? 'Mengikuti' : 'Ikuti'}
+                      </button>
+                    )}
+                  </div>
+
+                  {renderReelCaptionAndTags(activeReel, false, true)}
+
+                  {activeReel.articleSlug && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNavigate(`/${activeReel.articleSlug}/`);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-xs text-[11px] font-semibold text-white cursor-pointer"
+                    >
+                      <span>Baca Artikel Terkait</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Mobile Right Vertical Action Rail overlaid on video */}
+                <div className="md:hidden absolute right-2.5 bottom-4 z-20 flex flex-col items-center gap-4 text-white">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleToggleLike(activeReel);
+                    }}
+                    className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                    aria-label="Suka"
+                  >
+                    <Heart
+                      className={`w-7 h-7 drop-shadow-md ${
+                        activeReel.likedByMe ? 'text-rose-500 fill-current' : 'text-white'
+                      }`}
+                    />
+                    <span className="text-[11px] font-semibold text-white tabular-nums drop-shadow-sm">
+                      {activeReel.likes}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCommentsOpen((v) => !v);
+                    }}
+                    className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                    aria-label="Komentar"
+                  >
+                    <MessageCircle className="w-7 h-7 text-white drop-shadow-md" />
+                    <span className="text-[11px] font-semibold text-white tabular-nums drop-shadow-sm">
+                      {activeReel.commentsCount}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleToggleSave(activeReel.id);
+                    }}
+                    className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                    aria-label="Simpan Reels"
+                  >
+                    <Bookmark
+                      className={`w-6 h-6 drop-shadow-md ${
+                        activeReel.savedByMe ? 'text-amber-400 fill-current' : 'text-white'
+                      }`}
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void handleShareActive();
+                    }}
+                    className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                    aria-label="Bagikan"
+                  >
+                    <Send className="w-6 h-6 text-white drop-shadow-md" />
+                  </button>
+
+                  {canDeleteActive && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteConfirmReel(activeReel);
+                      }}
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                      title="Hapus Reels"
+                      aria-label="Hapus Reels"
+                    >
+                      <Trash2 className="w-5 h-5 text-white/90 drop-shadow-md" />
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* Right Social Action Rail (Like, Komen, Simpan, Bagikan ala IG Reels) */}
-              <div className="flex flex-col items-center gap-4 shrink-0 lg:justify-self-start">
+              {/* Tablet/Desktop Right Social Action Rail (Like, Komen, Simpan, Bagikan, Hapus) */}
+              <div className="hidden md:flex flex-col items-center gap-4 shrink-0 lg:justify-self-start">
                 <button
                   type="button"
                   disabled={activeIndex <= 0}
@@ -1426,9 +1606,9 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 }`}
               />
 
-              {/* Mobile/Tablet Creator + Caption below video when comments closed */}
+              {/* Tablet Creator + Caption below video when comments closed (mobile uses overlay inside video) */}
               {!commentsOpen && (
-                <div className="lg:hidden w-full max-w-[340px] sm:max-w-[380px] px-1 pt-1 space-y-1.5">
+                <div className="hidden md:block lg:hidden w-full max-w-[380px] px-1 pt-1 space-y-1.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <button
                       type="button"
@@ -1502,13 +1682,21 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </button>
             </div>
 
-            {/* Right Column: Slide-in Comments & Caption Drawer (animated) */}
+            {/* Mobile/Tablet Backdrop when comments open */}
+            {commentsOpen && (
+              <div
+                onClick={() => setCommentsOpen(false)}
+                className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px]"
+              />
+            )}
+
+            {/* Right Column on Desktop / Slide-up Bottom Sheet on Mobile */}
             <aside
               aria-hidden={!commentsOpen}
-              className={`shrink-0 rounded-2xl border bg-white shadow-xs flex flex-col overflow-hidden transition-all duration-300 ease-out ${
+              className={`shrink-0 bg-white text-[#101828] shadow-xl lg:shadow-xs flex flex-col overflow-hidden transition-all duration-300 ease-out fixed inset-x-0 bottom-0 z-50 h-[72dvh] rounded-t-3xl border-t border-x lg:border lg:static lg:inset-auto lg:z-auto lg:rounded-2xl ${
                 commentsOpen
-                  ? 'w-full lg:w-[360px] xl:w-[390px] max-h-[560px] lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] opacity-100 translate-x-0 border-[#EAECF0] pointer-events-auto'
-                  : 'w-0 lg:w-0 max-h-0 lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] opacity-0 translate-x-6 border-transparent pointer-events-none'
+                  ? 'translate-y-0 opacity-100 pointer-events-auto border-[#EAECF0] lg:w-[360px] xl:w-[390px] lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] lg:translate-x-0'
+                  : 'translate-y-full opacity-0 pointer-events-none border-transparent lg:translate-y-0 lg:w-0 lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] lg:translate-x-6'
               }`}
             >
                 <div className="px-4 py-3 border-b border-[#EAECF0] flex items-center justify-between gap-2 bg-[#F9FAFB]">
@@ -1730,6 +1918,164 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
           </>
         )}
       </main>
+
+      {/* Mobile Bottom Navigation Bar (ala IG Reels) */}
+      <nav
+        aria-label="Navigasi bawah Reels"
+        className="md:hidden h-14 shrink-0 bg-black border-t border-white/10 px-4 flex items-center justify-around text-white z-30"
+      >
+        <button
+          type="button"
+          onClick={onBack}
+          className="p-2 text-white/80 hover:text-white cursor-pointer"
+          aria-label="Beranda"
+        >
+          <Home className="w-6 h-6" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSearchOpen(true)}
+          className="p-2 text-white/80 hover:text-white cursor-pointer"
+          aria-label="Cari Reels"
+        >
+          <Search className="w-6 h-6" />
+        </button>
+
+        <button
+          type="button"
+          onClick={openCreateModal}
+          className="p-1.5 text-white cursor-pointer"
+          aria-label="Buat Reels"
+        >
+          <span className="w-6 h-6 rounded-md border-[1.75px] border-white flex items-center justify-center">
+            <Plus className="w-4 h-4" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSearchOpen(false);
+            setCommentsOpen(false);
+          }}
+          className="p-2 text-white cursor-pointer"
+          aria-label="Reels"
+        >
+          <Clapperboard className="w-6 h-6" />
+        </button>
+
+        {currentUser ? (
+          <button
+            type="button"
+            onClick={() => onNavigate('/profile')}
+            className="p-1.5 cursor-pointer"
+            aria-label="Profil Saya"
+          >
+            <img
+              src={
+                currentUser.avatar ||
+                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
+              }
+              alt={currentUser.name}
+              className="w-6 h-6 rounded-full object-cover ring-1 ring-white/70"
+            />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onRequireLogin}
+            className="p-2 text-white/80 hover:text-white cursor-pointer"
+            aria-label="Masuk"
+          >
+            <UserIcon className="w-6 h-6" />
+          </button>
+        )}
+      </nav>
+
+      {/* Mobile Search Modal */}
+      {searchOpen && (
+        <div className="md:hidden fixed inset-0 z-50 bg-white text-[#101828] flex flex-col">
+          <div className="px-4 py-3 border-b border-[#EAECF0] flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari caption, #tagar, kreator..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#D0D5DD] text-sm text-[#101828] outline-none focus:border-[var(--brand-accent)]"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(false)}
+              className="px-3 py-2 rounded-xl text-xs font-semibold text-[#344054] hover:bg-[#F2F4F7] cursor-pointer"
+            >
+              Tutup
+            </button>
+          </div>
+
+          <div className="px-4 py-2.5 border-b border-[#F2F4F7] flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('all')}
+              className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
+                selectedCategory === 'all'
+                  ? 'bg-[var(--brand-accent)] text-white'
+                  : 'bg-[#F2F4F7] text-[#344054]'
+              }`}
+            >
+              Semua
+            </button>
+            {categoryNames.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer ${
+                  selectedCategory === cat
+                    ? 'bg-[var(--brand-accent)] text-white'
+                    : 'bg-[#F2F4F7] text-[#344054]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-[#F2F4F7] px-4">
+            {searchResults.length === 0 ? (
+              <p className="text-xs text-[#667085] py-10 text-center">Reels tidak ditemukan.</p>
+            ) : (
+              searchResults.map((r) => {
+                const idx = reels.findIndex((item) => item.id === r.id);
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      if (idx >= 0) setActiveIndex(idx);
+                      setSearchOpen(false);
+                    }}
+                    className="w-full py-3 text-left flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#101828] truncate">
+                        {r.caption || r.title}
+                      </div>
+                      <div className="text-xs text-[#667085] truncate">
+                        {r.authorName} • {r.category}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Create Reels Modal */}
       {createOpen && (
