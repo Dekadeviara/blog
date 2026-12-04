@@ -4246,9 +4246,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     })}
                   </div>
 
-                  <div className="p-4 sm:p-5 border-b border-[#EAECF0] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2.5 flex-1">
-                      <div className="relative flex-1 min-w-[200px] max-w-sm">
+                  <div className="p-4 sm:p-5 border-b border-[#EAECF0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+                      <div className="relative flex-1 min-w-[220px] sm:max-w-md">
                         <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
@@ -4266,7 +4266,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           )
                         }
                         aria-label="Filter periode kiriman"
-                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
+                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer shrink-0"
                       >
                         <option value="all">Semua Waktu</option>
                         <option value="today">Hari Ini</option>
@@ -4279,27 +4279,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         value={moderationSortBy}
                         onChange={(e) => setModerationSortBy(e.target.value as 'newest' | 'oldest')}
                         aria-label="Urutkan kiriman"
-                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
+                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer shrink-0"
                       >
                         <option value="newest">Terbaru</option>
                         <option value="oldest">Terlama</option>
                       </select>
                     </div>
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      {rejectedArticlesCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmClearRejectedOpen(true)}
-                          className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer shrink-0"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Bersihkan Ditolak ({rejectedArticlesCount})</span>
-                        </button>
-                      )}
-                      <span className="text-xs text-[#667085]">
-                        Kiriman artikel dari Pembaca otomatis masuk ke antrean ini sebelum tampil di publik.
-                      </span>
-                    </div>
+                    {rejectedArticlesCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearRejectedOpen(true)}
+                        className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Bersihkan Ditolak ({rejectedArticlesCount})</span>
+                      </button>
+                    )}
                   </div>
 
                   {filteredModerationArticles.length === 0 ? (
