@@ -19,12 +19,32 @@ type persistedReelsData struct {
 	Comments map[string][]model.ReelComment `json:"comments"`
 }
 
+func seedDummyAdminReel() model.Reel {
+	return model.Reel{
+		ID:             "reel-seed-admin-001",
+		Title:          "Selamat Datang di Kanal Reels sardeka.my.id",
+		Caption:        "Cuplikan singkat tutorial, demo produk digital, dan update terbaru langsung dari tim redaksi.",
+		VideoURL:       "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+		Category:       "Product",
+		AuthorID:       "usr-admin-001",
+		AuthorName:     "Super Admin Polindra",
+		AuthorUsername: "admin",
+		Status:         "published",
+		Views:          12,
+		CreatedAt:      time.Now().UTC(),
+	}
+}
+
 func (fs *FileStore) loadReelsFromDisk() {
 	if fs.reelsPath == "" {
 		return
 	}
 	raw, err := os.ReadFile(fs.reelsPath)
 	if err != nil {
+		if os.IsNotExist(err) {
+			fs.reels = []model.Reel{seedDummyAdminReel()}
+			fs.persistReelsLocked()
+		}
 		return
 	}
 	var data persistedReelsData
