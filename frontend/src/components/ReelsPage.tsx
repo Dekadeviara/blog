@@ -4,14 +4,13 @@ import {
   ChevronDown,
   ChevronUp,
   Clapperboard,
-  Compass,
   ExternalLink,
   FolderOpen,
   Heart,
   Home,
-  LayoutDashboard,
   MessageCircle,
   Plus,
+  Search,
   Send,
   Trash2,
   User as UserIcon,
@@ -59,7 +58,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [toast, setToast] = useState('');
 
   const [commentsOpen, setCommentsOpen] = useState(true);
-  const [topicMenuOpen, setTopicMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [comments, setComments] = useState<ReelComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentInput, setCommentInput] = useState('');
@@ -397,9 +397,38 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const compactLogo = brand?.faviconUrl || brand?.logoUrl || '/favicon.png';
   const fullLogo = brand?.logoUrl || '/logo.png';
 
+  const handleShareActive = () => {
+    const url = activeReel
+      ? `${window.location.origin}/reels/${activeReel.id}`
+      : `${window.location.origin}/reels`;
+    void navigator.clipboard?.writeText(url);
+    showToast('Link Reels disalin!');
+  };
+
+  const searchResults = searchQuery.trim()
+    ? reels.filter((r) => {
+        const q = searchQuery.trim().toLowerCase();
+        return (
+          r.title.toLowerCase().includes(q) ||
+          r.authorName.toLowerCase().includes(q) ||
+          (r.category || '').toLowerCase().includes(q)
+        );
+      })
+    : reels.slice(0, 8);
+
+  const railBtnClass = (active = false) =>
+    `w-full h-11 rounded-xl flex items-center px-2.5 gap-0 group-hover/rail:gap-3 transition-colors cursor-pointer overflow-hidden ${
+      active
+        ? 'bg-[#F2F4F7] text-[#101828] font-bold'
+        : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
+    }`;
+
+  const railLabelClass =
+    'text-sm whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[130px] transition-all duration-200 truncate';
+
   return (
     <div className="min-h-screen bg-[#F9FAFB] text-[#101828] flex flex-col md:pl-[72px]">
-      {/* Desktop Left Navigation Rail (expand on hover, overlay without shifting video) */}
+      {/* Desktop Left Navigation Rail (Logo paling atas + Beranda, Reels, Pencarian, Bagikan, Buat, Profil) */}
       <aside className="group/rail hidden md:flex flex-col justify-between fixed left-0 top-0 bottom-0 w-[72px] hover:w-[220px] border-r border-[#EAECF0] bg-white hover:shadow-[8px_0_30px_rgba(16,24,40,0.08)] py-4 px-3 transition-[width,box-shadow] duration-200 ease-out z-40 overflow-visible">
         <div className="flex flex-col gap-3 w-full">
           <button
@@ -407,14 +436,16 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
             onClick={onBack}
             title={`${siteName} — Beranda`}
             aria-label={`Logo ${siteName}, kembali ke Beranda`}
-            className="h-11 rounded-xl hover:bg-[#F2F4F7] flex items-center gap-3 px-2 cursor-pointer transition-colors overflow-hidden"
+            className="w-full h-11 rounded-xl hover:bg-[#F2F4F7] flex items-center px-2.5 gap-0 group-hover/rail:gap-3 cursor-pointer transition-colors overflow-hidden"
           >
-            <img
-              src={compactLogo}
-              alt={`Logo ${siteName}`}
-              className="w-7 h-7 object-contain shrink-0"
-            />
-            <span className="font-bold text-sm text-[#101828] whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200 truncate">
+            <span className="w-7 h-7 flex items-center justify-center shrink-0">
+              <img
+                src={compactLogo}
+                alt={`Logo ${siteName}`}
+                className="w-7 h-7 object-contain"
+              />
+            </span>
+            <span className="font-bold text-sm text-[#101828] whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[130px] transition-all duration-200 truncate">
               {siteName}
             </span>
           </button>
@@ -427,70 +458,125 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               onClick={onBack}
               title="Beranda"
               aria-label="Beranda"
-              className="h-11 rounded-xl flex items-center gap-3 px-3 text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer overflow-hidden"
+              className={railBtnClass(false)}
             >
-              <Home className="w-5 h-5 shrink-0" />
-              <span className="text-sm font-medium whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
-                Beranda
+              <span className="w-7 h-7 flex items-center justify-center shrink-0">
+                <Home className="w-5 h-5" />
               </span>
+              <span className={railLabelClass}>Beranda</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen(false);
+                setCommentsOpen(false);
+              }}
+              title="Reels"
+              aria-label="Reels"
+              className={railBtnClass(!searchOpen && !commentsOpen)}
+            >
+              <span className="w-7 h-7 flex items-center justify-center shrink-0">
+                <Clapperboard className="w-5 h-5" />
+              </span>
+              <span className={railLabelClass}>Reels</span>
             </button>
 
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setTopicMenuOpen((v) => !v)}
-                title="Topik"
-                aria-label="Filter Topik"
-                aria-expanded={topicMenuOpen}
-                className={`w-full h-11 rounded-xl flex items-center gap-3 px-3 transition-colors cursor-pointer overflow-hidden ${
-                  topicMenuOpen || selectedCategory !== 'all'
-                    ? 'bg-[#F2F4F7] text-[#101828] font-semibold'
-                    : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
-                }`}
+                onClick={() => setSearchOpen((v) => !v)}
+                title="Pencarian"
+                aria-label="Pencarian"
+                aria-expanded={searchOpen}
+                className={railBtnClass(searchOpen)}
               >
-                <Compass className="w-5 h-5 shrink-0" />
-                <span className="text-sm whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200 truncate">
-                  {selectedCategory === 'all' ? 'Topik' : selectedCategory}
+                <span className="w-7 h-7 flex items-center justify-center shrink-0">
+                  <Search className="w-5 h-5" />
                 </span>
+                <span className={railLabelClass}>Pencarian</span>
               </button>
 
-              {topicMenuOpen && (
-                <div className="absolute left-full ml-2 top-0 w-52 rounded-2xl border border-[#EAECF0] bg-white shadow-xl p-2 z-50 space-y-1">
-                  <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
-                    Topik Reels
+              {searchOpen && (
+                <div className="absolute left-full ml-3 top-0 w-72 rounded-2xl border border-[#EAECF0] bg-white shadow-xl p-3 z-50 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-[#667085] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        autoFocus
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Cari judul, kreator, topik..."
+                        className="w-full pl-8 pr-2.5 py-1.5 rounded-xl border border-[#D0D5DD] text-xs text-[#101828] outline-none focus:border-[var(--brand-accent)]"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSearchOpen(false)}
+                      className="p-1.5 rounded-lg text-[#667085] hover:bg-[#F2F4F7] cursor-pointer"
+                      aria-label="Tutup pencarian"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory('all');
-                      setTopicMenuOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                      selectedCategory === 'all'
-                        ? 'bg-[var(--brand-accent)] text-white'
-                        : 'text-[#344054] hover:bg-[#F2F4F7]'
-                    }`}
-                  >
-                    Semua Topik
-                  </button>
-                  <div className="max-h-60 overflow-y-auto space-y-0.5">
-                    {categoryNames.map((cat) => (
+
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategory('all')}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                        selectedCategory === 'all'
+                          ? 'bg-[var(--brand-accent)] text-white'
+                          : 'bg-[#F2F4F7] text-[#344054] hover:bg-[#EAECF0]'
+                      }`}
+                    >
+                      Semua
+                    </button>
+                    {categoryNames.slice(0, 6).map((cat) => (
                       <button
                         key={cat}
                         type="button"
-                        onClick={() => {
-                          setSelectedCategory(cat);
-                          setTopicMenuOpen(false);
-                        }}
-                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium truncate cursor-pointer ${
+                        onClick={() => setSelectedCategory(cat)}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer ${
                           selectedCategory === cat
                             ? 'bg-[var(--brand-accent)] text-white'
-                            : 'text-[#344054] hover:bg-[#F2F4F7]'
+                            : 'bg-[#F2F4F7] text-[#344054] hover:bg-[#EAECF0]'
                         }`}
                       >
                         {cat}
                       </button>
                     ))}
+                  </div>
+
+                  <div className="max-h-56 overflow-y-auto divide-y divide-[#F2F4F7]">
+                    {searchResults.length === 0 ? (
+                      <p className="text-xs text-[#667085] py-4 text-center">
+                        Reels tidak ditemukan.
+                      </p>
+                    ) : (
+                      searchResults.map((r) => {
+                        const idx = reels.findIndex((item) => item.id === r.id);
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => {
+                              if (idx >= 0) setActiveIndex(idx);
+                              setSearchOpen(false);
+                            }}
+                            className="w-full py-2 px-1.5 text-left hover:bg-[#F9FAFB] rounded-lg cursor-pointer"
+                          >
+                            <div className="text-xs font-semibold text-[#101828] truncate">
+                              {r.title}
+                            </div>
+                            <div className="text-[11px] text-[#667085] truncate">
+                              {r.authorName} • {r.category}
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               )}
@@ -498,47 +584,28 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
             <button
               type="button"
-              onClick={() => setCommentsOpen(false)}
-              title="Reels"
-              aria-label="Daftar Reels"
-              className={`h-11 rounded-xl flex items-center gap-3 px-3 transition-colors cursor-pointer overflow-hidden ${
-                !commentsOpen
-                  ? 'bg-[#F2F4F7] text-[#101828] font-bold'
-                  : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
-              }`}
+              onClick={handleShareActive}
+              title="Bagikan"
+              aria-label="Bagikan Reels"
+              className={railBtnClass(false)}
             >
-              <Clapperboard className="w-5 h-5 shrink-0" />
-              <span className="text-sm whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
-                Reels
+              <span className="w-7 h-7 flex items-center justify-center shrink-0">
+                <Send className="w-5 h-5" />
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCommentsOpen(true)}
-              title="Komentar"
-              aria-label="Komentar"
-              className={`h-11 rounded-xl flex items-center gap-3 px-3 transition-colors cursor-pointer overflow-hidden ${
-                commentsOpen
-                  ? 'bg-[#F2F4F7] text-[#101828] font-bold'
-                  : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
-              }`}
-            >
-              <MessageCircle className="w-5 h-5 shrink-0" />
-              <span className="text-sm whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
-                Komentar
-              </span>
+              <span className={railLabelClass}>Bagikan</span>
             </button>
 
             <button
               type="button"
               onClick={openCreateModal}
-              title="Buat"
+              title="Buat Reels"
               aria-label="Buat Reels"
-              className="h-11 rounded-xl flex items-center gap-3 px-3 text-white bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] shadow-xs transition-colors cursor-pointer mt-1 overflow-hidden"
+              className="w-full h-11 rounded-xl flex items-center px-2.5 gap-0 group-hover/rail:gap-3 text-white bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] shadow-xs transition-colors cursor-pointer mt-1 overflow-hidden"
             >
-              <Plus className="w-5 h-5 shrink-0" />
-              <span className="text-sm font-semibold whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
+              <span className="w-7 h-7 flex items-center justify-center shrink-0">
+                <Plus className="w-5 h-5" />
+              </span>
+              <span className="text-sm font-semibold whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[130px] transition-all duration-200">
                 Buat
               </span>
             </button>
@@ -546,27 +613,13 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         </div>
 
         <div className="flex flex-col gap-1 w-full">
-          {currentUser && (
-            <button
-              type="button"
-              onClick={() => onNavigate('/dashboard')}
-              title="Dashboard"
-              aria-label="Dashboard"
-              className="h-11 rounded-xl flex items-center gap-3 px-3 text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer overflow-hidden"
-            >
-              <LayoutDashboard className="w-5 h-5 shrink-0" />
-              <span className="text-sm font-medium whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
-                Dashboard
-              </span>
-            </button>
-          )}
           {currentUser ? (
             <button
               type="button"
               onClick={() => onNavigate('/profile')}
               title={`Profil: ${currentUser.name}`}
               aria-label="Buka Profil Saya"
-              className="h-11 rounded-xl flex items-center gap-3 px-2.5 text-[#344054] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer overflow-hidden"
+              className={railBtnClass(false)}
             >
               <img
                 src={
@@ -576,9 +629,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 alt={currentUser.name}
                 className="w-7 h-7 rounded-full object-cover ring-1 ring-[#EAECF0] shrink-0"
               />
-              <span className="text-sm font-medium whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200 truncate">
-                Profil
-              </span>
+              <span className={railLabelClass}>Profil</span>
             </button>
           ) : (
             <button
@@ -586,12 +637,12 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               onClick={onRequireLogin}
               title="Masuk"
               aria-label="Masuk"
-              className="h-11 rounded-xl flex items-center gap-3 px-3 text-[#344054] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer overflow-hidden"
+              className={railBtnClass(false)}
             >
               <span className="w-7 h-7 rounded-full bg-[var(--brand-accent)] text-white flex items-center justify-center shrink-0">
                 <UserIcon className="w-4 h-4" />
               </span>
-              <span className="text-sm font-semibold whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
+              <span className="text-sm font-semibold whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[130px] transition-all duration-200">
                 Masuk
               </span>
             </button>
