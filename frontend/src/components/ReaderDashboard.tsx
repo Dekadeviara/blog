@@ -768,6 +768,28 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/profile')}
+              className="min-h-[38px] inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-left transition-colors cursor-pointer shrink-0"
+              title={`Profil Saya: ${currentUser.name}`}
+              aria-label="Buka Profil Saya"
+            >
+              {currentUser.avatar ? (
+                <img
+                  src={currentUser.avatar}
+                  alt={currentUser.name}
+                  className="w-6 h-6 rounded-full object-cover ring-1 ring-black/5 shrink-0"
+                />
+              ) : (
+                <span className="w-6 h-6 rounded-full bg-[#0C111D] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {currentUser.name.charAt(0).toUpperCase()}
+                </span>
+              )}
+              <span className="hidden md:inline text-xs font-semibold text-[#101828] max-w-[130px] truncate">
+                {currentUser.name}
+              </span>
+            </button>
             {activeTab !== 'write' && (
               <button
                 type="button"

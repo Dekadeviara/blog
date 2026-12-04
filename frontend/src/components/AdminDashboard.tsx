@@ -2054,6 +2054,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('/profile')}
+              className="min-h-[40px] inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-left transition-colors cursor-pointer shrink-0"
+              title={`Profil Saya: ${currentUser.name}`}
+              aria-label="Buka Profil Saya"
+            >
+              {currentUser.avatar ? (
+                <img
+                  src={currentUser.avatar}
+                  alt={currentUser.name}
+                  className="w-7 h-7 rounded-full object-cover ring-1 ring-black/5 shrink-0"
+                />
+              ) : (
+                <span className="w-7 h-7 rounded-full bg-[#0C111D] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  {currentUser.name.charAt(0).toUpperCase()}
+                </span>
+              )}
+              <span className="hidden md:inline text-xs font-semibold text-[#101828] max-w-[140px] truncate">
+                {currentUser.name}
+              </span>
+            </button>
           </div>
         </header>
 
