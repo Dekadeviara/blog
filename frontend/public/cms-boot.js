@@ -16,8 +16,12 @@
           lower.startsWith('data:image/jpeg;base64,') ||
           lower.startsWith('data:image/webp;base64,'))
       ) {
-        var icon = document.querySelector('link[rel="icon"]');
-        if (icon) icon.setAttribute('href', fav);
+        var icons = document.querySelectorAll(
+          'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
+        );
+        for (var i = 0; i < icons.length; i++) {
+          icons[i].setAttribute('href', fav);
+        }
       }
     }
 

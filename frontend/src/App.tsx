@@ -119,19 +119,25 @@ export default function App() {
     return () => window.removeEventListener('message', handleMsg);
   }, [isCmsPreview]);
 
-  // Dynamic Favicon synced with CMS
+  // Dynamic Favicon synced with CMS (updates all icon & apple-touch-icon links)
   useEffect(() => {
     const iconUrl = (siteCMS.brand.faviconUrl || '').trim();
     if (!iconUrl) return;
-    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-    if (!link) {
-      link = document.createElement('link');
+    const iconLinks = document.querySelectorAll<HTMLLinkElement>(
+      'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
+    );
+    if (iconLinks.length === 0) {
+      const link = document.createElement('link');
       link.rel = 'icon';
-      document.head.appendChild(link);
-    }
-    if (link.href !== iconUrl) {
       link.href = iconUrl;
+      document.head.appendChild(link);
+      return;
     }
+    iconLinks.forEach((link) => {
+      if (link.href !== iconUrl) {
+        link.href = iconUrl;
+      }
+    });
   }, [siteCMS.brand.faviconUrl]);
 
   return (
@@ -767,8 +773,19 @@ function AppContent({
     upsertMeta('property', 'og:title', pageTitle);
     upsertMeta('property', 'og:description', pageDesc);
     upsertMeta('property', 'og:url', canonicalUrl);
-    upsertMeta('property', 'og:image', `${siteOrigin}/favicon.png?v=4`);
-    upsertMeta('name', 'twitter:image', `${siteOrigin}/favicon.png?v=4`);
+    const rawFavicon = (siteCMS.brand.faviconUrl || '').trim();
+    const ogSocialImage =
+      !rawFavicon || rawFavicon === '/favicon.png' || rawFavicon.startsWith('/favicon.png?')
+        ? `${siteOrigin}/favicon.png?v=6`
+        : rawFavicon.startsWith('data:')
+          ? `${siteOrigin}/api/brand/favicon`
+          : rawFavicon.startsWith('/')
+            ? `${siteOrigin}${rawFavicon}`
+            : /^https?:\/\//i.test(rawFavicon)
+              ? rawFavicon
+              : `${siteOrigin}/favicon.png?v=6`;
+    upsertMeta('property', 'og:image', ogSocialImage);
+    upsertMeta('name', 'twitter:image', ogSocialImage);
 
     let canonicalEl = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (shouldNoIndex) {

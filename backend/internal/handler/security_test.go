@@ -536,4 +536,43 @@ func TestUploadImageEnforcesWebPOnly(t *testing.T) {
 	}
 }
 
+func TestBrandManifestAndFaviconEndpoints(t *testing.T) {
+	h, st := newTestHandler(t)
+	curCMS, err := st.GetSiteCMS()
+	if err != nil {
+		t.Fatalf("GetSiteCMS failed: %v", err)
+	}
+	curCMS.Brand.SiteName = "Sardeka Custom"
+	curCMS.Brand.FaviconURL = "data:image/png;base64,iVBORw0KGgo="
+	if _, err := st.UpdateSiteCMS(*curCMS); err != nil {
+		t.Fatalf("UpdateSiteCMS failed: %v", err)
+	}
+
+	favReq := httptest.NewRequest(http.MethodGet, "/api/brand/favicon", nil)
+	favRR := httptest.NewRecorder()
+	h.ServeBrandFavicon(favRR, favReq)
+	if favRR.Code != http.StatusOK || favRR.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("expected 200 image/png from ServeBrandFavicon, got %d (%s)", favRR.Code, favRR.Header().Get("Content-Type"))
+	}
+
+	manReq := httptest.NewRequest(http.MethodGet, "/api/manifest.webmanifest", nil)
+	manRR := httptest.NewRecorder()
+	h.ServeWebManifest(manRR, manReq)
+	if manRR.Code != http.StatusOK {
+		t.Fatalf("expected 200 from ServeWebManifest, got %d", manRR.Code)
+	}
+	var manResp struct {
+		Name  string `json:"name"`
+		Icons []struct {
+			Src string `json:"src"`
+		} `json:"icons"`
+	}
+	if err := json.Unmarshal(manRR.Body.Bytes(), &manResp); err != nil {
+		t.Fatalf("unmarshal manifest failed: %v", err)
+	}
+	if manResp.Name != "Sardeka Custom" || len(manResp.Icons) == 0 || !strings.Contains(manResp.Icons[0].Src, "/api/brand/favicon") {
+		t.Fatalf("unexpected dynamic manifest payload: %+v", manResp)
+	}
+}
+
 

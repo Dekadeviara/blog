@@ -71,6 +71,10 @@
       "destination": "/api/index.go"
     },
     {
+      "source": "/manifest.webmanifest",
+      "destination": "/api/index.go"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/index.go"
     },

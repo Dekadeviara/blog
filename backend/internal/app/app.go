@@ -106,7 +106,9 @@ func corsMiddleware(next http.Handler) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/api/") &&
 			!strings.HasPrefix(r.URL.Path, "/api/uploads/") &&
 			!strings.HasPrefix(r.URL.Path, "/api/sitemap") &&
-			r.URL.Path != "/api/robots.txt" {
+			r.URL.Path != "/api/robots.txt" &&
+			r.URL.Path != "/api/brand/favicon" &&
+			r.URL.Path != "/api/manifest.webmanifest" {
 			w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate")
 			w.Header().Set("Pragma", "no-cache")
 			w.Header().Set("Expires", "0")
@@ -379,6 +381,9 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("POST /api/admin/revenue-share/finalize", api.AdminFinalizeRevenueShare)
 	mux.HandleFunc("PUT /api/admin/revenue-share/payouts/{id}", api.AdminProcessCreatorPayout)
 	mux.HandleFunc("GET /api/admin/traffic", api.AdminGetTrafficAnalytics)
+	mux.HandleFunc("GET /manifest.webmanifest", api.ServeWebManifest)
+	mux.HandleFunc("GET /api/manifest.webmanifest", api.ServeWebManifest)
+	mux.HandleFunc("GET /api/brand/favicon", api.ServeBrandFavicon)
 	mux.HandleFunc("GET /api/cms", api.GetPublicCMS)
 	mux.HandleFunc("GET /api/admin/cms", api.AdminGetCMS)
 	mux.HandleFunc("PUT /api/admin/cms", api.AdminUpdateCMS)

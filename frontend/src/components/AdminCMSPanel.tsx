@@ -975,12 +975,12 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
               {activeTab === 'brand' && brandPreviewMode === 'sidebar' ? (
                 <div className="p-6 flex justify-center">
                   <div className="w-full max-w-xs bg-white rounded-2xl border border-[#EAECF0] shadow-sm overflow-hidden">
-                    <div className="h-[68px] px-4 border-b border-[#EAECF0] flex items-center gap-2.5">
+                    <div className="h-[68px] px-3 border-b border-[#EAECF0] flex items-center gap-2.5">
                       {draft.brand.logoMode === 'wide' ? (
                         <img
                           src={draft.brand.logoUrl || '/logo.png'}
                           alt={draft.brand.siteName}
-                          className="h-11 w-auto max-w-[196px] object-contain shrink-0"
+                          className="h-14 w-auto max-w-full object-contain object-left shrink-0"
                         />
                       ) : (
                         <>

@@ -71,9 +71,12 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [open, setOpen] = useState(false);
   const [installedNotice, setInstalledNotice] = useState(false);
+  const [failedIconSrc, setFailedIconSrc] = useState<string>('');
   const wasOpenRef = useRef(false);
   const onTurnFinishedRef = useRef(onTurnFinished);
-  onTurnFinishedRef.current = onTurnFinished;
+  useEffect(() => {
+    onTurnFinishedRef.current = onTurnFinished;
+  });
 
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {
@@ -117,13 +120,17 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
       return;
     }
 
-    if (blockedByModal || shouldSuppressShortcutPrompt()) {
+    if (blockedByModal || (!wasOpenRef.current && shouldSuppressShortcutPrompt())) {
       setOpen(false);
       return;
     }
 
+    if (wasOpenRef.current) return;
+
     const timer = window.setTimeout(() => {
       if (!shouldSuppressShortcutPrompt()) {
+        // Record once per tab session when shown so refreshing does not re-open it repeatedly
+        markSessionSeen();
         wasOpenRef.current = true;
         setOpen(true);
       }
@@ -136,6 +143,8 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
   const ios = isIOSBrowser();
   const mac = isMacOS();
   const shortcutKey = mac ? '⌘ + D' : 'Ctrl + D';
+  const brandIconSrc = cms.brand.faviconUrl || '/favicon.png';
+  const iconLoadFailed = failedIconSrc === brandIconSrc;
 
   const handleDismissSnooze = () => {
     markSessionSeen();
@@ -185,11 +194,18 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
       }`}
     >
       <div className="bg-white/95 backdrop-blur-md border border-[#EAECF0] rounded-2xl shadow-[0_10px_30px_rgba(16,24,40,0.12)] p-3.5 sm:p-4 flex items-start gap-3">
-        <span className="w-9 h-9 rounded-xl bg-[#0C111D] text-white flex items-center justify-center shrink-0 mt-0.5">
-          {deferredPrompt || ios ? (
-            <Smartphone className="w-4 h-4" />
+        <span className="w-9 h-9 rounded-xl bg-[#F9FAFB] border border-[#EAECF0] flex items-center justify-center shrink-0 mt-0.5 overflow-hidden p-1">
+          {!iconLoadFailed ? (
+            <img
+              src={brandIconSrc}
+              alt={cms.brand.siteName}
+              onError={() => setFailedIconSrc(brandIconSrc)}
+              className="w-full h-full object-contain"
+            />
+          ) : deferredPrompt || ios ? (
+            <Smartphone className="w-4 h-4 text-[#101828]" />
           ) : (
-            <Bookmark className="w-4 h-4" />
+            <Bookmark className="w-4 h-4 text-[#101828]" />
           )}
         </span>
 
