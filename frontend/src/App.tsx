@@ -1178,7 +1178,7 @@ function AppContent({
         onSearch={(q) => {
           setPopularActive(false);
           setSearchQuery(q);
-          if (currentRoute !== '/') navigate('/');
+          if (q.trim() !== '' && currentRoute !== '/') navigate('/');
         }}
         searchQuery={searchQuery}
         onOpenCreate={handleOpenCreate}

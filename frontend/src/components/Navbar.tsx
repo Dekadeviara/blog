@@ -96,6 +96,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [currentUser?.avatar]);
 
   useEffect(() => {
+    if (activeKey === 'article') {
+      setSearchOpen(false);
+    }
+  }, [activeKey]);
+
+  useEffect(() => {
     if (!mobileMenuOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -555,7 +561,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onKeyDown={(e) => {
                       if (e.key === 'Escape') {
                         setSearchOpen(false);
-                        onSearch('');
+                        if (searchQuery) onSearch('');
                       }
                     }}
                     className="w-full min-w-0 text-xs sm:text-[13px] bg-transparent border-none outline-none text-[#101828] placeholder-[#98A2B3]"
@@ -564,7 +570,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     type="button"
                     onClick={() => {
                       setSearchOpen(false);
-                      onSearch('');
+                      if (searchQuery) onSearch('');
                     }}
                     className="p-1 hover:bg-gray-200 rounded-full text-gray-500 cursor-pointer"
                     aria-label="Hapus pencarian"
