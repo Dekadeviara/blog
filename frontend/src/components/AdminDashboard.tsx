@@ -1876,6 +1876,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             Pintasan
           </div>
           <ul className="space-y-1">
+            {canManageSettings && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileSidebarOpen(false);
+                    setPaywallModalOpen(true);
+                  }}
+                  title={isCollapsed ? 'Pengaturan Sistem' : undefined}
+                  className="w-full min-h-[44px] flex items-center px-2.5 py-2 rounded-xl text-sm font-medium text-[#344054] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer"
+                >
+                  <span className="w-7 h-7 flex items-center justify-center shrink-0">
+                    <SlidersHorizontal className="w-[18px] h-[18px] text-[#475467]" />
+                  </span>
+                  <span
+                    className={`whitespace-nowrap overflow-hidden transition-all duration-200 ease-out ${isCollapsed
+                      ? 'opacity-0 max-w-0 ml-0'
+                      : 'opacity-100 max-w-[140px] ml-2'
+                      }`}
+                  >
+                    Pengaturan Sistem
+                  </span>
+                </button>
+              </li>
+            )}
             <li>
               <button
                 type="button"
@@ -2027,6 +2052,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {canManageSettings && (
+              <button
+                type="button"
+                onClick={() => setPaywallModalOpen(true)}
+                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EAECF0] bg-white text-[#344054] hover:text-[#101828] hover:bg-[#F9FAFB] text-xs font-semibold transition-colors cursor-pointer"
+                title="Pengaturan Sistem (Paywall, Google Login, Upload Video)"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Pengaturan</span>
+              </button>
+            )}
             {activeTab === 'users' && canManageUsers && (
               <button
                 type="button"
