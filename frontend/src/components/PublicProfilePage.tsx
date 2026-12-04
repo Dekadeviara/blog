@@ -24,6 +24,11 @@ import type {
 } from '../types';
 import { ROLE_LABELS } from '../types';
 import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
+
+const publicProfileCache = new Map<
+  string,
+  { profile: PublicProfileData | null; articles: Article[]; cachedAt: number }
+>();
 import { uploadImageAsWebP } from '../utils/imageUpload';
 import { sanitizeExternalLinkURL, sanitizeImageURL } from '../utils/authSession';
 
@@ -78,10 +83,19 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     setError('');
     setActiveTab('articles');
 
+    const cacheKey = `${identifier}|${currentUser?.id || 'guest'}`;
+    const cached = publicProfileCache.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < 2 * 60 * 1000) {
+      setProfile(cached.profile);
+      setArticles(cached.articles);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
     const headers: Record<string, string> = {};
     if (authToken) headers.Authorization = `Bearer ${authToken}`;
 
@@ -95,8 +109,15 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
       })
       .then((data) => {
         if (cancelled) return;
-        setProfile(data.profile || null);
-        setArticles(Array.isArray(data.articles) ? data.articles : []);
+        const nextProfile = data.profile || null;
+        const nextArticles = Array.isArray(data.articles) ? data.articles : [];
+        publicProfileCache.set(cacheKey, {
+          profile: nextProfile,
+          articles: nextArticles,
+          cachedAt: Date.now(),
+        });
+        setProfile(nextProfile);
+        setArticles(nextArticles);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -111,7 +132,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [identifier, authToken]);
+  }, [identifier, authToken, currentUser?.id]);
 
   useEffect(() => {
     if (!profile?.id || !profile.followable) return;
@@ -159,16 +180,24 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Gagal memperbarui status ikuti');
-      setProfile((prev) =>
-        prev
+      setProfile((prev) => {
+        const next = prev
           ? {
               ...prev,
               isFollowing: Boolean(json.isFollowing),
               followersCount:
                 typeof json.followersCount === 'number' ? json.followersCount : prev.followersCount,
             }
-          : prev
-      );
+          : prev;
+        if (next) {
+          const cacheKey = `${identifier}|${currentUser?.id || 'guest'}`;
+          const existing = publicProfileCache.get(cacheKey);
+          if (existing) {
+            publicProfileCache.set(cacheKey, { ...existing, profile: next });
+          }
+        }
+        return next;
+      });
     } catch {
       // keep existing state on error
     } finally {

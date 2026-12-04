@@ -285,12 +285,17 @@ function AppContent({
     }
   }, []);
 
-  const fetchActiveAds = useCallback(async () => {
+  const lastAdsFetchAtRef = useRef(0);
+  const fetchActiveAds = useCallback(async (force = false) => {
+    if (!force && lastAdsFetchAtRef.current > 0 && Date.now() - lastAdsFetchAtRef.current < 2 * 60 * 1000) {
+      return;
+    }
     try {
       const res = await fetch('/api/ads/active');
       if (res.ok) {
         const json = await res.json();
         setActiveAds(json.data || []);
+        lastAdsFetchAtRef.current = Date.now();
       }
     } catch {
       // ignore ad load failures on public UI
@@ -520,14 +525,31 @@ function AppContent({
     articleRetryNonce,
   ]);
 
-  // Fetch articles from Go Backend API
-  const fetchArticles = async (query = '', cat = '') => {
+  // Fetch articles from Go Backend API (with 2-minute in-memory cache per query+category+user)
+  const articlesListCacheRef = useRef<Map<string, { items: Article[]; cachedAt: number }>>(new Map());
+  const fetchArticles = async (query = '', cat = '', force = false) => {
+    const normCat = cat && cat.toLowerCase() !== 'semua' && cat.toLowerCase() !== 'view all' ? cat : '';
+    const listKey = `${query.trim().toLowerCase()}|${normCat.toLowerCase()}|${authToken ? currentUser?.id || 'auth' : 'guest'}`;
+    if (force) {
+      articlesListCacheRef.current.clear();
+      articleCacheRef.current.clear();
+    } else {
+      const cached = articlesListCacheRef.current.get(listKey);
+      if (cached && Date.now() - cached.cachedAt < 2 * 60 * 1000) {
+        setArticles(cached.items);
+        if (!query && !normCat) {
+          setBannerArticles(cached.items);
+        }
+        setLoading(false);
+        return;
+      }
+    }
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (query) params.append('q', query);
-      if (cat && cat.toLowerCase() !== 'semua' && cat.toLowerCase() !== 'view all') {
-        params.append('category', cat);
+      if (normCat) {
+        params.append('category', normCat);
       }
 
       const headers: Record<string, string> = {};
@@ -539,8 +561,9 @@ function AppContent({
       if (!res.ok) throw new Error('Gagal mengambil data artikel');
       const data = await res.json();
       const list: Article[] = data.data || [];
+      articlesListCacheRef.current.set(listKey, { items: list, cachedAt: Date.now() });
       setArticles(list);
-      if (!query && (!cat || cat.toLowerCase() === 'semua' || cat.toLowerCase() === 'view all')) {
+      if (!query && !normCat) {
         setBannerArticles(list);
       }
     } catch (err) {
@@ -574,7 +597,6 @@ function AppContent({
   };
 
   useEffect(() => {
-    fetchBannerArticles();
     fetchCategories();
     fetchActiveAds();
     fetchHeroSettings();
@@ -586,9 +608,15 @@ function AppContent({
     }
   }, [currentRoute, fetchActiveAds]);
 
+  const initialArticlesFetchedRef = useRef(false);
   useEffect(() => {
+    if (!initialArticlesFetchedRef.current) {
+      initialArticlesFetchedRef.current = true;
+      void fetchArticles(searchQuery, selectedCategory);
+      return;
+    }
     const timer = setTimeout(() => {
-      fetchArticles(searchQuery, selectedCategory);
+      void fetchArticles(searchQuery, selectedCategory);
     }, 250);
     return () => clearTimeout(timer);
   }, [searchQuery, selectedCategory]);
@@ -598,9 +626,7 @@ function AppContent({
   const handleSelectArticle = (slug: string, options?: { fromRelated?: boolean }) => {
     setPopularActive(false);
     setSelectedArticleSlug(slug);
-    setDirectArticle(null);
     setArticleFetchError(null);
-    setArticleLoading(true);
     if (
       options?.fromRelated &&
       !authToken &&
@@ -960,7 +986,7 @@ function AppContent({
     (updatedUser: User) => {
       setCurrentUser(updatedUser);
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
-      fetchArticles(searchQuery, selectedCategory);
+      fetchArticles(searchQuery, selectedCategory, true);
       fetchBannerArticles();
     },
     [searchQuery, selectedCategory]
@@ -1016,14 +1042,14 @@ function AppContent({
         onNavigate={navigate}
         onLogout={handleLogout}
         onPermissionsChanged={refreshCurrentUser}
-        onAdsChanged={fetchActiveAds}
+        onAdsChanged={() => fetchActiveAds(true)}
         onHeroSettingsChanged={fetchHeroSettings}
         onCMSUpdated={onCMSUpdated}
         onPaywallSettingsChanged={() => {
           refreshPaywallSettings();
         }}
         onArticlesChanged={() => {
-          fetchArticles(searchQuery, selectedCategory);
+          fetchArticles(searchQuery, selectedCategory, true);
           fetchBannerArticles();
           fetchCategories();
         }}
@@ -1046,9 +1072,9 @@ function AppContent({
           onNavigate={navigate}
           onLogout={handleLogout}
           onOpenUpgrade={() => setUpgradeModalOpen(true)}
-          onAdsChanged={fetchActiveAds}
+          onAdsChanged={() => fetchActiveAds(true)}
           onArticlesChanged={() => {
-            fetchArticles(searchQuery, selectedCategory);
+            fetchArticles(searchQuery, selectedCategory, true);
             fetchBannerArticles();
             fetchCategories();
           }}
@@ -1155,7 +1181,7 @@ function AppContent({
             onUserUpdated={(updatedUser) => {
               setCurrentUser(updatedUser);
               localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
-              fetchArticles(searchQuery, selectedCategory);
+              fetchArticles(searchQuery, selectedCategory, true);
               fetchBannerArticles();
             }}
             onOpenUpgrade={() => setUpgradeModalOpen(true)}
@@ -1175,7 +1201,7 @@ function AppContent({
             onProfileUpdated={(updatedUser) => {
               setCurrentUser(updatedUser);
               localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
-              fetchArticles(searchQuery, selectedCategory);
+              fetchArticles(searchQuery, selectedCategory, true);
               fetchBannerArticles();
             }}
           />
