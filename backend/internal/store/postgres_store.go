@@ -53,11 +53,14 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v6"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v7"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
 		if err := ps.ensureReelsV2AndCleanupOnce(); err != nil {
 			return nil, fmt.Errorf("gagal migrasi reels v2: %w", err)
+		}
+		if err := ps.ensureReelsV3TagsOnce(); err != nil {
+			return nil, fmt.Errorf("gagal migrasi reels v3: %w", err)
 		}
 		return ps, nil
 	}
@@ -68,6 +71,10 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 
 	if err := ps.ensureReelsV2AndCleanupOnce(); err != nil {
 		return nil, fmt.Errorf("gagal migrasi reels v2: %w", err)
+	}
+
+	if err := ps.ensureReelsV3TagsOnce(); err != nil {
+		return nil, fmt.Errorf("gagal migrasi reels v3: %w", err)
 	}
 
 	if err := ps.resetProductionSeedOnce(); err != nil {
@@ -203,6 +210,27 @@ func (ps *PostgresStore) ensureReelsV2AndCleanupOnce() error {
 		`DELETE FROM reel_likes WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id')`,
 		`DELETE FROM reel_saves WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id')`,
 		`DELETE FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id'`,
+	}
+	for _, stmt := range stmts {
+		if _, err := ps.db.Exec(stmt); err != nil {
+			return err
+		}
+	}
+	_, err := ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, migrationKey)
+	return err
+}
+
+func (ps *PostgresStore) ensureReelsV3TagsOnce() error {
+	const migrationKey = "reels_v3_tags_20261204"
+	var done int
+	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, migrationKey).Scan(&done); err == nil && done == 1 {
+		return nil
+	}
+
+	stmts := []string{
+		`ALTER TABLE reels ADD COLUMN IF NOT EXISTS hashtags JSONB NOT NULL DEFAULT '[]'::jsonb`,
+		`ALTER TABLE reels ADD COLUMN IF NOT EXISTS tags JSONB NOT NULL DEFAULT '[]'::jsonb`,
+		`UPDATE reels SET status = 'published' WHERE status = 'pending'`,
 	}
 	for _, stmt := range stmts {
 		if _, err := ps.db.Exec(stmt); err != nil {

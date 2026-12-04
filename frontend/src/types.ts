@@ -733,6 +733,8 @@ export interface Reel {
   videoUrl: string;
   thumbnailUrl?: string;
   category: string;
+  hashtags?: string[];
+  tags?: string[];
   articleSlug?: string;
   authorId: string;
   authorName: string;

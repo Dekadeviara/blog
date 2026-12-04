@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,10 +11,33 @@ import (
 	"blog-backend/internal/model"
 )
 
+func marshalReelStringList(items []string) string {
+	if len(items) == 0 {
+		return "[]"
+	}
+	b, err := json.Marshal(items)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
+}
+
+func unmarshalReelStringList(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var out []string
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil
+	}
+	return out
+}
+
 func (ps *PostgresStore) ListReels(statusFilter, authorID, category string) ([]model.Reel, error) {
 	q := `
 		SELECT
-			r.id, r.title, r.caption, r.video_url, r.thumbnail_url, r.category, r.article_slug,
+			r.id, r.title, r.caption, r.video_url, r.thumbnail_url, r.category,
+			COALESCE(r.hashtags::text, '[]'), COALESCE(r.tags::text, '[]'), r.article_slug,
 			r.author_id, r.author_name, r.author_username, r.author_avatar,
 			r.status, r.review_note, r.views,
 			COALESCE((SELECT COUNT(*) FROM reel_likes rl WHERE rl.reel_id = r.id), 0),
@@ -54,13 +78,17 @@ func (ps *PostgresStore) ListReels(statusFilter, authorID, category string) ([]m
 	var out []model.Reel
 	for rows.Next() {
 		var r model.Reel
+		var hashtagsRaw, tagsRaw string
 		if err := rows.Scan(
-			&r.ID, &r.Title, &r.Caption, &r.VideoURL, &r.ThumbnailURL, &r.Category, &r.ArticleSlug,
+			&r.ID, &r.Title, &r.Caption, &r.VideoURL, &r.ThumbnailURL, &r.Category,
+			&hashtagsRaw, &tagsRaw, &r.ArticleSlug,
 			&r.AuthorID, &r.AuthorName, &r.AuthorUsername, &r.AuthorAvatar,
 			&r.Status, &r.ReviewNote, &r.Views, &r.Likes, &r.CommentsCount, &r.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
+		r.Hashtags = unmarshalReelStringList(hashtagsRaw)
+		r.Tags = unmarshalReelStringList(tagsRaw)
 		out = append(out, r)
 	}
 	return out, nil
@@ -69,7 +97,8 @@ func (ps *PostgresStore) ListReels(statusFilter, authorID, category string) ([]m
 func (ps *PostgresStore) GetReelByID(id string) (*model.Reel, error) {
 	q := `
 		SELECT
-			r.id, r.title, r.caption, r.video_url, r.thumbnail_url, r.category, r.article_slug,
+			r.id, r.title, r.caption, r.video_url, r.thumbnail_url, r.category,
+			COALESCE(r.hashtags::text, '[]'), COALESCE(r.tags::text, '[]'), r.article_slug,
 			r.author_id, r.author_name, r.author_username, r.author_avatar,
 			r.status, r.review_note, r.views,
 			COALESCE((SELECT COUNT(*) FROM reel_likes rl WHERE rl.reel_id = r.id), 0),
@@ -80,8 +109,10 @@ func (ps *PostgresStore) GetReelByID(id string) (*model.Reel, error) {
 		LIMIT 1
 	`
 	var r model.Reel
+	var hashtagsRaw, tagsRaw string
 	err := ps.db.QueryRow(q, id).Scan(
-		&r.ID, &r.Title, &r.Caption, &r.VideoURL, &r.ThumbnailURL, &r.Category, &r.ArticleSlug,
+		&r.ID, &r.Title, &r.Caption, &r.VideoURL, &r.ThumbnailURL, &r.Category,
+		&hashtagsRaw, &tagsRaw, &r.ArticleSlug,
 		&r.AuthorID, &r.AuthorName, &r.AuthorUsername, &r.AuthorAvatar,
 		&r.Status, &r.ReviewNote, &r.Views, &r.Likes, &r.CommentsCount, &r.CreatedAt,
 	)
@@ -91,6 +122,8 @@ func (ps *PostgresStore) GetReelByID(id string) (*model.Reel, error) {
 		}
 		return nil, err
 	}
+	r.Hashtags = unmarshalReelStringList(hashtagsRaw)
+	r.Tags = unmarshalReelStringList(tagsRaw)
 	return &r, nil
 }
 
@@ -106,10 +139,11 @@ func (ps *PostgresStore) CreateReel(r model.Reel) (*model.Reel, error) {
 	}
 	_, err := ps.db.Exec(`
 		INSERT INTO reels (
-			id, title, caption, video_url, thumbnail_url, category, article_slug,
+			id, title, caption, video_url, thumbnail_url, category, hashtags, tags, article_slug,
 			author_id, author_name, author_username, author_avatar, status, review_note, views, created_at
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-	`, r.ID, r.Title, r.Caption, r.VideoURL, r.ThumbnailURL, r.Category, r.ArticleSlug,
+		) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+	`, r.ID, r.Title, r.Caption, r.VideoURL, r.ThumbnailURL, r.Category,
+		marshalReelStringList(r.Hashtags), marshalReelStringList(r.Tags), r.ArticleSlug,
 		r.AuthorID, r.AuthorName, r.AuthorUsername, r.AuthorAvatar, r.Status, r.ReviewNote, r.Views, r.CreatedAt)
 	if err != nil {
 		return nil, err
@@ -228,7 +262,8 @@ func (ps *PostgresStore) ListSavedReels(userID string) ([]model.Reel, error) {
 	}
 	q := `
 		SELECT
-			r.id, r.title, r.caption, r.video_url, r.thumbnail_url, r.category, r.article_slug,
+			r.id, r.title, r.caption, r.video_url, r.thumbnail_url, r.category,
+			COALESCE(r.hashtags::text, '[]'), COALESCE(r.tags::text, '[]'), r.article_slug,
 			r.author_id, r.author_name, r.author_username, r.author_avatar,
 			r.status, r.review_note, r.views,
 			COALESCE((SELECT COUNT(*) FROM reel_likes rl WHERE rl.reel_id = r.id), 0),
@@ -249,13 +284,17 @@ func (ps *PostgresStore) ListSavedReels(userID string) ([]model.Reel, error) {
 	var out []model.Reel
 	for rows.Next() {
 		var r model.Reel
+		var hashtagsRaw, tagsRaw string
 		if err := rows.Scan(
-			&r.ID, &r.Title, &r.Caption, &r.VideoURL, &r.ThumbnailURL, &r.Category, &r.ArticleSlug,
+			&r.ID, &r.Title, &r.Caption, &r.VideoURL, &r.ThumbnailURL, &r.Category,
+			&hashtagsRaw, &tagsRaw, &r.ArticleSlug,
 			&r.AuthorID, &r.AuthorName, &r.AuthorUsername, &r.AuthorAvatar,
 			&r.Status, &r.ReviewNote, &r.Views, &r.Likes, &r.CommentsCount, &r.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
+		r.Hashtags = unmarshalReelStringList(hashtagsRaw)
+		r.Tags = unmarshalReelStringList(tagsRaw)
 		r.SavedByMe = true
 		out = append(out, r)
 	}

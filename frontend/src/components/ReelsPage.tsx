@@ -101,9 +101,12 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [commentSending, setCommentSending] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [formTitle, setFormTitle] = useState('');
   const [formCaption, setFormCaption] = useState('');
   const [formVideoUrl, setFormVideoUrl] = useState('');
+  const [formHashtags, setFormHashtags] = useState<string[]>([]);
+  const [formHashtagInput, setFormHashtagInput] = useState('');
+  const [formTags, setFormTags] = useState<string[]>([]);
+  const [formTagInput, setFormTagInput] = useState('');
   const [formCategory, setFormCategory] = useState('Umum');
   const [formArticleSlug, setFormArticleSlug] = useState('');
   const [formSaving, setFormSaving] = useState(false);
@@ -403,6 +406,30 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     }
   };
 
+  const addFormToken = (raw: string, type: 'hashtag' | 'tag') => {
+    const clean = raw
+      .trim()
+      .replace(/^[#@]+/, '')
+      .replace(/[,\s]+$/g, '');
+    if (!clean) return;
+    const formatted = type === 'hashtag' ? `#${clean.toLowerCase()}` : `@${clean}`;
+    if (type === 'hashtag') {
+      setFormHashtags((prev) =>
+        prev.some((t) => t.toLowerCase() === formatted.toLowerCase()) || prev.length >= 15
+          ? prev
+          : [...prev, formatted]
+      );
+      setFormHashtagInput('');
+    } else {
+      setFormTags((prev) =>
+        prev.some((t) => t.toLowerCase() === formatted.toLowerCase()) || prev.length >= 15
+          ? prev
+          : [...prev, formatted]
+      );
+      setFormTagInput('');
+    }
+  };
+
   const handleCreateReel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authToken || !currentUser) {
@@ -410,6 +437,23 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       return;
     }
     setFormError('');
+    if (!formVideoUrl.trim()) {
+      setFormError('Link video atau unggah file video terlebih dahulu.');
+      return;
+    }
+    const pendingHashtags = formHashtagInput
+      .split(/[\s,]+/)
+      .map((s) => s.trim().replace(/^#+/, ''))
+      .filter(Boolean)
+      .map((s) => `#${s.toLowerCase()}`);
+    const pendingTags = formTagInput
+      .split(/[\s,]+/)
+      .map((s) => s.trim().replace(/^@+/, ''))
+      .filter(Boolean)
+      .map((s) => `@${s}`);
+    const mergedHashtags = Array.from(new Set([...formHashtags, ...pendingHashtags]));
+    const mergedTags = Array.from(new Set([...formTags, ...pendingTags]));
+
     setFormSaving(true);
     try {
       const res = await fetch('/api/reels', {
@@ -419,10 +463,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
           Authorization: `Bearer ${authToken}`,
         },
         body: JSON.stringify({
-          title: formTitle.trim(),
           caption: formCaption.trim(),
           videoUrl: formVideoUrl.trim(),
           category: formCategory,
+          hashtags: mergedHashtags,
+          tags: mergedTags,
           articleSlug: formArticleSlug.trim(),
         }),
       });
@@ -432,13 +477,14 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       }
       const created: Reel | undefined = json.data;
       setCreateOpen(false);
-      setFormTitle('');
       setFormCaption('');
       setFormVideoUrl('');
+      setFormHashtags([]);
+      setFormHashtagInput('');
+      setFormTags([]);
+      setFormTagInput('');
       setFormArticleSlug('');
-      if (created?.status === 'pending') {
-        showToast('Reels dikirim! Menunggu persetujuan Admin sebelum tayang.');
-      } else if (created) {
+      if (created) {
         setReels((prev) => [created, ...prev]);
         setActiveIndex(0);
         showToast('Reels berhasil ditayangkan!');
@@ -503,11 +549,83 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         const q = searchQuery.trim().toLowerCase();
         return (
           r.title.toLowerCase().includes(q) ||
+          (r.caption || '').toLowerCase().includes(q) ||
           r.authorName.toLowerCase().includes(q) ||
-          (r.category || '').toLowerCase().includes(q)
+          (r.category || '').toLowerCase().includes(q) ||
+          (r.hashtags || []).some((h) => h.toLowerCase().includes(q)) ||
+          (r.tags || []).some((t) => t.toLowerCase().includes(q))
         );
       })
     : reels.slice(0, 8);
+
+  const renderReelCaptionAndTags = (reel: Reel, compact = false) => {
+    const captionText = (reel.caption || (reel.title !== 'Reels' ? reel.title : '')).trim();
+    const captionLower = captionText.toLowerCase();
+    const extraHashtags = (reel.hashtags || []).filter(
+      (h) => !captionLower.includes(h.toLowerCase())
+    );
+    const extraTags = (reel.tags || []).filter(
+      (t) => !captionLower.includes(t.toLowerCase())
+    );
+    return (
+      <div className="space-y-1">
+        {captionText && (
+          <p
+            className={`${
+              compact ? 'text-xs leading-relaxed' : 'text-[13px] leading-[1.5] line-clamp-3'
+            } font-normal text-[#344054] whitespace-pre-line break-words`}
+          >
+            {captionText.split(/([#@][a-zA-Z0-9_.-]+)/g).map((part, idx) =>
+              part.startsWith('#') ? (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery(part);
+                    setSearchOpen(true);
+                  }}
+                  className="text-[var(--brand-accent)] font-medium hover:underline cursor-pointer"
+                >
+                  {part}
+                </button>
+              ) : part.startsWith('@') ? (
+                <span key={idx} className="text-[#101828] font-medium">
+                  {part}
+                </span>
+              ) : (
+                <React.Fragment key={idx}>{part}</React.Fragment>
+              )
+            )}
+          </p>
+        )}
+        {(extraHashtags.length > 0 || extraTags.length > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {extraHashtags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => {
+                  setSearchQuery(tag);
+                  setSearchOpen(true);
+                }}
+                className="text-[11.5px] font-medium text-[var(--brand-accent)] hover:underline cursor-pointer"
+              >
+                {tag}
+              </button>
+            ))}
+            {extraTags.map((person) => (
+              <span
+                key={person}
+                className="text-[11.5px] font-medium text-[#475467] bg-[#F2F4F7] px-2 py-0.5 rounded-full"
+              >
+                {person}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const railBtnClass = (active = false) =>
     `w-full h-11 rounded-xl flex items-center px-2.5 gap-0 group-hover/rail:gap-3 transition-colors cursor-pointer overflow-hidden ${
@@ -895,11 +1013,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    {(activeReel.caption || activeReel.title) && (
-                      <p className="text-[13px] font-normal text-[#344054] leading-[1.5] line-clamp-3 whitespace-pre-line">
-                        {activeReel.caption || activeReel.title}
-                      </p>
-                    )}
+                    {renderReelCaptionAndTags(activeReel)}
                     {activeReel.articleSlug && (
                       <button
                         type="button"
@@ -1188,11 +1302,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       </button>
                     )}
                   </div>
-                  {(activeReel.caption || activeReel.title) && (
-                    <p className="text-[13px] font-normal text-[#344054] leading-[1.5] line-clamp-3 whitespace-pre-line">
-                      {activeReel.caption || activeReel.title}
-                    </p>
-                  )}
+                  {renderReelCaptionAndTags(activeReel)}
                 </div>
               )}
             </div>
@@ -1284,11 +1394,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       {activeReel.category}
                     </span>
                   </div>
-                  {(activeReel.caption || activeReel.title) && (
-                    <p className="text-xs font-normal text-[#475467] leading-relaxed whitespace-pre-line">
-                      {activeReel.caption || activeReel.title}
-                    </p>
-                  )}
+                  {renderReelCaptionAndTags(activeReel, true)}
                   {activeReel.articleSlug && (
                     <button
                       type="button"
@@ -1482,30 +1588,15 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleCreateReel} className="space-y-3.5">
+            <form onSubmit={handleCreateReel} noValidate className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[#344054] mb-1">
-                  Judul Singkat
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="Misal: Demo Aplikasi Kasir 30 Detik"
-                  className="w-full min-h-[40px] px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#344054] mb-1">
-                  Link Video (YouTube Shorts, TikTok, Drive, MP4){' '}
+                  Video (YouTube Shorts, TikTok, Drive, MP4){' '}
                   {videoPolicy.folderEnabled ? `atau Folder (maks. ${videoPolicy.maxSizeMB} MB)` : ''}
                 </label>
                 <div className="flex gap-2">
                   <input
-                    type="url"
-                    required
+                    type="text"
                     value={formVideoUrl}
                     onChange={(e) => setFormVideoUrl(e.target.value)}
                     placeholder="https://youtube.com/shorts/..."
@@ -1536,6 +1627,119 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     </>
                   )}
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#344054] mb-1">
+                  Caption
+                </label>
+                <textarea
+                  rows={3}
+                  value={formCaption}
+                  onChange={(e) => setFormCaption(e.target.value)}
+                  placeholder="Tulis caption untuk video ini... (bisa langsung pakai #tagar)"
+                  className="w-full px-3 py-2 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)] resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#344054] mb-1">
+                  Tagar (Opsional)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={formHashtagInput}
+                    onChange={(e) => setFormHashtagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
+                        if (formHashtagInput.trim()) {
+                          e.preventDefault();
+                          addFormToken(formHashtagInput, 'hashtag');
+                        }
+                      }
+                    }}
+                    placeholder="Ketik tagar lalu Enter, misal: #tutorial"
+                    className="flex-1 min-w-0 min-h-[38px] px-3 py-1.5 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => addFormToken(formHashtagInput, 'hashtag')}
+                    className="min-h-[38px] px-3 rounded-xl border border-[#D0D5DD] bg-[#F9FAFB] hover:bg-white text-xs font-semibold text-[#344054] cursor-pointer shrink-0"
+                  >
+                    + #Tagar
+                  </button>
+                </div>
+                {formHashtags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {formHashtags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--brand-accent)]/10 text-[var(--brand-accent)] text-[11px] font-semibold"
+                      >
+                        <span>{tag}</span>
+                        <button
+                          type="button"
+                          onClick={() => setFormHashtags((prev) => prev.filter((t) => t !== tag))}
+                          className="hover:opacity-70 cursor-pointer"
+                          aria-label={`Hapus ${tag}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#344054] mb-1">
+                  Tag (Opsional)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={formTagInput}
+                    onChange={(e) => setFormTagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ',') {
+                        if (formTagInput.trim()) {
+                          e.preventDefault();
+                          addFormToken(formTagInput, 'tag');
+                        }
+                      }
+                    }}
+                    placeholder="Tandai akun atau topik, misal: @admin"
+                    className="flex-1 min-w-0 min-h-[38px] px-3 py-1.5 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => addFormToken(formTagInput, 'tag')}
+                    className="min-h-[38px] px-3 rounded-xl border border-[#D0D5DD] bg-[#F9FAFB] hover:bg-white text-xs font-semibold text-[#344054] cursor-pointer shrink-0"
+                  >
+                    + @Tag
+                  </button>
+                </div>
+                {formTags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {formTags.map((t) => (
+                      <span
+                        key={t}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F2F4F7] text-[#344054] text-[11px] font-semibold"
+                      >
+                        <span>{t}</span>
+                        <button
+                          type="button"
+                          onClick={() => setFormTags((prev) => prev.filter((item) => item !== t))}
+                          className="hover:text-[#101828] cursor-pointer"
+                          aria-label={`Hapus ${t}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1573,19 +1777,6 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     ))}
                   </select>
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#344054] mb-1">
-                  Caption (Opsional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={formCaption}
-                  onChange={(e) => setFormCaption(e.target.value)}
-                  placeholder="Ceritakan singkat isi video ini..."
-                  className="w-full px-3 py-2 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)] resize-none"
-                />
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#EAECF0]">

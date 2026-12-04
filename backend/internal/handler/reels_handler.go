@@ -88,12 +88,14 @@ func (h *APIHandler) CreateReel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Title        string `json:"title"`
-		Caption      string `json:"caption"`
-		VideoURL     string `json:"videoUrl"`
-		ThumbnailURL string `json:"thumbnailUrl"`
-		Category     string `json:"category"`
-		ArticleSlug  string `json:"articleSlug"`
+		Title        string   `json:"title"`
+		Caption      string   `json:"caption"`
+		VideoURL     string   `json:"videoUrl"`
+		ThumbnailURL string   `json:"thumbnailUrl"`
+		Category     string   `json:"category"`
+		Hashtags     []string `json:"hashtags"`
+		Tags         []string `json:"tags"`
+		ArticleSlug  string   `json:"articleSlug"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
@@ -112,15 +114,14 @@ func (h *APIHandler) CreateReel(w http.ResponseWriter, r *http.Request) {
 
 	title := stripPlainTextHTML(strings.TrimSpace(req.Title))
 	caption := stripPlainTextHTML(strings.TrimSpace(req.Caption))
-	if title == "" && caption == "" {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Judul atau caption Reels wajib diisi"})
-		return
-	}
 	if title == "" {
 		title = caption
 		if len(title) > 80 {
 			title = title[:80] + "..."
 		}
+	}
+	if title == "" {
+		title = "Reels"
 	}
 
 	category := stripPlainTextHTML(strings.TrimSpace(req.Category))
@@ -128,10 +129,13 @@ func (h *APIHandler) CreateReel(w http.ResponseWriter, r *http.Request) {
 		category = "Umum"
 	}
 
-	status := "published"
-	if user.Role == "pembaca" && !h.hasPermission(user.Role, "articles:manage") {
-		status = "pending"
+	hashtags := normalizeReelTokens(req.Hashtags, '#')
+	for _, word := range strings.Fields(caption) {
+		if strings.HasPrefix(word, "#") && len(word) > 1 {
+			hashtags = appendUniqueReelToken(hashtags, strings.TrimPrefix(word, "#"), '#')
+		}
 	}
+	tags := normalizeReelTokens(req.Tags, '@')
 
 	created, err := h.store.CreateReel(model.Reel{
 		Title:          title,
@@ -139,27 +143,18 @@ func (h *APIHandler) CreateReel(w http.ResponseWriter, r *http.Request) {
 		VideoURL:       cleanVideo,
 		ThumbnailURL:   strings.TrimSpace(req.ThumbnailURL),
 		Category:       category,
+		Hashtags:       hashtags,
+		Tags:           tags,
 		ArticleSlug:    strings.TrimSpace(req.ArticleSlug),
 		AuthorID:       user.ID,
 		AuthorName:     user.Name,
 		AuthorUsername: user.Username,
 		AuthorAvatar:   user.Avatar,
-		Status:         status,
+		Status:         "published",
 	})
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal menyimpan Reels"})
 		return
-	}
-
-	if status == "pending" {
-		h.notifyUsersByPermission(
-			"articles:manage",
-			user.ID,
-			"moderation",
-			"Reels baru menunggu moderasi",
-			fmt.Sprintf("%s mengirim Reels \"%s\"", user.Name, title),
-			"/admin/moderasi",
-		)
 	}
 
 	list := []model.Reel{*created}
@@ -169,6 +164,36 @@ func (h *APIHandler) CreateReel(w http.ResponseWriter, r *http.Request) {
 		"success": true,
 		"data":    list[0],
 	})
+}
+
+func normalizeReelTokens(raw []string, prefix byte) []string {
+	var out []string
+	for _, item := range raw {
+		out = appendUniqueReelToken(out, item, prefix)
+	}
+	return out
+}
+
+func appendUniqueReelToken(list []string, raw string, prefix byte) []string {
+	clean := stripPlainTextHTML(strings.TrimSpace(raw))
+	clean = strings.TrimLeft(clean, "#@")
+	clean = strings.TrimRight(clean, ".,!?;:")
+	if clean == "" || len(list) >= 15 {
+		return list
+	}
+	if len(clean) > 40 {
+		clean = clean[:40]
+	}
+	formatted := string(prefix) + clean
+	if prefix == '#' {
+		formatted = "#" + strings.ToLower(clean)
+	}
+	for _, existing := range list {
+		if strings.EqualFold(existing, formatted) {
+			return list
+		}
+	}
+	return append(list, formatted)
 }
 
 func (h *APIHandler) DeleteReel(w http.ResponseWriter, r *http.Request) {

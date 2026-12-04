@@ -9,6 +9,8 @@ type Reel struct {
 	VideoURL       string    `json:"videoUrl"`
 	ThumbnailURL   string    `json:"thumbnailUrl,omitempty"`
 	Category       string    `json:"category"`
+	Hashtags       []string  `json:"hashtags,omitempty"`
+	Tags           []string  `json:"tags,omitempty"`
 	ArticleSlug    string    `json:"articleSlug,omitempty"`
 	AuthorID       string    `json:"authorId"`
 	AuthorName     string    `json:"authorName"`
