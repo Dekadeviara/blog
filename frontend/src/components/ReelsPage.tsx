@@ -4,14 +4,19 @@ import {
   ChevronDown,
   ChevronUp,
   Clapperboard,
+  Compass,
   ExternalLink,
   FolderOpen,
   Heart,
+  Home,
+  ListVideo,
   MessageCircle,
   Plus,
+  PlusSquare,
   Send,
   Share2,
   Trash2,
+  User as UserIcon,
   UserCheck,
   UserPlus,
   X,
@@ -48,7 +53,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [toast, setToast] = useState('');
 
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(true);
+  const [topicMenuOpen, setTopicMenuOpen] = useState(false);
   const [comments, setComments] = useState<ReelComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentInput, setCommentInput] = useState('');
@@ -374,41 +380,196 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     .map((c) => c.name)
     .filter((n) => n.toLowerCase() !== 'view all' && n.toLowerCase() !== 'semua');
 
+  const openCreateModal = () => {
+    if (!authToken || !currentUser) {
+      onRequireLogin();
+      return;
+    }
+    setCreateOpen(true);
+  };
+
   return (
-    <div className="min-h-screen bg-[#0C111D] text-white flex flex-col">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0C111D]/90 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+    <div className="min-h-screen bg-[#090B10] text-white flex flex-col md:flex-row">
+      {/* Desktop Left Navigation Rail (TikTok-style) */}
+      <aside className="hidden md:flex flex-col items-center justify-between w-[72px] shrink-0 border-r border-white/10 bg-[#0D1017] py-4 sticky top-0 h-screen z-30">
+        <div className="flex flex-col items-center gap-3 w-full">
+          <button
+            type="button"
+            onClick={onBack}
+            title="Kembali ke Beranda"
+            aria-label="Kembali ke Beranda"
+            className="w-10 h-10 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] flex items-center justify-center shadow-md cursor-pointer transition-colors"
+          >
+            <Clapperboard className="w-5 h-5 text-white" />
+          </button>
+
+          <nav className="flex flex-col items-center gap-1.5 mt-2 w-full px-2" aria-label="Navigasi Reels">
             <button
               type="button"
               onClick={onBack}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-semibold text-white cursor-pointer"
+              title="Beranda"
+              aria-label="Beranda"
+              className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <Home className="w-5 h-5" />
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setTopicMenuOpen((v) => !v)}
+                title="Filter Topik"
+                aria-label="Filter Topik"
+                aria-expanded={topicMenuOpen}
+                className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                  topicMenuOpen || selectedCategory !== 'all'
+                    ? 'bg-white/15 text-white'
+                    : 'text-slate-400 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <Compass className="w-5 h-5" />
+              </button>
+
+              {topicMenuOpen && (
+                <div className="absolute left-14 top-0 w-52 rounded-2xl border border-white/15 bg-[#151924] shadow-2xl p-2 z-50 space-y-1">
+                  <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Topik Reels
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('all');
+                      setTopicMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                      selectedCategory === 'all'
+                        ? 'bg-[var(--brand-accent)] text-white'
+                        : 'text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    Semua Topik
+                  </button>
+                  <div className="max-h-60 overflow-y-auto space-y-0.5">
+                    {categoryNames.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory(cat);
+                          setTopicMenuOpen(false);
+                        }}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium truncate cursor-pointer ${
+                          selectedCategory === cat
+                            ? 'bg-[var(--brand-accent)] text-white'
+                            : 'text-slate-200 hover:bg-white/10'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setCommentsOpen(false)}
+              title="Daftar Reels"
+              aria-label="Daftar Reels"
+              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                !commentsOpen
+                  ? 'bg-white/15 text-white'
+                  : 'text-slate-400 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              <ListVideo className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCommentsOpen(true)}
+              title="Komentar"
+              aria-label="Komentar"
+              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                commentsOpen
+                  ? 'bg-white/15 text-white'
+                  : 'text-slate-400 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              <MessageCircle className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={openCreateModal}
+              title="Buat Reels Baru"
+              aria-label="Buat Reels Baru"
+              className="w-11 h-11 rounded-xl flex items-center justify-center text-white bg-[var(--brand-accent)]/90 hover:bg-[var(--brand-accent)] transition-colors cursor-pointer mt-1"
+            >
+              <PlusSquare className="w-5 h-5" />
+            </button>
+          </nav>
+        </div>
+
+        <div className="flex flex-col items-center gap-2">
+          {currentUser ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('/profile')}
+              title={`Profil: ${currentUser.name}`}
+              aria-label="Buka Profil Saya"
+              className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-white/20 hover:ring-[var(--brand-accent)] transition-all cursor-pointer"
+            >
+              <img
+                src={
+                  currentUser.avatar ||
+                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
+                }
+                alt={currentUser.name}
+                className="w-full h-full object-cover"
+              />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onRequireLogin}
+              title="Masuk"
+              aria-label="Masuk"
+              className="w-10 h-10 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white flex items-center justify-center shadow-md cursor-pointer"
+            >
+              <UserIcon className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+      </aside>
+
+      {/* Mobile Top Bar */}
+      <header className="md:hidden sticky top-0 z-30 border-b border-white/10 bg-[#0D1017]/95 backdrop-blur-md">
+        <div className="px-3 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onBack}
+              className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-semibold text-white inline-flex items-center gap-1 cursor-pointer shrink-0"
+              aria-label="Kembali ke Beranda"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Beranda</span>
             </button>
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-[var(--brand-accent)] flex items-center justify-center shrink-0">
-                <Clapperboard className="w-4 h-4 text-white" />
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-[var(--brand-accent)] flex items-center justify-center shrink-0">
+                <Clapperboard className="w-3.5 h-3.5 text-white" />
               </span>
-              <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-extrabold tracking-tight truncate">
-                  Reels
-                </h1>
-                <p className="text-[11px] text-slate-400 hidden sm:block">
-                  Video pendek kreator &amp; cuplikan produk
-                </p>
-              </div>
+              <h1 className="text-sm font-extrabold tracking-tight truncate">Reels</h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               aria-label="Filter kategori Reels"
-              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white outline-none cursor-pointer"
+              className="min-h-[36px] max-w-[130px] px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white outline-none cursor-pointer"
             >
               <option value="all" className="text-slate-900">Semua Topik</option>
               {categoryNames.map((cat) => (
@@ -420,30 +581,24 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                if (!authToken || !currentUser) {
-                  onRequireLogin();
-                  return;
-                }
-                setCreateOpen(true);
-              }}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer shadow-xs"
+              onClick={openCreateModal}
+              className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer shadow-xs"
             >
-              <Plus className="w-4 h-4" />
-              <span>Buat Reels</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Buat</span>
             </button>
           </div>
         </div>
       </header>
 
       {toast && (
-        <div className="fixed top-20 right-4 z-50 px-4 py-2.5 rounded-xl bg-white text-[#101828] text-xs font-semibold shadow-lg">
+        <div className="fixed top-16 md:top-5 right-4 z-50 px-4 py-2.5 rounded-xl bg-white text-[#101828] text-xs font-semibold shadow-lg">
           {toast}
         </div>
       )}
 
       {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-6">
+      <main className="flex-1 min-w-0 w-full px-3 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 lg:gap-6 lg:h-screen lg:overflow-hidden">
         {loading ? (
           <div className="w-full max-w-[380px] aspect-[9/16] rounded-3xl bg-white/10 animate-pulse flex items-center justify-center text-xs text-slate-300">
             Memuat Reels...
@@ -475,8 +630,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         ) : (
           <>
             {/* Center 9:16 Video Player + Side Social Rail */}
-            <div className="flex items-center justify-center gap-3 sm:gap-4 w-full lg:w-auto">
-              <div className="relative w-full max-w-[380px] aspect-[9/16] rounded-3xl overflow-hidden bg-black border border-white/15 shadow-2xl flex items-center justify-center">
+            <div className="flex-1 min-w-0 flex items-center justify-center gap-3 sm:gap-4 w-full lg:h-full">
+              <div className="relative w-full max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] aspect-[9/16] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-white/15 shadow-2xl flex items-center justify-center">
                 {resolvedVideo?.kind === 'iframe' ? (
                   <iframe
                     key={activeReel.id}
@@ -673,21 +828,41 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </div>
             </div>
 
-            {/* Right Column: Comments Panel OR Playlist */}
-            <aside className="w-full lg:w-[340px] rounded-2xl border border-white/10 bg-white/5 flex flex-col overflow-hidden max-h-[640px]">
-              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  {commentsOpen
-                    ? `Komentar (${activeReel.commentsCount})`
-                    : `Daftar Reels (${activeIndex + 1}/${reels.length})`}
-                </span>
-                {commentsOpen && (
+            {/* Right Column: Comments Panel & Playlist Tabs */}
+            <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 rounded-2xl border border-white/10 bg-[#141722] flex flex-col overflow-hidden max-h-[540px] lg:max-h-none lg:h-full">
+              <div className="px-3 py-2.5 border-b border-white/10 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1 bg-white/5 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setCommentsOpen(true)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      commentsOpen
+                        ? 'bg-white/15 text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Komentar ({activeReel.commentsCount})
+                  </button>
                   <button
                     type="button"
                     onClick={() => setCommentsOpen(false)}
-                    className="text-xs text-slate-300 hover:text-white cursor-pointer"
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      !commentsOpen
+                        ? 'bg-white/15 text-white'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
                   >
-                    Lihat Daftar
+                    Daftar ({activeIndex + 1}/{reels.length})
+                  </button>
+                </div>
+                {selectedCategory !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory('all')}
+                    className="text-[11px] font-medium text-slate-300 hover:text-white px-2 py-1 rounded-lg bg-white/10 truncate max-w-[110px] cursor-pointer"
+                    title="Reset filter topik"
+                  >
+                    {selectedCategory} ×
                   </button>
                 )}
               </div>
@@ -740,28 +915,39 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       })
                     )}
                   </div>
-                  <form
-                    onSubmit={handleSendComment}
-                    className="p-3 border-t border-white/10 flex items-center gap-2"
-                  >
-                    <input
-                      type="text"
-                      value={commentInput}
-                      onChange={(e) => setCommentInput(e.target.value)}
-                      placeholder={
-                        currentUser ? 'Tulis komentar...' : 'Masuk untuk berkomentar...'
-                      }
-                      className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[var(--brand-accent)]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={commentSending || !commentInput.trim()}
-                      className="min-w-[38px] min-h-[38px] rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] disabled:opacity-40 flex items-center justify-center cursor-pointer"
-                      aria-label="Kirim komentar"
+                  {currentUser ? (
+                    <form
+                      onSubmit={handleSendComment}
+                      className="p-3 border-t border-white/10 flex items-center gap-2"
                     >
-                      <Send className="w-4 h-4 text-white" />
-                    </button>
-                  </form>
+                      <input
+                        type="text"
+                        value={commentInput}
+                        onChange={(e) => setCommentInput(e.target.value)}
+                        placeholder="Tulis komentar..."
+                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[var(--brand-accent)]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={commentSending || !commentInput.trim()}
+                        className="min-w-[38px] min-h-[38px] rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                        aria-label="Kirim komentar"
+                      >
+                        <Send className="w-4 h-4 text-white" />
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="p-3 border-t border-white/10">
+                      <button
+                        type="button"
+                        onClick={onRequireLogin}
+                        className="w-full min-h-[42px] rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-md cursor-pointer transition-colors"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>Masuk untuk berkomentar</span>
+                      </button>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="flex-1 overflow-y-auto divide-y divide-white/10">
