@@ -289,7 +289,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 min-w-0">
             <div className="relative shrink-0">
               <div
-                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-[#101828] text-white flex items-center justify-center text-xl sm:text-2xl font-bold ${
+                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#101828] text-white flex items-center justify-center text-xl sm:text-2xl font-bold ${
                   currentUser.subscriptionTier === 'premium'
                     ? 'ring-2 ring-amber-400'
                     : 'ring-1 ring-black/10'
