@@ -120,17 +120,13 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
       return;
     }
 
-    if (blockedByModal || (!wasOpenRef.current && shouldSuppressShortcutPrompt())) {
+    if (blockedByModal || shouldSuppressShortcutPrompt()) {
       setOpen(false);
       return;
     }
 
-    if (wasOpenRef.current) return;
-
     const timer = window.setTimeout(() => {
       if (!shouldSuppressShortcutPrompt()) {
-        // Record once per tab session when shown so refreshing does not re-open it repeatedly
-        markSessionSeen();
         wasOpenRef.current = true;
         setOpen(true);
       }
