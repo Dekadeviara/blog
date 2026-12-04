@@ -746,7 +746,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <NotificationBell
               authToken={token}
               onNavigate={(path) => {
@@ -766,7 +766,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
               type="button"
               onClick={fetchMyArticles}
               disabled={loading}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer disabled:opacity-60"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer disabled:opacity-60"
               title="Muat ulang data terbaru"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -775,7 +775,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('/profile')}
-              className="min-h-[38px] inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-left transition-colors cursor-pointer shrink-0"
+              className="min-h-[38px] inline-flex items-center gap-2 px-1.5 md:pl-1.5 md:pr-2.5 py-1 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-left transition-colors cursor-pointer shrink-0"
               title={`Profil Saya: ${currentUser.name}`}
               aria-label="Buka Profil Saya"
             >
@@ -799,7 +799,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
               <button
                 type="button"
                 onClick={handleStartWrite}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
+                className="min-h-[38px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
               >
                 <PenSquare className="w-3.5 h-3.5" />
                 <span>Tulis Artikel</span>
