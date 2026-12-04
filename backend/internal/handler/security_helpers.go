@@ -463,6 +463,31 @@ func sanitizeImageAssetURL(raw string) (string, bool) {
 	return sanitizePublicLinkURL(u)
 }
 
+func sanitizeProductVideoURL(raw string) (string, bool) {
+	u := strings.TrimSpace(raw)
+	if u == "" {
+		return "", true
+	}
+	if strings.HasPrefix(u, "/api/uploads/") && !strings.Contains(u, "..") {
+		return u, true
+	}
+	lower := strings.ToLower(u)
+	if strings.HasPrefix(lower, "data:") {
+		allowedPrefixes := []string{
+			"data:video/mp4;base64,",
+			"data:video/webm;base64,",
+			"data:video/ogg;base64,",
+		}
+		for _, pref := range allowedPrefixes {
+			if strings.HasPrefix(lower, pref) {
+				return u, true
+			}
+		}
+		return "", false
+	}
+	return sanitizePublicLinkURL(u)
+}
+
 func truncateLockedPreview(content string) string {
 	normalized := strings.TrimSpace(strings.ReplaceAll(content, "\r\n", "\n"))
 	if normalized == "" {

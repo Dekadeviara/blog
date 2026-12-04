@@ -43,15 +43,17 @@ export const ProductVideoEmbed: React.FC<ProductVideoEmbedProps> = ({
             </div>
           </div>
         </div>
-        <a
-          href={resolved.sourceUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-[11px] font-semibold text-[#344054] shrink-0"
-        >
-          <span>Buka</span>
-          <ExternalLink className="w-3 h-3" />
-        </a>
+        {resolved.sourceUrl && (
+          <a
+            href={resolved.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-[11px] font-semibold text-[#344054] shrink-0"
+          >
+            <span>Buka</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        )}
       </div>
 
       {resolved.kind === 'iframe' && (

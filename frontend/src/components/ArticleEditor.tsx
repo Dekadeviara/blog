@@ -16,6 +16,7 @@ import {
   ExternalLink,
   RefreshCw,
   Video,
+  FolderOpen,
 } from 'lucide-react';
 import type { Article, PostRevision, PostSEO, TagItem, User } from '../types';
 import { ROLE_LABELS } from '../types';
@@ -169,6 +170,9 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const [coverUploadError, setCoverUploadError] = useState('');
   const [coverMeta, setCoverMeta] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoFileInputRef = useRef<HTMLInputElement>(null);
+  const [videoUploading, setVideoUploading] = useState(false);
+  const [videoUploadError, setVideoUploadError] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -322,6 +326,30 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       setCoverUploadError(err instanceof Error ? err.message : 'Gagal memproses gambar');
     } finally {
       setCoverUploading(false);
+    }
+  };
+
+  const handleProductVideoFile = async (file: File) => {
+    setVideoUploading(true);
+    setVideoUploadError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/uploads/video', {
+        method: 'POST',
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+        body: fd,
+      });
+      const json = await res.json().catch(() => ({}));
+      const url = json?.data?.url || json?.url || '';
+      if (!res.ok || !url) {
+        throw new Error(json?.error || 'Gagal mengunggah video.');
+      }
+      setProductVideoUrl(url);
+    } catch (err: unknown) {
+      setVideoUploadError(err instanceof Error ? err.message : 'Gagal mengunggah video.');
+    } finally {
+      setVideoUploading(false);
     }
   };
 
@@ -766,13 +794,43 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                   </button>
                 )}
               </div>
-              <input
-                type="url"
-                value={productVideoUrl}
-                onChange={(e) => setProductVideoUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=... atau link video lainnya"
-                className="w-full min-h-[42px] px-3.5 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[#101828]"
-              />
+              <div className="flex gap-2">
+                <input
+                  type="url"
+                  value={productVideoUrl}
+                  onChange={(e) => {
+                    setVideoUploadError('');
+                    setProductVideoUrl(e.target.value);
+                  }}
+                  placeholder="https://www.youtube.com/watch?v=... atau ambil video dari folder"
+                  className="flex-1 min-w-0 min-h-[42px] px-3.5 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[#101828]"
+                />
+                <input
+                  ref={videoFileInputRef}
+                  type="file"
+                  accept="video/mp4,video/webm,video/ogg,video/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleProductVideoFile(f);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={videoUploading}
+                  onClick={() => videoFileInputRef.current?.click()}
+                  title="Ambil file video dari folder"
+                  aria-label="Ambil file video dari folder"
+                  className="min-h-[42px] px-3.5 rounded-xl border border-[#D0D5DD] bg-[#F9FAFB] hover:bg-white text-[#101828] inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  <FolderOpen className="w-4 h-4" />
+                  <span className="hidden sm:inline">{videoUploading ? 'Mengunggah...' : 'Folder'}</span>
+                </button>
+              </div>
+              {videoUploadError && (
+                <p className="text-xs font-medium text-rose-600">{videoUploadError}</p>
+              )}
               {productVideoUrl.trim() && (
                 <ProductVideoEmbed
                   url={productVideoUrl}

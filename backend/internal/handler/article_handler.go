@@ -424,10 +424,10 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL gambar sampul tidak valid"})
 		return
 	}
-	if cleanVideo, ok := sanitizePublicLinkURL(payload.ProductVideoURL); ok {
+	if cleanVideo, ok := sanitizeProductVideoURL(payload.ProductVideoURL); ok {
 		payload.ProductVideoURL = cleanVideo
 	} else {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL video produk harus diawali http:// atau https://"})
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL video produk harus berupa link http(s) atau unggahan video MP4/WebM/OGG."})
 		return
 	}
 	if cleanAv, ok := sanitizeImageAssetURL(payload.Author.Avatar); ok {
@@ -553,10 +553,10 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL gambar sampul tidak valid"})
 		return
 	}
-	if cleanVideo, ok := sanitizePublicLinkURL(payload.ProductVideoURL); ok {
+	if cleanVideo, ok := sanitizeProductVideoURL(payload.ProductVideoURL); ok {
 		payload.ProductVideoURL = cleanVideo
 	} else {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL video produk harus diawali http:// atau https://"})
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL video produk harus berupa link http(s) atau unggahan video MP4/WebM/OGG."})
 		return
 	}
 	if cleanAv, ok := sanitizeImageAssetURL(payload.Author.Avatar); ok {
@@ -2134,6 +2134,112 @@ func (h *APIHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 	if len(data) > 2<<20 {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "Ukuran gambar terlalu besar untuk mode serverless (maksimal 2 MB). Coba gunakan gambar yang lebih kecil.",
+		})
+		return
+	}
+	dataURL := fmt.Sprintf("data:%s;base64,%s", contentType, base64.StdEncoding.EncodeToString(data))
+	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"url":      dataURL,
+			"filename": filename,
+			"size":     len(data),
+			"format":   ext,
+		},
+	})
+}
+
+func detectVideoContentType(data []byte, origFilename string) (contentType string, ext string, ok bool) {
+	if len(data) < 12 {
+		return "", "", false
+	}
+	// MP4 / M4V / MOV ISO Base Media container ("ftyp" at offset 4)
+	if string(data[4:8]) == "ftyp" {
+		return "video/mp4", "mp4", true
+	}
+	// WebM / Matroska EBML header
+	if data[0] == 0x1a && data[1] == 0x45 && data[2] == 0xdf && data[3] == 0xa3 {
+		return "video/webm", "webm", true
+	}
+	// Ogg container
+	if string(data[0:4]) == "OggS" {
+		return "video/ogg", "ogv", true
+	}
+	// Fallback to http.DetectContentType
+	ct := http.DetectContentType(data)
+	switch ct {
+	case "video/mp4":
+		return "video/mp4", "mp4", true
+	case "video/webm":
+		return "video/webm", "webm", true
+	case "video/ogg":
+		return "video/ogg", "ogv", true
+	}
+	_ = origFilename
+	return "", "", false
+}
+
+func (h *APIHandler) UploadVideo(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	if !h.enforceRateLimit(w, "rl:upload:"+user.ID, 20, 10*time.Minute, "Terlalu banyak unggah file. Silakan tunggu beberapa menit.") {
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 20<<20) // Max 20 MB
+	if err := r.ParseMultipartForm(20 << 20); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Ukuran video terlalu besar (maksimal 20 MB)."})
+		return
+	}
+
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "File video wajib disertakan"})
+		return
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(io.LimitReader(file, 20<<20))
+	if err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Gagal membaca file video"})
+		return
+	}
+
+	origName := ""
+	if header != nil {
+		origName = header.Filename
+	}
+	contentType, ext, ok := detectVideoContentType(data, origName)
+	if !ok {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format video tidak didukung. Gunakan MP4, WebM, atau OGG."})
+		return
+	}
+
+	filename := fmt.Sprintf("vid-%s.%s", randomHexToken(8), ext)
+	uploadDir := filepath.Join("data", "uploads")
+	if err := os.MkdirAll(uploadDir, 0755); err == nil {
+		fullPath := filepath.Join(uploadDir, filename)
+		if writeErr := os.WriteFile(fullPath, data, 0644); writeErr == nil {
+			h.writeJSON(w, http.StatusCreated, map[string]interface{}{
+				"success": true,
+				"data": map[string]interface{}{
+					"url":      "/api/uploads/" + filename,
+					"filename": filename,
+					"size":     len(data),
+					"format":   ext,
+				},
+			})
+			return
+		}
+	}
+
+	// Serverless read-only fallback (e.g. Vercel): allow small clips <= 3 MB as Data URL
+	if len(data) > 3<<20 {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "Video lebih dari 3 MB tidak bisa disimpan di mode serverless. Gunakan link YouTube, Google Drive, atau video yang lebih kecil.",
 		})
 		return
 	}

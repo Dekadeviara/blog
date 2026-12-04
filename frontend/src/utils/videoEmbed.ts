@@ -21,6 +21,24 @@ export function resolveProductVideoUrl(raw?: string | null): ResolvedProductVide
   const trimmed = (raw || '').trim();
   if (!trimmed) return null;
 
+  if (trimmed.startsWith('/api/uploads/')) {
+    return {
+      kind: 'video',
+      providerLabel: 'Video Unggahan',
+      embedUrl: trimmed,
+      sourceUrl: trimmed,
+    };
+  }
+
+  if (/^data:video\/(mp4|webm|ogg);base64,/i.test(trimmed)) {
+    return {
+      kind: 'video',
+      providerLabel: 'Video Unggahan',
+      embedUrl: trimmed,
+      sourceUrl: '',
+    };
+  }
+
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
