@@ -201,6 +201,9 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 			continue
 		}
 		ident := strings.TrimSpace(u.Username)
+		if ident == "" {
+			ident = slugifyProfileIdentifier(u.Name)
+		}
 		if ident == "" || strings.HasPrefix(strings.ToLower(ident), "usr-") {
 			continue
 		}
@@ -278,8 +281,10 @@ func (h *APIHandler) regenerateSitemapsForOrigin(origin string) (sitemapSnapshot
 	// 3. Sitemap index
 	indexEntries := []xmlSitemapIndexEntry{
 		{Loc: origin + "/sitemap-pages.xml"},
-		{Loc: origin + "/sitemap-authors.xml"},
 		{Loc: origin + "/sitemap-legal.xml"},
+	}
+	if len(authorURLs) > 0 {
+		indexEntries = append(indexEntries, xmlSitemapIndexEntry{Loc: origin + "/sitemap-authors.xml"})
 	}
 	latestStr := ""
 	if !latestPostMod.IsZero() {
