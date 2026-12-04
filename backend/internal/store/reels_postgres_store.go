@@ -117,41 +117,6 @@ func (ps *PostgresStore) CreateReel(r model.Reel) (*model.Reel, error) {
 	return ps.GetReelByID(r.ID)
 }
 
-func (ps *PostgresStore) seedReelsIfEmpty() error {
-	var migrated int
-	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = 'seed_admin_dummy_reel_v1' LIMIT 1`).Scan(&migrated); err == nil && migrated == 1 {
-		return nil
-	}
-
-	var count int
-	if err := ps.db.QueryRow(`SELECT COUNT(*) FROM reels`).Scan(&count); err != nil {
-		return err
-	}
-	if count == 0 {
-		reel := seedDummyAdminReel()
-		var uid, uname, uusername, uavatar string
-		err := ps.db.QueryRow(`
-			SELECT id, name, COALESCE(username, ''), COALESCE(avatar, '')
-			FROM users
-			WHERE role IN ('super_admin', 'admin')
-			ORDER BY CASE WHEN role = 'super_admin' THEN 0 ELSE 1 END, created_at ASC
-			LIMIT 1
-		`).Scan(&uid, &uname, &uusername, &uavatar)
-		if err == nil && uid != "" {
-			reel.AuthorID = uid
-			reel.AuthorName = uname
-			reel.AuthorUsername = uusername
-			reel.AuthorAvatar = uavatar
-		}
-		if _, err := ps.CreateReel(reel); err != nil {
-			return err
-		}
-	}
-
-	_, _ = ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ('seed_admin_dummy_reel_v1') ON CONFLICT (name) DO NOTHING`)
-	return nil
-}
-
 func (ps *PostgresStore) UpdateReelStatus(id, status, reviewNote string) (*model.Reel, error) {
 	res, err := ps.db.Exec(`
 		UPDATE reels SET status = $2, review_note = $3 WHERE id = $1

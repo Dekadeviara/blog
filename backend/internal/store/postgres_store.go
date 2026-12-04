@@ -53,7 +53,7 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v5"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v4"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
 		return ps, nil
@@ -87,10 +87,6 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 
 	if err := ps.seedAdsIfEmpty(); err != nil {
 		return nil, fmt.Errorf("gagal seeding iklan awal: %w", err)
-	}
-
-	if err := ps.seedReelsIfEmpty(); err != nil {
-		return nil, fmt.Errorf("gagal seeding reels awal: %w", err)
 	}
 
 	_, _ = ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, currentSchemaBootstrapKey)
