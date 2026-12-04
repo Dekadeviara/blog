@@ -12,6 +12,7 @@ import { ApplyAdModal } from './ApplyAdModal';
 import { AdReportModal } from './AdReportModal';
 import { CreatorRevenueCard } from './CreatorRevenueCard';
 import { NotificationBell } from './NotificationBell';
+import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
 import { AdPurchaseWorkspace } from './AdPurchaseWorkspace';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import {
@@ -640,7 +641,10 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
             }`}
           >
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-[#101828] truncate">{currentUser.name}</div>
+              <div className="text-xs font-semibold text-[#101828] flex items-center gap-0.5 min-w-0">
+                <span className="truncate">{currentUser.name}</span>
+                <VerifiedAuthorBadge verified={currentUser.verified} size="sm" tooltipAlign="left" />
+              </div>
               <div className="text-[11px] text-[#667085] truncate">{currentUser.email}</div>
             </div>
             <UserIcon className="w-3.5 h-3.5 text-[#98A2B3] shrink-0" />
@@ -786,8 +790,9 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                   {currentUser.name.charAt(0).toUpperCase()}
                 </span>
               )}
-              <span className="hidden md:inline text-xs font-semibold text-[#101828] max-w-[130px] truncate">
-                {currentUser.name}
+              <span className="hidden md:inline-flex items-center gap-0.5 text-xs font-semibold text-[#101828] max-w-[155px]">
+                <span className="truncate">{currentUser.name}</span>
+                <VerifiedAuthorBadge verified={currentUser.verified} size="sm" />
               </span>
             </button>
             {activeTab !== 'write' && (
@@ -857,8 +862,9 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                       </span>
                     )}
                   </div>
-                  <h2 className="text-lg sm:text-xl font-bold text-[#101828]">
-                    Halo, {currentUser.name}
+                  <h2 className="text-lg sm:text-xl font-bold text-[#101828] inline-flex items-center gap-1 flex-wrap">
+                    <span>Halo, {currentUser.name}</span>
+                    <VerifiedAuthorBadge verified={currentUser.verified} size="md" tooltipAlign="left" />
                   </h2>
                   <p className="text-xs sm:text-sm text-[#667085]">
                     {currentUser.role === 'pembaca'

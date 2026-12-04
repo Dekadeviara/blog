@@ -718,10 +718,12 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                       alt={article.author.name}
                       className="w-7 h-7 rounded-full object-cover ring-1 ring-black/5 shrink-0"
                     />
-                    <span className="font-semibold text-[#101828] truncate">
-                      {article.author.name}
+                    <span className="inline-flex items-center gap-0.5 min-w-0">
+                      <span className="font-semibold text-[#101828] truncate">
+                        {article.author.name}
+                      </span>
+                      <VerifiedAuthorBadge verified={article.author.verified} size="sm" tooltipAlign="left" />
                     </span>
-                    <VerifiedAuthorBadge verified={article.author.verified} size="sm" tooltipAlign="left" />
                   </button>
                   <span className="text-[#D0D5DD]" aria-hidden="true">·</span>
                   <span className="font-medium text-[#475467]">{article.category}</span>
@@ -752,10 +754,12 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                       alt={article.author.name}
                       className="w-7 h-7 rounded-full object-cover ring-1 ring-black/5 shrink-0"
                     />
-                    <span className="text-xs font-semibold text-[#101828] truncate">
-                      {article.author.name}
+                    <span className="inline-flex items-center gap-0.5 min-w-0">
+                      <span className="text-xs font-semibold text-[#101828] truncate">
+                        {article.author.name}
+                      </span>
+                      <VerifiedAuthorBadge verified={article.author.verified} size="sm" tooltipAlign="left" />
                     </span>
-                    <VerifiedAuthorBadge verified={article.author.verified} size="sm" tooltipAlign="left" />
                   </button>
                   <span className="px-2.5 py-0.5 rounded-full bg-[#F2F4F7] text-[#344054] text-[11px] font-semibold shrink-0">
                     {article.category}

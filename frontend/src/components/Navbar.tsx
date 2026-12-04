@@ -32,6 +32,7 @@ import {
 } from '../types';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import { NotificationBell } from './NotificationBell';
+import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
 
 interface NavbarProps {
   /** 'home' | 'popular' | nama kategori aktif | key halaman lain */
@@ -678,8 +679,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                         >
                           <div className="px-3 py-2.5 border-b border-[#F2F4F7] mb-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-semibold text-[#101828] truncate">
-                                {currentUser.name}
+                              <span className="text-sm font-semibold text-[#101828] inline-flex items-center gap-0.5 min-w-0">
+                                <span className="truncate">{currentUser.name}</span>
+                                <VerifiedAuthorBadge verified={currentUser.verified} size="sm" tooltipAlign="left" />
                               </span>
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475467] bg-[#F2F4F7] px-2 py-0.5 rounded-full shrink-0">
                                 {currentUser.subscriptionTier === 'premium' ? (
@@ -1154,8 +1156,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                     )}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold text-[#101828] truncate">
-                      {currentUser.name}
+                    <div className="text-xs font-bold text-[#101828] flex items-center gap-0.5 min-w-0">
+                      <span className="truncate">{currentUser.name}</span>
+                      <VerifiedAuthorBadge verified={currentUser.verified} size="sm" tooltipAlign="left" />
                     </div>
                     <div className="text-[10px] text-[#667085] truncate">
                       {formatRoleLabel(currentUser.role)} • Profil Saya

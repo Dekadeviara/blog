@@ -26,6 +26,7 @@ import {
   hasPermission,
 } from '../types';
 import { uploadImageAsWebP } from '../utils/imageUpload';
+import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
 
 interface ProfilePageProps {
   currentUser: User | null;
@@ -336,8 +337,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <h1 className="text-lg sm:text-2xl font-bold text-[#101828] truncate max-w-full">
-                  {currentUser.name}
+                <h1 className="text-lg sm:text-2xl font-bold text-[#101828] inline-flex items-center gap-1 min-w-0 max-w-full">
+                  <span className="truncate">{currentUser.name}</span>
+                  <VerifiedAuthorBadge verified={currentUser.verified} size="md" tooltipAlign="left" />
                 </h1>
                 <span
                   className={`text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full border ${roleInfo.badgeClass}`}

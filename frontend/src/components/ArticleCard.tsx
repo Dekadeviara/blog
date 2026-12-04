@@ -57,7 +57,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
         {/* Frosted Glass Overlay Bar at Bottom of Image */}
         <div className="absolute inset-x-0 bottom-0 bg-white/20 backdrop-blur-md border-t border-white/25 px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 text-white">
           <div className="flex flex-col min-w-0">
-            <div className="flex items-center gap-1 min-w-0">
+            <div className="flex items-center gap-0.5 min-w-0">
               {onSelectAuthor ? (
                 <button
                   type="button"

@@ -1959,8 +1959,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               : 'opacity-100 max-w-[160px] ml-2.5 flex-1'
               }`}
           >
-            <div className="text-xs font-semibold text-[#101828] truncate">
-              {currentUser.name}
+            <div className="text-xs font-semibold text-[#101828] flex items-center gap-0.5 min-w-0">
+              <span className="truncate">{currentUser.name}</span>
+              <VerifiedAuthorBadge verified={currentUser.verified} size="sm" tooltipAlign="left" />
             </div>
             <div className="text-[11px] text-[#667085] truncate">Profil Saya • {currentUser.email}</div>
           </div>
@@ -2144,8 +2145,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   {currentUser.name.charAt(0).toUpperCase()}
                 </span>
               )}
-              <span className="hidden md:inline text-xs font-semibold text-[#101828] max-w-[140px] truncate">
-                {currentUser.name}
+              <span className="hidden md:inline-flex items-center gap-0.5 text-xs font-semibold text-[#101828] max-w-[165px]">
+                <span className="truncate">{currentUser.name}</span>
+                <VerifiedAuthorBadge verified={currentUser.verified} size="sm" />
               </span>
             </button>
           </div>
@@ -3115,7 +3117,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 className="w-8 h-8 rounded-full object-cover shrink-0"
                               />
                               <div className="min-w-0">
-                                <div className="text-xs font-semibold text-[#101828] flex items-center gap-1 min-w-0">
+                                <div className="text-xs font-semibold text-[#101828] flex items-center gap-0.5 min-w-0">
                                   <span className="truncate">{u.name}</span>
                                   <VerifiedAuthorBadge verified={u.verified} size="sm" tooltipAlign="left" />
                                 </div>
@@ -3284,7 +3286,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         className="w-9 h-9 rounded-full object-cover ring-1 ring-black/5 shrink-0"
                                       />
                                       <div>
-                                        <div className="font-semibold text-[#101828] flex items-center gap-1.5">
+                                        <div className="font-semibold text-[#101828] flex items-center gap-0.5">
                                           <span>{u.name}</span>
                                           <VerifiedAuthorBadge verified={u.verified} size="sm" tooltipAlign="left" />
                                           {isSelf && (
@@ -3427,7 +3429,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     className="w-10 h-10 rounded-full object-cover shrink-0"
                                   />
                                   <div className="min-w-0">
-                                    <div className="font-semibold text-sm text-[#101828] flex items-center gap-1.5 min-w-0">
+                                    <div className="font-semibold text-sm text-[#101828] flex items-center gap-0.5 min-w-0">
                                       <span className="truncate">{u.name} {isSelf ? '(Anda)' : ''}</span>
                                       <VerifiedAuthorBadge verified={u.verified} size="sm" tooltipAlign="left" />
                                     </div>

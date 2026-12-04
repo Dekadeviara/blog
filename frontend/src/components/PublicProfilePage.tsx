@@ -463,10 +463,10 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
 
             <div className="space-y-2.5 sm:pt-4">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#101828] tracking-tight leading-none">
-                  {profile.name}
+                <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#101828] tracking-tight leading-none inline-flex items-center gap-1">
+                  <span>{profile.name}</span>
+                  <VerifiedAuthorBadge verified={profile.verified} size="md" tooltipAlign="left" />
                 </h1>
-                <VerifiedAuthorBadge verified={profile.verified} size="md" tooltipAlign="left" />
                 <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[#EEF2FF] text-[#4F46E5]">
                   {roleLabel}
                 </span>
