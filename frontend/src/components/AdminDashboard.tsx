@@ -43,6 +43,7 @@ import { AdReportModal } from './AdReportModal';
 import { AdminSettingsModal } from './AdminSettingsModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { NotificationBell } from './NotificationBell';
+import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
 import {
   LayoutDashboard,
   Wallet,
@@ -403,6 +404,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     role: 'pembaca' as User['role'],
     status: 'active' as User['status'],
     subscriptionTier: 'free' as 'free' | 'premium',
+    verified: false,
   });
   const [userSubmitting, setUserSubmitting] = useState(false);
   const [userFormError, setUserFormError] = useState('');
@@ -1110,6 +1112,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       role: 'pembaca',
       status: 'active',
       subscriptionTier: 'free',
+      verified: false,
     });
     setUserFormError('');
     setUserModalOpen(true);
@@ -1124,6 +1127,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       role: u.role,
       status: u.status,
       subscriptionTier: u.subscriptionTier === 'premium' ? 'premium' : 'free',
+      verified: Boolean(u.verified),
     });
     setUserFormError('');
     setUserModalOpen(true);
@@ -1136,12 +1140,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     try {
       if (editingUser) {
-        const body: Record<string, string> = {
+        const body: Record<string, string | boolean> = {
           name: userForm.name,
           email: userForm.email,
           role: userForm.role,
           status: userForm.status,
           subscriptionTier: userForm.subscriptionTier,
+          verified: userForm.verified,
         };
         if (userForm.password.trim()) {
           body.password = userForm.password;
@@ -1196,27 +1201,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       await loadDashboardData();
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Gagal mengubah paket langganan');
-    }
-  };
-
-  const handleToggleUserVerified = async (u: User) => {
-    const nextVerified = !u.verified;
-    try {
-      const res = await fetch(`/api/admin/users/${u.id}`, {
-        method: 'PUT',
-        headers: authHeaders(),
-        body: JSON.stringify({ verified: nextVerified }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || 'Gagal mengubah status centang biru');
-      showToast(
-        nextVerified
-          ? `Centang biru diberikan ke ${u.name}.`
-          : `Centang biru manual dicabut dari ${u.name}.`
-      );
-      await loadDashboardData();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : 'Gagal mengubah status centang biru');
     }
   };
 
@@ -3065,8 +3049,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 className="w-8 h-8 rounded-full object-cover shrink-0"
                               />
                               <div className="min-w-0">
-                                <div className="text-xs font-semibold text-[#101828] truncate">
-                                  {u.name}
+                                <div className="text-xs font-semibold text-[#101828] flex items-center gap-1 min-w-0">
+                                  <span className="truncate">{u.name}</span>
+                                  <VerifiedAuthorBadge verified={u.verified} size="sm" tooltipAlign="left" />
                                 </div>
                                 <div className="text-[11px] text-[#667085] truncate">
                                   {u.email}
@@ -3235,6 +3220,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       <div>
                                         <div className="font-semibold text-[#101828] flex items-center gap-1.5">
                                           <span>{u.name}</span>
+                                          <VerifiedAuthorBadge verified={u.verified} size="sm" tooltipAlign="left" />
                                           {isSelf && (
                                             <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F2F4F7] text-[#475467]">
                                               Anda
@@ -3271,21 +3257,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                         <Crown className="w-3 h-3 text-amber-600" />
                                       )}
                                       <span>{u.subscriptionTier === 'premium' ? 'Premium' : 'Free'}</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={!canEditTarget}
-                                      onClick={() => handleToggleUserVerified(u)}
-                                      className={`ml-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${u.verified
-                                        ? 'bg-sky-50 text-sky-700 border-sky-200'
-                                        : 'bg-[#F2F4F7] text-[#667085] border-[#EAECF0]'
-                                        } ${!canEditTarget
-                                          ? 'opacity-70 cursor-not-allowed'
-                                          : 'cursor-pointer hover:opacity-85'
-                                        }`}
-                                      title="Klik untuk beri / cabut Centang Biru (Penulis Terpercaya)"
-                                    >
-                                      <span>{u.verified ? '✓ Terverifikasi' : 'Centang Biru'}</span>
                                     </button>
                                   </td>
                                   <td className="py-3.5 px-4">
@@ -3379,8 +3350,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     className="w-10 h-10 rounded-full object-cover shrink-0"
                                   />
                                   <div className="min-w-0">
-                                    <div className="font-semibold text-sm text-[#101828] truncate">
-                                      {u.name} {isSelf ? '(Anda)' : ''}
+                                    <div className="font-semibold text-sm text-[#101828] flex items-center gap-1.5 min-w-0">
+                                      <span className="truncate">{u.name} {isSelf ? '(Anda)' : ''}</span>
+                                      <VerifiedAuthorBadge verified={u.verified} size="sm" tooltipAlign="left" />
                                     </div>
                                     <div className="text-xs text-[#667085] truncate">{u.email}</div>
                                   </div>
@@ -3420,17 +3392,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       }`}
                                   >
                                     {u.subscriptionTier === 'premium' ? '✨ Premium' : 'Free'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={!canEditTarget}
-                                    onClick={() => handleToggleUserVerified(u)}
-                                    className={`min-h-[38px] inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${u.verified
-                                      ? 'bg-sky-50 text-sky-700 border-sky-200'
-                                      : 'bg-[#F2F4F7] text-[#667085] border-[#EAECF0]'
-                                      }`}
-                                  >
-                                    {u.verified ? '✓ Terverifikasi' : 'Centang Biru'}
                                   </button>
                                 </div>
 
@@ -5646,6 +5607,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <option value="premium">✨ Premium (Buka Semua Part Berbayar)</option>
                 </select>
               </div>
+
+              {editingUser && (
+                <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB]">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#101828] flex items-center gap-1.5">
+                      <span>Centang Biru (Penulis Terpercaya)</span>
+                      <VerifiedAuthorBadge verified={userForm.verified} size="sm" />
+                    </div>
+                    <p className="text-[11px] text-[#667085] mt-0.5">
+                      Tampilkan lencana centang biru di belakang nama akun ini.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={userForm.verified}
+                    onClick={() =>
+                      setUserForm((prev) => ({ ...prev, verified: !prev.verified }))
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                      userForm.verified ? 'bg-sky-500' : 'bg-[#D0D5DD]'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                        userForm.verified ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-[#344054] mb-1">
