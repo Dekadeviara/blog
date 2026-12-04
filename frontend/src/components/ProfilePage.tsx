@@ -285,9 +285,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       </div>
 
       {/* Hero Profile Card */}
-      <section className="bg-white rounded-2xl sm:rounded-3xl border border-[#EAECF0] p-4 sm:p-7 shadow-2xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
-          <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+      <section className="bg-white rounded-2xl sm:rounded-3xl border border-[#EAECF0] p-4 sm:p-7 shadow-2xs space-y-4 sm:space-y-5">
+        <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 min-w-0">
             <div className="relative shrink-0">
               <div
                 className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-[#101828] text-white flex items-center justify-center text-xl sm:text-2xl font-bold ${
@@ -359,9 +358,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </span>
               </div>
             </div>
-          </div>
+        </div>
 
-          <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto shrink-0 pt-1 md:pt-0">
+        <div className="pt-4 border-t border-[#F2F4F7] grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() =>
@@ -414,7 +413,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <span>{currentUser.role === 'pembaca' ? 'Ajukan Artikel' : 'Tulis Artikel'}</span>
               </button>
             )}
-          </div>
         </div>
       </section>
 
