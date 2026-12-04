@@ -23,6 +23,7 @@ import type {
   UserRole,
 } from '../types';
 import { ROLE_LABELS } from '../types';
+import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
 import { uploadImageAsWebP } from '../utils/imageUpload';
 import { sanitizeExternalLinkURL, sanitizeImageURL } from '../utils/authSession';
 
@@ -409,6 +410,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                 <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#101828] tracking-tight leading-none">
                   {profile.name}
                 </h1>
+                <VerifiedAuthorBadge verified={profile.verified} size="md" tooltipAlign="left" />
                 <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-[#EEF2FF] text-[#4F46E5]">
                   {roleLabel}
                 </span>

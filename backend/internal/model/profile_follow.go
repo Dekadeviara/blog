@@ -29,6 +29,7 @@ type PublicProfile struct {
 	Bio            string    `json:"bio"`
 	Location       string    `json:"location"`
 	Website        string    `json:"website"`
+	Verified       bool      `json:"verified"`
 	CreatedAt      time.Time `json:"createdAt"`
 	FollowersCount int       `json:"followersCount"`
 	FollowingCount int       `json:"followingCount"`

@@ -1369,6 +1369,9 @@ func (fs *FileStore) UpdateUser(id string, updates model.UserUpdate) (*model.Use
 			if updates.Avatar != nil && strings.TrimSpace(*updates.Avatar) != "" {
 				fs.users[i].Avatar = strings.TrimSpace(*updates.Avatar)
 			}
+			if updates.Verified != nil {
+				fs.users[i].Verified = *updates.Verified
+			}
 			if updates.CoverImage != nil {
 				fs.users[i].CoverImage = strings.TrimSpace(*updates.CoverImage)
 			}

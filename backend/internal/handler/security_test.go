@@ -3,6 +3,7 @@ package handler
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -771,5 +772,101 @@ func TestVideoUploadPolicyAdminConfigurable(t *testing.T) {
 		t.Fatalf("expected 403 when folder video upload disabled, got %d (%s)", blkRR.Code, blkRR.Body.String())
 	}
 }
+
+func TestVerifiedAuthorBadgeHybrid(t *testing.T) {
+	h, st := newTestHandler(t)
+	pwHash, _ := auth.HashPassword("StrongPass1!")
+	sa, _ := st.CreateUser(model.User{
+		Name:         "SA Badge",
+		Email:        "sa-badge@example.com",
+		PasswordHash: pwHash,
+		Role:         "super_admin",
+		Status:       "active",
+	})
+	saJWT, _ := auth.SignToken(sa.ID, sa.Email, sa.Name, sa.Role)
+
+	writer, err := st.CreateUser(model.User{
+		Name:         "Penulis Hebat",
+		Email:        "penulis-hebat@example.com",
+		PasswordHash: pwHash,
+		Role:         "penulis",
+		Status:       "active",
+		Username:     "penulis_hebat",
+		Avatar:       "https://example.com/avatar.webp",
+		Bio:          "Penulis bisnis dan produk digital.",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser writer failed: %v", err)
+	}
+	writerJWT, _ := auth.SignToken(writer.ID, writer.Email, writer.Name, writer.Role)
+
+	// 1. Create 1 published article -> not yet 5 articles, not manually verified -> false
+	for i := 1; i <= 4; i++ {
+		body := fmt.Sprintf(`{"title":"Artikel %d","slug":"artikel-badge-%d","summary":"Ringkas","category":"Product","content":"<p>Isi</p>"}`, i, i)
+		req := httptest.NewRequest(http.MethodPost, "/api/articles", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+writerJWT)
+		rr := httptest.NewRecorder()
+		h.CreateArticle(rr, req)
+		if rr.Code != http.StatusCreated {
+			t.Fatalf("create article %d failed: %d (%s)", i, rr.Code, rr.Body.String())
+		}
+	}
+
+	profReq := httptest.NewRequest(http.MethodGet, "/api/profiles/penulis_hebat", nil)
+	profReq.SetPathValue("identifier", "penulis_hebat")
+	profRR := httptest.NewRecorder()
+	h.GetPublicProfile(profRR, profReq)
+	var profResp struct {
+		Profile model.PublicProfile `json:"profile"`
+	}
+	_ = json.Unmarshal(profRR.Body.Bytes(), &profResp)
+	if profResp.Profile.Verified {
+		t.Fatalf("expected verified=false with only 4 published articles")
+	}
+
+	// 2. Publish 5th article -> auto-verified becomes true!
+	body5 := `{"title":"Artikel 5","slug":"artikel-badge-5","summary":"Ringkas","category":"Product","content":"<p>Isi</p>"}`
+	req5 := httptest.NewRequest(http.MethodPost, "/api/articles", strings.NewReader(body5))
+	req5.Header.Set("Authorization", "Bearer "+writerJWT)
+	rr5 := httptest.NewRecorder()
+	h.CreateArticle(rr5, req5)
+	if rr5.Code != http.StatusCreated {
+		t.Fatalf("create article 5 failed: %d", rr5.Code)
+	}
+
+	profRR2 := httptest.NewRecorder()
+	h.GetPublicProfile(profRR2, profReq)
+	_ = json.Unmarshal(profRR2.Body.Bytes(), &profResp)
+	if !profResp.Profile.Verified {
+		t.Fatalf("expected verified=true automatically after 5 published articles + complete profile")
+	}
+
+	// 3. Super Admin can also manually verify a user with 0 articles
+	rookie, _ := st.CreateUser(model.User{
+		Name:         "Rookie Redaksi",
+		Email:        "rookie-badge@example.com",
+		PasswordHash: pwHash,
+		Role:         "penulis",
+		Status:       "active",
+		Username:     "rookie_redaksi",
+	})
+	upReq := httptest.NewRequest(http.MethodPut, "/api/admin/users/"+rookie.ID, strings.NewReader(`{"verified":true}`))
+	upReq.SetPathValue("id", rookie.ID)
+	upReq.Header.Set("Authorization", "Bearer "+saJWT)
+	upRR := httptest.NewRecorder()
+	h.AdminUpdateUser(upRR, upReq)
+	if upRR.Code != http.StatusOK {
+		t.Fatalf("AdminUpdateUser verified=true failed: %d (%s)", upRR.Code, upRR.Body.String())
+	}
+	rProfReq := httptest.NewRequest(http.MethodGet, "/api/profiles/rookie_redaksi", nil)
+	rProfReq.SetPathValue("identifier", "rookie_redaksi")
+	rProfRR := httptest.NewRecorder()
+	h.GetPublicProfile(rProfRR, rProfReq)
+	_ = json.Unmarshal(rProfRR.Body.Bytes(), &profResp)
+	if !profResp.Profile.Verified {
+		t.Fatalf("expected rookie verified=true after manual admin grant")
+	}
+}
+
 
 

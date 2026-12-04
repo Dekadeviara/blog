@@ -1199,6 +1199,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const handleToggleUserVerified = async (u: User) => {
+    const nextVerified = !u.verified;
+    try {
+      const res = await fetch(`/api/admin/users/${u.id}`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ verified: nextVerified }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Gagal mengubah status centang biru');
+      showToast(
+        nextVerified
+          ? `Centang biru diberikan ke ${u.name}.`
+          : `Centang biru manual dicabut dari ${u.name}.`
+      );
+      await loadDashboardData();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengubah status centang biru');
+    }
+  };
+
   const handleSeriesBulkFreeUpTo = async (group: AdminSeriesGroup, freeUpToPart: number) => {
     setSeriesSavingSlug(group.seriesSlug);
     try {
@@ -3251,6 +3272,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       )}
                                       <span>{u.subscriptionTier === 'premium' ? 'Premium' : 'Free'}</span>
                                     </button>
+                                    <button
+                                      type="button"
+                                      disabled={!canEditTarget}
+                                      onClick={() => handleToggleUserVerified(u)}
+                                      className={`ml-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${u.verified
+                                        ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                        : 'bg-[#F2F4F7] text-[#667085] border-[#EAECF0]'
+                                        } ${!canEditTarget
+                                          ? 'opacity-70 cursor-not-allowed'
+                                          : 'cursor-pointer hover:opacity-85'
+                                        }`}
+                                      title="Klik untuk beri / cabut Centang Biru (Penulis Terpercaya)"
+                                    >
+                                      <span>{u.verified ? '✓ Terverifikasi' : 'Centang Biru'}</span>
+                                    </button>
                                   </td>
                                   <td className="py-3.5 px-4">
                                     <button
@@ -3384,6 +3420,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       }`}
                                   >
                                     {u.subscriptionTier === 'premium' ? '✨ Premium' : 'Free'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={!canEditTarget}
+                                    onClick={() => handleToggleUserVerified(u)}
+                                    className={`min-h-[38px] inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border ${u.verified
+                                      ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                      : 'bg-[#F2F4F7] text-[#667085] border-[#EAECF0]'
+                                      }`}
+                                  >
+                                    {u.verified ? '✓ Terverifikasi' : 'Centang Biru'}
                                   </button>
                                 </div>
 

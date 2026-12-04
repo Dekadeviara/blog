@@ -53,7 +53,7 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v2"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v3"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
 		return ps, nil
@@ -369,6 +369,7 @@ func (ps *PostgresStore) migrate() error {
 	CREATE INDEX IF NOT EXISTS idx_article_likes_actor ON article_likes(actor_key);
 	ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_tier VARCHAR(32) NOT NULL DEFAULT 'free';
 	ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_expires_at TIMESTAMP WITH TIME ZONE;
+	ALTER TABLE users ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE;
 	CREATE TABLE IF NOT EXISTS membership_orders (
 		id VARCHAR(64) PRIMARY KEY,
 		user_id VARCHAR(64) NOT NULL,
@@ -1668,7 +1669,7 @@ func scanUser(scanner interface{ Scan(...interface{}) error }) (*model.User, err
 	var u model.User
 	var lastLogin sql.NullTime
 	var subExpiresAt sql.NullTime
-	err := scanner.Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.Status, &u.SubscriptionTier, &subExpiresAt, &u.Avatar, &u.CoverImage, &u.Username, &u.Bio, &u.Location, &u.Website, &u.CreatedAt, &lastLogin)
+	err := scanner.Scan(&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Role, &u.Status, &u.SubscriptionTier, &subExpiresAt, &u.Avatar, &u.CoverImage, &u.Username, &u.Bio, &u.Location, &u.Website, &u.Verified, &u.CreatedAt, &lastLogin)
 	if err != nil {
 		return nil, err
 	}
@@ -1689,7 +1690,7 @@ func scanUser(scanner interface{ Scan(...interface{}) error }) (*model.User, err
 
 func (ps *PostgresStore) ListUsers() ([]model.User, error) {
 	rows, err := ps.db.Query(`
-		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, cover_image, username, bio, location, website, created_at, last_login_at
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, cover_image, username, bio, location, website, COALESCE(verified, FALSE), created_at, last_login_at
 		FROM users
 		ORDER BY created_at DESC
 	`)
@@ -1711,7 +1712,7 @@ func (ps *PostgresStore) ListUsers() ([]model.User, error) {
 
 func (ps *PostgresStore) GetUserByEmail(email string) (*model.User, error) {
 	q := `
-		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, cover_image, username, bio, location, website, created_at, last_login_at
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, cover_image, username, bio, location, website, COALESCE(verified, FALSE), created_at, last_login_at
 		FROM users
 		WHERE LOWER(email) = LOWER($1)
 		LIMIT 1
@@ -1734,7 +1735,7 @@ func (ps *PostgresStore) GetUserByEmail(email string) (*model.User, error) {
 
 func (ps *PostgresStore) GetUserByID(id string) (*model.User, error) {
 	q := `
-		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, cover_image, username, bio, location, website, created_at, last_login_at
+		SELECT id, name, email, password_hash, role, status, subscription_tier, subscription_expires_at, avatar, cover_image, username, bio, location, website, COALESCE(verified, FALSE), created_at, last_login_at
 		FROM users
 		WHERE id = $1
 		LIMIT 1
@@ -1865,12 +1866,16 @@ func (ps *PostgresStore) UpdateUser(id string, updates model.UserUpdate) (*model
 	if updates.PasswordHash != nil && *updates.PasswordHash != "" {
 		pwHash = *updates.PasswordHash
 	}
+	verified := existing.Verified
+	if updates.Verified != nil {
+		verified = *updates.Verified
+	}
 
 	_, err = ps.db.Exec(`
 		UPDATE users
-		SET name = $2, email = $3, role = $4, status = $5, subscription_tier = $6, subscription_expires_at = $7, password_hash = $8, avatar = $9, cover_image = $10, username = $11, bio = $12, location = $13, website = $14
+		SET name = $2, email = $3, role = $4, status = $5, subscription_tier = $6, subscription_expires_at = $7, password_hash = $8, avatar = $9, cover_image = $10, username = $11, bio = $12, location = $13, website = $14, verified = $15
 		WHERE id = $1
-	`, id, name, email, role, status, subTier, subExp, pwHash, avatar, coverImage, username, bio, location, website)
+	`, id, name, email, role, status, subTier, subExp, pwHash, avatar, coverImage, username, bio, location, website, verified)
 	if err != nil {
 		return nil, err
 	}

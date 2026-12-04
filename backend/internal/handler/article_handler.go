@@ -226,6 +226,66 @@ func (h *APIHandler) resolveLikeActorKeyForViewer(r *http.Request, viewer *model
 	return "visitor:" + v
 }
 
+const minVerifiedPublishedArticles = 5
+
+func isUserVerified(u *model.User, publishedCount int) bool {
+	if u == nil || u.Status == "suspended" {
+		return false
+	}
+	if u.Verified {
+		return true
+	}
+	return strings.TrimSpace(u.Avatar) != "" &&
+		strings.TrimSpace(u.Bio) != "" &&
+		strings.TrimSpace(u.Username) != "" &&
+		publishedCount >= minVerifiedPublishedArticles
+}
+
+func (h *APIHandler) buildVerifiedAuthorChecker(publishedArticles []model.Article) func(a *model.Article) bool {
+	users, err := h.store.ListUsers()
+	if err != nil || len(users) == 0 {
+		return func(_ *model.Article) bool { return false }
+	}
+	byID := make(map[string]*model.User, len(users))
+	byName := make(map[string]*model.User, len(users))
+	for i := range users {
+		u := &users[i]
+		byID[u.ID] = u
+		if nameKey := strings.ToLower(strings.TrimSpace(u.Name)); nameKey != "" {
+			byName[nameKey] = u
+		}
+	}
+	pubCountByID := make(map[string]int)
+	pubCountByName := make(map[string]int)
+	for _, a := range publishedArticles {
+		if a.Status != "" && a.Status != "published" {
+			continue
+		}
+		if a.SubmittedBy != "" {
+			pubCountByID[a.SubmittedBy]++
+		} else if nameKey := strings.ToLower(strings.TrimSpace(a.Author.Name)); nameKey != "" {
+			pubCountByName[nameKey]++
+		}
+	}
+	return func(a *model.Article) bool {
+		if a == nil {
+			return false
+		}
+		var u *model.User
+		if a.SubmittedBy != "" {
+			u = byID[a.SubmittedBy]
+		}
+		if u == nil {
+			u = byName[strings.ToLower(strings.TrimSpace(a.Author.Name))]
+		}
+		if u == nil {
+			return false
+		}
+		count := pubCountByID[u.ID] + pubCountByName[strings.ToLower(strings.TrimSpace(u.Name))]
+		return isUserVerified(u, count)
+	}
+}
+
 func (h *APIHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
 	_, _ = h.store.PublishDueScheduledArticles()
 	query := r.URL.Query().Get("q")
@@ -242,10 +302,13 @@ func (h *APIHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
 	likedMap, _ := h.store.GetLikedArticleIDs(actorKey)
 
 	paywall, _ := h.store.GetPaywallSettings()
+	allPublished, _ := h.store.ListArticles("", "")
+	isVerifiedAuthor := h.buildVerifiedAuthorChecker(allPublished)
 	for i := range articles {
 		if likedMap[articles[i].ID] {
 			articles[i].LikedByMe = true
 		}
+		articles[i].Author.Verified = isVerifiedAuthor(&articles[i])
 		prepareArticleForViewer(&articles[i], viewer, paywall, false, true)
 	}
 
@@ -330,6 +393,9 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 	quotaLocked := !isAuthed && h.isRequestQuotaExceeded(r, slug, paywall)
 
 	outCopy := *article
+	allPublished, _ := h.store.ListArticles("", "")
+	isVerifiedAuthor := h.buildVerifiedAuthorChecker(allPublished)
+	outCopy.Author.Verified = isVerifiedAuthor(&outCopy)
 	prepareArticleForViewer(&outCopy, viewer, paywall, quotaLocked, false)
 	if !outCopy.IsLocked {
 		go func(s string) {
@@ -1323,6 +1389,7 @@ func (h *APIHandler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		Role             *string `json:"role"`
 		Status           *string `json:"status"`
 		SubscriptionTier *string `json:"subscriptionTier"`
+		Verified         *bool   `json:"verified"`
 		Password         *string `json:"password"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -1365,6 +1432,7 @@ func (h *APIHandler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		Role:             req.Role,
 		Status:           req.Status,
 		SubscriptionTier: req.SubscriptionTier,
+		Verified:         req.Verified,
 	}
 	if req.Password != nil && strings.TrimSpace(*req.Password) != "" {
 		if len(*req.Password) < 6 {

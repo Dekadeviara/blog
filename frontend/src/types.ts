@@ -4,6 +4,7 @@ export interface Author {
   avatar: string;
   coverImage: string;
   bio: string;
+  verified?: boolean;
 }
 
 export interface PostSEO {
@@ -261,6 +262,7 @@ export interface User {
   bio?: string;
   location?: string;
   website?: string;
+  verified?: boolean;
   hasPassword?: boolean;
   createdAt: string;
   lastLoginAt?: string;
@@ -277,6 +279,7 @@ export interface PublicProfileData {
   bio: string;
   location: string;
   website: string;
+  verified?: boolean;
   createdAt: string;
   followersCount: number;
   followingCount: number;

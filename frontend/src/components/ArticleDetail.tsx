@@ -10,6 +10,7 @@ import { MeteredPaywallModal } from './MeteredPaywallModal';
 import { SeriesNavigation } from './SeriesNavigation';
 import { PaidSeriesPaywall } from './PaidSeriesPaywall';
 import { ProductVideoEmbed } from './ProductVideoEmbed';
+import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
 import {
   isLikelyHTML,
   injectHeadingIDsAndExtractToC,
@@ -720,6 +721,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                     <span className="font-semibold text-[#101828] truncate">
                       {article.author.name}
                     </span>
+                    <VerifiedAuthorBadge verified={article.author.verified} size="sm" tooltipAlign="left" />
                   </button>
                   <span className="text-[#D0D5DD]" aria-hidden="true">·</span>
                   <span className="font-medium text-[#475467]">{article.category}</span>
@@ -753,6 +755,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                     <span className="text-xs font-semibold text-[#101828] truncate">
                       {article.author.name}
                     </span>
+                    <VerifiedAuthorBadge verified={article.author.verified} size="sm" tooltipAlign="left" />
                   </button>
                   <span className="px-2.5 py-0.5 rounded-full bg-[#F2F4F7] text-[#344054] text-[11px] font-semibold shrink-0">
                     {article.category}

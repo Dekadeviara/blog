@@ -65,6 +65,10 @@ func (h *APIHandler) GetPublicProfile(w http.ResponseWriter, r *http.Request) {
 		followers, following := h.store.GetFollowCounts(targetUser.ID)
 		isFollowing := viewerID != "" && viewerID != targetUser.ID && h.store.IsFollowing(viewerID, targetUser.ID)
 		isSelf := viewerID != "" && viewerID == targetUser.ID
+		verified := isUserVerified(targetUser, len(userArticles))
+		for i := range userArticles {
+			userArticles[i].Author.Verified = verified
+		}
 
 		profile := model.PublicProfile{
 			ID:             targetUser.ID,
@@ -76,6 +80,7 @@ func (h *APIHandler) GetPublicProfile(w http.ResponseWriter, r *http.Request) {
 			Bio:            targetUser.Bio,
 			Location:       targetUser.Location,
 			Website:        targetUser.Website,
+			Verified:       verified,
 			CreatedAt:      targetUser.CreatedAt,
 			FollowersCount: followers,
 			FollowingCount: following,

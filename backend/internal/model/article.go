@@ -3,10 +3,11 @@ package model
 import "time"
 
 type Author struct {
-	Name   string `json:"name"`
-	Role   string `json:"role"`
-	Avatar string `json:"avatar"`
-	Bio    string `json:"bio"`
+	Name     string `json:"name"`
+	Role     string `json:"role"`
+	Avatar   string `json:"avatar"`
+	Bio      string `json:"bio"`
+	Verified bool   `json:"verified,omitempty"`
 }
 
 type Article struct {
@@ -93,6 +94,7 @@ type User struct {
 	Bio                   string     `json:"bio,omitempty"`
 	Location              string     `json:"location,omitempty"`
 	Website               string     `json:"website,omitempty"`
+	Verified              bool       `json:"verified"`
 	CreatedAt             time.Time  `json:"createdAt"`
 	LastLoginAt           *time.Time `json:"lastLoginAt,omitempty"`
 	Permissions           []string   `json:"permissions,omitempty"`
@@ -120,6 +122,7 @@ type UserUpdate struct {
 	Bio                   *string    `json:"bio,omitempty"`
 	Location              *string    `json:"location,omitempty"`
 	Website               *string    `json:"website,omitempty"`
+	Verified              *bool      `json:"verified,omitempty"`
 	PasswordHash          *string    `json:"-"`
 }
 
