@@ -59,7 +59,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [toast, setToast] = useState('');
 
-  const [commentsOpen, setCommentsOpen] = useState(true);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const savedStorageKey = `sardeka_saved_reels_${currentUser?.id || 'guest'}`;
@@ -811,8 +811,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   </div>
                 )}
 
-                {/* Bottom Overlay Creator + Caption */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-4 pt-12 space-y-2">
+                {/* Bottom Overlay Creator (PP + Nama saja agar video bersih) */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-4 pt-10">
                   <div className="pointer-events-auto flex items-center justify-between gap-2">
                     <button
                       type="button"
@@ -821,7 +821,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                           `/u/${encodeURIComponent(activeReel.authorUsername || activeReel.authorId)}`
                         )
                       }
-                      className="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
+                      className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
                     >
                       <img
                         src={
@@ -829,15 +829,12 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                           'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
                         }
                         alt={activeReel.authorName}
-                        className="w-8 h-8 rounded-full object-cover ring-1 ring-white/30 shrink-0"
+                        className="w-8 h-8 rounded-full object-cover ring-1 ring-white/40 shrink-0"
                       />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-white flex items-center gap-1 truncate group-hover:underline">
-                          <span className="truncate">{activeReel.authorName}</span>
-                          <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
-                        </div>
-                        <div className="text-[10px] text-slate-300">{activeReel.category}</div>
-                      </div>
+                      <span className="text-xs font-bold text-white flex items-center gap-1 truncate group-hover:underline">
+                        <span className="truncate">{activeReel.authorName}</span>
+                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
+                      </span>
                     </button>
 
                     {currentUser?.id !== activeReel.authorId && (
@@ -861,23 +858,6 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                             <span>Ikuti</span>
                           </>
                         )}
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="pointer-events-auto space-y-1">
-                    <h2 className="text-sm font-bold text-white leading-snug">{activeReel.title}</h2>
-                    {activeReel.caption && (
-                      <p className="text-xs text-slate-200 line-clamp-2">{activeReel.caption}</p>
-                    )}
-                    {activeReel.articleSlug && (
-                      <button
-                        type="button"
-                        onClick={() => onNavigate(`/${activeReel.articleSlug}/`)}
-                        className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-white cursor-pointer"
-                      >
-                        <span>Baca Artikel Terkait</span>
-                        <ExternalLink className="w-3 h-3" />
                       </button>
                     )}
                   </div>
@@ -998,46 +978,77 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </div>
             </div>
 
-            {/* Right Column: Comments Panel & Playlist Tabs */}
-            <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 rounded-2xl border border-[#EAECF0] bg-white shadow-xs flex flex-col overflow-hidden max-h-[540px] lg:max-h-none lg:h-full">
-              <div className="px-3 py-2.5 border-b border-[#EAECF0] flex items-center justify-between gap-2 bg-[#F9FAFB]">
-                <div className="flex items-center gap-1 bg-[#EAECF0]/70 p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setCommentsOpen(true)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      commentsOpen
-                        ? 'bg-white text-[#101828] shadow-2xs'
-                        : 'text-[#667085] hover:text-[#101828]'
-                    }`}
-                  >
-                    Komentar ({activeReel.commentsCount})
-                  </button>
+            {/* Right Column: Slide-in Comments & Caption Drawer (hanya muncul saat Komen dibuka) */}
+            {commentsOpen && (
+              <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 rounded-2xl border border-[#EAECF0] bg-white shadow-xs flex flex-col overflow-hidden max-h-[560px] lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)]">
+                <div className="px-4 py-3 border-b border-[#EAECF0] flex items-center justify-between gap-2 bg-[#F9FAFB]">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-[#101828]">
+                      Komentar
+                    </h3>
+                    <span className="text-xs font-semibold text-[#667085]">
+                      {activeReel.commentsCount}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setCommentsOpen(false)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      !commentsOpen
-                        ? 'bg-white text-[#101828] shadow-2xs'
-                        : 'text-[#667085] hover:text-[#101828]'
-                    }`}
+                    aria-label="Tutup komentar"
+                    className="w-7 h-7 rounded-full bg-[#EAECF0]/80 hover:bg-[#D0D5DD] text-[#344054] flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    Daftar ({activeIndex + 1}/{reels.length})
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
-                {selectedCategory !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCategory('all')}
-                    className="text-[11px] font-semibold text-[#344054] hover:text-[#101828] px-2.5 py-1 rounded-lg bg-white border border-[#EAECF0] truncate max-w-[110px] cursor-pointer"
-                    title="Reset filter topik"
-                  >
-                    {selectedCategory} ×
-                  </button>
-                )}
-              </div>
 
-              {commentsOpen ? (
+                {/* Creator + Caption Header */}
+                <div className="px-4 py-3 border-b border-[#EAECF0] space-y-1.5 bg-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate(
+                          `/u/${encodeURIComponent(activeReel.authorUsername || activeReel.authorId)}`
+                        )
+                      }
+                      className="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
+                    >
+                      <img
+                        src={
+                          activeReel.authorAvatar ||
+                          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
+                        }
+                        alt={activeReel.authorName}
+                        className="w-7 h-7 rounded-full object-cover border border-[#EAECF0] shrink-0"
+                      />
+                      <span className="text-xs font-bold text-[#101828] flex items-center gap-1 truncate group-hover:underline">
+                        <span className="truncate">{activeReel.authorName}</span>
+                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
+                      </span>
+                    </button>
+                    <span className="text-[11px] font-medium text-[#667085] shrink-0">
+                      {activeReel.category}
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold text-[#101828] leading-snug">
+                    {activeReel.title}
+                  </div>
+                  {activeReel.caption && (
+                    <p className="text-xs text-[#475467] leading-relaxed whitespace-pre-line">
+                      {activeReel.caption}
+                    </p>
+                  )}
+                  {activeReel.articleSlug && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(`/${activeReel.articleSlug}/`)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
+                    >
+                      <span>Baca Artikel Terkait</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
                 <>
                   <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
                     {commentsLoading ? (
@@ -1119,37 +1130,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     </div>
                   )}
                 </>
-              ) : (
-                <div className="flex-1 overflow-y-auto divide-y divide-[#EAECF0]">
-                  {reels.map((r, idx) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setActiveIndex(idx)}
-                      className={`w-full p-3.5 text-left flex items-center gap-3 hover:bg-[#F9FAFB] transition-colors cursor-pointer ${
-                        idx === activeIndex ? 'bg-[#F2F4F7]' : ''
-                      }`}
-                    >
-                      <span
-                        className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                          idx === activeIndex
-                            ? 'bg-[var(--brand-accent)] text-white'
-                            : 'bg-[#EAECF0] text-[#344054]'
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold text-[#101828] truncate">{r.title}</div>
-                        <div className="text-[11px] text-[#667085] truncate">
-                          {r.authorName} • {r.likes} suka • {r.commentsCount} komen
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </aside>
+              </aside>
+            )}
           </>
         )}
       </main>
