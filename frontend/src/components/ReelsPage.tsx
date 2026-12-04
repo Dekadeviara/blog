@@ -70,6 +70,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [videoProgress, setVideoProgress] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
   const [replyToComment, setReplyToComment] = useState<{ id: string; userName: string } | null>(null);
+  const [deleteConfirmReel, setDeleteConfirmReel] = useState<Reel | null>(null);
+  const [deletingReel, setDeletingReel] = useState(false);
 
   const handleToggleSave = async (reelId: string) => {
     if (!authToken || !currentUser) {
@@ -356,18 +358,33 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   };
 
   const handleDeleteReel = async (reel: Reel) => {
-    if (!authToken) return;
-    const res = await fetch(`/api/reels/${encodeURIComponent(reel.id)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${authToken}` },
-    });
-    if (res.ok) {
+    if (!authToken) {
+      onRequireLogin();
+      return;
+    }
+    setDeletingReel(true);
+    try {
+      const res = await fetch(`/api/reels/${encodeURIComponent(reel.id)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json?.error || 'Gagal menghapus Reels.');
+        return;
+      }
+      setDeleteConfirmReel(null);
+      setCommentsOpen(false);
       showToast('Reels berhasil dihapus.');
       setReels((prev) => {
         const next = prev.filter((r) => r.id !== reel.id);
         setActiveIndex((i) => Math.max(0, Math.min(i, next.length - 1)));
         return next;
       });
+    } catch {
+      showToast('Gagal menghapus Reels.');
+    } finally {
+      setDeletingReel(false);
     }
   };
 
@@ -1216,11 +1233,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    const url = `${window.location.origin}/reels/${activeReel.id}`;
-                    void navigator.clipboard?.writeText(url);
-                    showToast('Link Reels disalin!');
-                  }}
+                  onClick={() => void handleShareActive()}
                   className="flex flex-col items-center gap-1 cursor-pointer group"
                   aria-label="Bagikan"
                 >
@@ -1233,12 +1246,17 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 {canDeleteActive && (
                   <button
                     type="button"
-                    onClick={() => handleDeleteReel(activeReel)}
-                    className="w-9 h-9 rounded-full hover:bg-rose-50 text-[#667085] hover:text-rose-600 flex items-center justify-center cursor-pointer transition-colors"
+                    onClick={() => setDeleteConfirmReel(activeReel)}
+                    className="flex flex-col items-center gap-1 cursor-pointer group"
                     title="Hapus Reels"
                     aria-label="Hapus Reels"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <span className="w-10 h-10 rounded-full text-[#667085] group-hover:text-rose-600 group-hover:bg-rose-50 flex items-center justify-center transition-all group-hover:scale-110">
+                      <Trash2 className="w-5 h-5" />
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#667085] group-hover:text-rose-600">
+                      Hapus
+                    </span>
                   </button>
                 )}
 
@@ -1796,6 +1814,37 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Delete Reel Confirmation Modal */}
+      {deleteConfirmReel && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl bg-white text-[#101828] border border-[#EAECF0] shadow-2xl p-5 space-y-4">
+            <div className="space-y-1.5">
+              <h3 className="text-base font-bold text-[#101828]">Hapus Reels ini?</h3>
+              <p className="text-xs text-[#667085] leading-relaxed">
+                Reels yang dihapus tidak dapat dikembalikan beserta seluruh suka dan komentarnya.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#EAECF0]">
+              <button
+                type="button"
+                disabled={deletingReel}
+                onClick={() => setDeleteConfirmReel(null)}
+                className="min-h-[38px] px-4 py-2 rounded-xl border border-[#D0D5DD] text-xs font-semibold text-[#344054] hover:bg-[#F9FAFB] cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingReel}
+                onClick={() => void handleDeleteReel(deleteConfirmReel)}
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {deletingReel ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
           </div>
         </div>
       )}
