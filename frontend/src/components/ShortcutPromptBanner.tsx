@@ -121,8 +121,6 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
   useEffect(() => {
     if (!visibleOnRoute) {
       if (wasOpenRef.current) {
-        // Auto-close when the user navigates into an article/page and avoid re-prompting in this session
-        markSessionSeen();
         wasOpenRef.current = false;
         setOpen(false);
         onTurnFinishedRef.current?.();
