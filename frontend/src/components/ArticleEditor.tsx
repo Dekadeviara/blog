@@ -744,6 +744,43 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               </div>
             </div>
 
+            {/* Video Produk (Di Bawah Kolom Artikel, Di Atas SEO) */}
+            <div className="rounded-2xl border border-[#EAECF0] bg-white p-5 sm:p-6 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-sm font-bold text-[#101828] inline-flex items-center gap-2">
+                    <Video className="w-4 h-4 text-[#101828]" />
+                    Video Produk (Opsional)
+                  </span>
+                  <p className="text-xs text-[#667085] mt-0.5">
+                    Mendukung link YouTube, Shorts, Vimeo, TikTok, Google Drive, Loom, atau file MP4/WebM. Tampil di bawah teks artikel.
+                  </p>
+                </div>
+                {productVideoUrl.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setProductVideoUrl('')}
+                    className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer shrink-0"
+                  >
+                    Hapus
+                  </button>
+                )}
+              </div>
+              <input
+                type="url"
+                value={productVideoUrl}
+                onChange={(e) => setProductVideoUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=... atau link video lainnya"
+                className="w-full min-h-[42px] px-3.5 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[#101828]"
+              />
+              {productVideoUrl.trim() && (
+                <ProductVideoEmbed
+                  url={productVideoUrl}
+                  title={title || 'Pratinjau Video Produk'}
+                />
+              )}
+            </div>
+
             {/* Yoast-style 4-Tab SEO & Readability Panel */}
             <PostSEOPanel
               title={title}
@@ -1014,42 +1051,6 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 placeholder="Caption gambar sampul (opsional)"
                 className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
               />
-            </div>
-
-            {/* Video Produk (Di Bawah Teks Artikel) */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-slate-800 inline-flex items-center gap-1.5">
-                  <Video className="w-3.5 h-3.5 text-slate-600" />
-                  Video Produk (Opsional)
-                </span>
-                {productVideoUrl.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => setProductVideoUrl('')}
-                    className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
-                  >
-                    Hapus
-                  </button>
-                )}
-              </div>
-              <input
-                type="url"
-                value={productVideoUrl}
-                onChange={(e) => setProductVideoUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=... atau link video lainnya"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
-              />
-              <p className="text-[11px] text-slate-500">
-                Mendukung YouTube, Shorts, Vimeo, TikTok, Google Drive, Loom, atau file MP4/WebM. Video tampil di bawah teks artikel.
-              </p>
-              {productVideoUrl.trim() && (
-                <ProductVideoEmbed
-                  url={productVideoUrl}
-                  title={title || 'Pratinjau Video Produk'}
-                  compact
-                />
-              )}
             </div>
 
             {/* Excerpt / Summary */}
