@@ -330,8 +330,15 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   };
 
   const handleProductVideoFile = async (file: File) => {
-    setVideoUploading(true);
     setVideoUploadError('');
+    const maxServerlessUploadBytes = 1.3 * 1024 * 1024;
+    if (file.size > 20 * 1024 * 1024) {
+      setVideoUploadError(
+        `Ukuran video (${formatFileBytes(file.size)}) melebihi batas 20 MB. Untuk video besar, unggah ke YouTube / Google Drive lalu tempel link-nya.`
+      );
+      return;
+    }
+    setVideoUploading(true);
     try {
       const fd = new FormData();
       fd.append('file', file);
@@ -340,10 +347,20 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
         headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
         body: fd,
       });
+      if (res.status === 413) {
+        throw new Error(
+          `Ukuran video (${formatFileBytes(file.size)}) ditolak server (> 4,5 MB di Vercel). Unggah ke YouTube / Google Drive lalu tempel link-nya di kolom atas.`
+        );
+      }
       const json = await res.json().catch(() => ({}));
       const url = json?.data?.url || json?.url || '';
       if (!res.ok || !url) {
-        throw new Error(json?.error || 'Gagal mengunggah video.');
+        throw new Error(json?.error || `Gagal mengunggah video (HTTP ${res.status}).`);
+      }
+      if (url.startsWith('data:') && file.size > maxServerlessUploadBytes) {
+        throw new Error(
+          `Video (${formatFileBytes(file.size)}) terlalu besar untuk disimpan langsung di database Vercel (maks ~1,3 MB). Gunakan link YouTube atau Google Drive.`
+        );
       }
       setProductVideoUrl(url);
     } catch (err: unknown) {
