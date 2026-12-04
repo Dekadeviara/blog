@@ -28,6 +28,7 @@ import {
   Image as ImageIcon,
   Download,
 } from 'lucide-react';
+import { fileFromDataUrl, uploadImageAsWebP } from '../utils/imageUpload';
 
 type StudioTab =
   | 'dashboard'
@@ -3071,7 +3072,20 @@ Format output sebagai tabel markdown:
                         try {
                           const res = await callAiExecute('generate_image', fullPrompt, undefined, size);
                           if (res.imageUrl) {
-                            setImgPreviewUrl(res.imageUrl);
+                            let finalImgUrl = res.imageUrl;
+                            if (
+                              /^data:image\/(?!webp)[a-z0-9.+-]+;base64,/i.test(res.imageUrl)
+                            ) {
+                              const rawFile = await fileFromDataUrl(
+                                res.imageUrl,
+                                'dagangbot-cover'
+                              );
+                              const uploaded = await uploadImageAsWebP(rawFile, {
+                                authToken: token,
+                              });
+                              finalImgUrl = uploaded.url;
+                            }
+                            setImgPreviewUrl(finalImgUrl);
                             onNotify?.('Gambar berhasil digenerate via API!');
                             return;
                           }

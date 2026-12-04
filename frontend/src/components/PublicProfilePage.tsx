@@ -211,7 +211,12 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
     setAvatarUploading(true);
     setEditError('');
     try {
-      const uploaded = await uploadImageAsWebP(file, { authToken });
+      const uploaded = await uploadImageAsWebP(file, {
+        authToken,
+        maxWidth: 512,
+        maxHeight: 512,
+        quality: 0.85,
+      });
       setEditAvatar(uploaded.url);
     } catch (err: unknown) {
       setEditError(err instanceof Error ? err.message : 'Gagal mengunggah avatar');
@@ -224,7 +229,12 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
     setCoverUploading(true);
     setEditError('');
     try {
-      const uploaded = await uploadImageAsWebP(file, { authToken });
+      const uploaded = await uploadImageAsWebP(file, {
+        authToken,
+        maxWidth: 1600,
+        maxHeight: 600,
+        quality: 0.85,
+      });
       setEditCoverImage(uploaded.url);
     } catch (err: unknown) {
       setEditError(err instanceof Error ? err.message : 'Gagal mengunggah sampul');

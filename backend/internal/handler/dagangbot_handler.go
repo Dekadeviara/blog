@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -646,7 +647,13 @@ func extractAIContentFromResponse(raw []byte, task string) (content string, imag
 					return "", u
 				}
 				if b64, ok := first["b64_json"].(string); ok && b64 != "" {
-					return "", "data:image/png;base64," + b64
+					mime := "image/png"
+					if rawBytes, decErr := base64.StdEncoding.DecodeString(b64); decErr == nil && len(rawBytes) > 0 {
+						if detected := http.DetectContentType(rawBytes); strings.HasPrefix(detected, "image/") {
+							mime = detected
+						}
+					}
+					return "", "data:" + mime + ";base64," + b64
 				}
 			}
 		}

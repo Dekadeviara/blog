@@ -3,8 +3,10 @@ package handler
 import (
 	"bytes"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -447,6 +449,90 @@ func TestPentestFixesXSSPaywallBypassCookieAuthAndAdsRedaction(t *testing.T) {
 		if a.Impressions != 0 || a.Clicks != 0 || a.Closes != 0 || a.MaxImpressions != 0 || a.PlacementStats != nil {
 			t.Fatalf("ListActiveAds leaked internal ad analytics: %+v", a)
 		}
+	}
+}
+
+func newUploadMultipartRequest(t *testing.T, field, filename string, payload []byte, jwt string) *http.Request {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, err := mw.CreateFormFile(field, filename)
+	if err != nil {
+		t.Fatalf("CreateFormFile failed: %v", err)
+	}
+	if _, err := fw.Write(payload); err != nil {
+		t.Fatalf("Write payload failed: %v", err)
+	}
+	_ = mw.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/uploads/image", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+jwt)
+	return req
+}
+
+func TestUploadImageEnforcesWebPOnly(t *testing.T) {
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Getwd failed: %v", err)
+	}
+	tmpWD := t.TempDir()
+	if err := os.Chdir(tmpWD); err != nil {
+		t.Fatalf("Chdir failed: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	h, st := newTestHandler(t)
+	pwHash, _ := auth.HashPassword("StrongPass1!")
+	u, err := st.CreateUser(model.User{
+		Name:         "Penulis",
+		Email:        "penulis-webp@example.com",
+		PasswordHash: pwHash,
+		Role:         "penulis",
+		Status:       "active",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser failed: %v", err)
+	}
+	jwt, err := auth.SignToken(u.ID, u.Email, u.Name, u.Role)
+	if err != nil {
+		t.Fatalf("SignToken failed: %v", err)
+	}
+
+	// Non-WebP PNG payload must be rejected even if uploaded with .webp filename
+	pngReq := newUploadMultipartRequest(t, "file", "fake.webp", makeTestPNG(8, 8), jwt)
+	pngRR := httptest.NewRecorder()
+	h.UploadImage(pngRR, pngReq)
+	if pngRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 rejecting non-WebP PNG upload, got %d (%s)", pngRR.Code, pngRR.Body.String())
+	}
+
+	// Valid static 1x1 VP8L WebP payload must succeed and return .webp URL
+	validWebP := []byte{
+		0x52, 0x49, 0x46, 0x46, 0x1a, 0x00, 0x00, 0x00,
+		0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c,
+		0x0d, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00,
+		0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe,
+		0x07, 0x00,
+	}
+	webpReq := newUploadMultipartRequest(t, "file", "photo.webp", validWebP, jwt)
+	webpRR := httptest.NewRecorder()
+	h.UploadImage(webpRR, webpReq)
+	if webpRR.Code != http.StatusCreated {
+		t.Fatalf("expected 201 for valid WebP upload, got %d (%s)", webpRR.Code, webpRR.Body.String())
+	}
+	var resp struct {
+		Success bool `json:"success"`
+		Data    struct {
+			URL    string `json:"url"`
+			Format string `json:"format"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(webpRR.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal UploadImage response failed: %v", err)
+	}
+	if !strings.HasSuffix(resp.Data.URL, ".webp") || resp.Data.Format != "webp" {
+		t.Fatalf("expected .webp upload url & format, got %+v", resp)
 	}
 }
 

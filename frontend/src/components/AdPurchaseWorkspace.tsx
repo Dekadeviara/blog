@@ -25,6 +25,7 @@ import type {
   User,
 } from '../types';
 import { openMidtransSnap } from '../utils/midtransSnap';
+import { convertImageFileToWebP, formatFileBytes } from '../utils/imageUpload';
 
 interface AdPurchaseWorkspaceProps {
   token: string;
@@ -322,12 +323,11 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
     setCreativeMeta('');
     setCreativeValid(false);
 
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setCreativeError('Gunakan gambar JPG, PNG, atau WebP statis.');
-      return;
-    }
-    if (file.size > 150 * 1024) {
-      setCreativeError(`Ukuran file ${Math.round(file.size / 1024)} KB melebihi batas 150 KB.`);
+    if (
+      !file.type.startsWith('image/') &&
+      !/\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(file.name)
+    ) {
+      setCreativeError('Gunakan file gambar (JPG, PNG, atau WebP).');
       return;
     }
     if (!targetUrl.trim() || !/^https?:\/\//i.test(targetUrl.trim())) {
@@ -335,28 +335,24 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
       return;
     }
 
-    // Check exact pixel dimensions in browser before sending to server
-    const objUrl = URL.createObjectURL(file);
+    setUploadingCreative(true);
+    let previewUrl: string | null = null;
     try {
-      const dims = await new Promise<{ w: number; h: number }>((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
-        img.onerror = () => reject(new Error('File gambar tidak dapat dibaca.'));
-        img.src = objUrl;
+      const converted = await convertImageFileToWebP(file, {
+        exactWidth: activeSlot.width,
+        exactHeight: activeSlot.height,
+        requireExactSourceDimensions: true,
+        quality: 0.88,
+        targetMaxBytes: 150 * 1024,
+        enforceTargetMaxBytes: true,
       });
-      if (dims.w !== activeSlot.width || dims.h !== activeSlot.height) {
-        setCreativeError(
-          `File ${dims.w} × ${dims.h} px. Slot ${activeSlot.name} perlu ${activeSlot.width} × ${activeSlot.height} px.`
-        );
-        return;
-      }
 
-      setUploadingCreative(true);
       const ensuredId = await ensureDraftSaved();
       if (!ensuredId) return;
 
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'banner';
       const fd = new FormData();
-      fd.append('file', file);
+      fd.append('file', converted.blob, `${baseName}.webp`);
       fd.append('targetUrl', targetUrl.trim());
       const res = await fetch(`/api/my/ads/${encodeURIComponent(ensuredId)}/creative`, {
         method: 'POST',
@@ -369,14 +365,24 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
         setCreativeError(json?.error || 'Validasi banner gagal di server.');
         return;
       }
-      setCreativePreviewUrl(objUrl);
+
+      previewUrl = URL.createObjectURL(converted.blob);
+      setCreativePreviewUrl(previewUrl);
+      previewUrl = null;
       setCreativeValid(true);
-      setCreativeMeta(`Banner valid · ${dims.w} × ${dims.h} px · ${Math.round(file.size / 1024)} KB`);
+      const savedPct =
+        converted.originalSize > 0
+          ? Math.max(0, Math.round((1 - converted.webpSize / converted.originalSize) * 100))
+          : 0;
+      const pctText = savedPct > 0 ? ` · hemat ${savedPct}%` : '';
+      setCreativeMeta(
+        `Banner WebP valid · ${converted.width} × ${converted.height} px · ${formatFileBytes(converted.webpSize)}${pctText}`
+      );
       void loadData();
     } catch (err: unknown) {
-      setCreativeError(err instanceof Error ? err.message : 'Gagal memeriksa gambar');
-      URL.revokeObjectURL(objUrl);
+      setCreativeError(err instanceof Error ? err.message : 'Gagal memproses banner ke WebP.');
     } finally {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
       setUploadingCreative(false);
     }
   };
@@ -681,17 +687,17 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                       Unggah Banner {activeSlot.width} × {activeSlot.height} px
                     </h4>
                     <p className="text-xs text-[#667085] mt-0.5">
-                      JPG, PNG, atau WebP statis · maksimal 150 KB · ukuran piksel harus tepat.
+                      JPG, PNG, atau WebP · otomatis dikompres ke WebP (maks. 150 KB) · ukuran piksel harus tepat.
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer">
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{uploadingCreative ? 'Memvalidasi...' : 'Pilih File Banner'}</span>
+                      <span>{uploadingCreative ? 'Mengompres WebP...' : 'Pilih File Banner'}</span>
                       <input
                         type="file"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/*"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];

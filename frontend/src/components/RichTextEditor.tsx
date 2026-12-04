@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import type { MediaAsset } from '../types';
 import { ensureHTMLContent } from '../utils/seoAnalyzer';
-import { uploadImageAsWebP } from '../utils/imageUpload';
+import { fileFromDataUrl, uploadImageAsWebP } from '../utils/imageUpload';
 
 interface RichTextEditorProps {
   value: string;
@@ -52,9 +52,12 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const [altText, setAltText] = useState('');
   const [caption, setCaption] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [inlineUploadMsg, setInlineUploadMsg] = useState('');
   const [mediaError, setMediaError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastExternalValue = useRef<string>('');
+  const handlePastedFilesRef = useRef<(files: File[]) => void>(() => {});
+  const normalizeEmbeddedImagesRef = useRef<() => void>(() => {});
 
   const editor = useEditor({
     extensions: [
@@ -82,6 +85,41 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
       attributes: {
         class:
           'prose prose-slate max-w-none min-h-[360px] px-5 py-4 focus:outline-none text-[15px] leading-relaxed [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-6 [&_h2]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:p-4 [&_pre]:rounded-lg [&_pre]:overflow-x-auto',
+      },
+      handlePaste: (_view, event) => {
+        const clipboard = event.clipboardData;
+        if (!clipboard) return false;
+        const fromFiles = Array.from(clipboard.files || []).filter(
+          (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(f.name)
+        );
+        const fromItems =
+          fromFiles.length > 0
+            ? []
+            : Array.from(clipboard.items || [])
+                .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+                .map((it) => it.getAsFile())
+                .filter((f): f is File => Boolean(f));
+        const imageFiles = fromFiles.length > 0 ? fromFiles : fromItems;
+        const plainText = clipboard.getData('text/plain')?.trim() || '';
+        if (imageFiles.length > 0 && !plainText) {
+          event.preventDefault();
+          handlePastedFilesRef.current(imageFiles);
+          return true;
+        }
+        const pastedHtml = clipboard.getData('text/html') || '';
+        if (/data:image\/(?!webp)[a-z0-9.+-]+;base64,/i.test(pastedHtml)) {
+          window.setTimeout(() => normalizeEmbeddedImagesRef.current(), 0);
+        }
+        return false;
+      },
+      handleDrop: (_view, event) => {
+        const droppedImages = Array.from(event.dataTransfer?.files || []).filter(
+          (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(f.name)
+        );
+        if (droppedImages.length === 0) return false;
+        event.preventDefault();
+        handlePastedFilesRef.current(droppedImages);
+        return true;
       },
     },
     onUpdate: ({ editor: ed }) => {
@@ -127,32 +165,97 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     void loadMediaLibrary();
   };
 
+  const uploadAndRegisterImage = async (file: File, customAlt?: string) => {
+    const uploaded = await uploadImageAsWebP(file, { authToken: token || '' });
+    const defaultTitle = file.name.replace(/\.[^.]+$/, '') || 'gambar-artikel';
+    const regRes = await fetch(`${apiBase}/api/media`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        url: uploaded.url,
+        title: defaultTitle,
+        altText: customAlt || defaultTitle,
+        caption,
+        width: uploaded.width,
+        height: uploaded.height,
+        sizeBytes: uploaded.webpSize,
+      }),
+    });
+    if (regRes.ok) {
+      const created: MediaAsset = await regRes.json();
+      setMediaAssets((prev) => [created, ...prev]);
+    }
+    return { uploaded, defaultTitle };
+  };
+
+  useEffect(() => {
+    handlePastedFilesRef.current = async (files: File[]) => {
+      if (!editor || files.length === 0) return;
+      setInlineUploadMsg('Mengonversi & mengunggah gambar ke WebP...');
+      setMediaError('');
+      try {
+        for (const f of files) {
+          const { uploaded, defaultTitle } = await uploadAndRegisterImage(f);
+          editor
+            .chain()
+            .focus()
+            .setImage({
+              src: uploaded.url,
+              alt: defaultTitle || 'Gambar artikel',
+            })
+            .run();
+        }
+      } catch (err: any) {
+        setMediaError(err?.message || 'Gagal mengonversi gambar tempel ke WebP');
+      } finally {
+        setInlineUploadMsg('');
+      }
+    };
+
+    normalizeEmbeddedImagesRef.current = async () => {
+      if (!editor) return;
+      const targets: Array<{ src: string }> = [];
+      editor.state.doc.descendants((node) => {
+        if (node.type.name === 'image' && typeof node.attrs?.src === 'string') {
+          const src = node.attrs.src;
+          if (/^data:image\/(?!webp)[a-z0-9.+-]+;base64,/i.test(src)) {
+            targets.push({ src });
+          }
+        }
+      });
+      if (targets.length === 0) return;
+      setInlineUploadMsg('Mengompres gambar tempelan ke WebP...');
+      try {
+        for (const t of targets) {
+          const file = await fileFromDataUrl(t.src, 'pasted-image');
+          const { uploaded } = await uploadAndRegisterImage(file);
+          const { state, view } = editor;
+          let tr = state.tr;
+          let updated = false;
+          state.doc.descendants((node, pos) => {
+            if (node.type.name === 'image' && node.attrs?.src === t.src) {
+              tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: uploaded.url });
+              updated = true;
+            }
+          });
+          if (updated) view.dispatch(tr);
+        }
+      } catch {
+        // Keep editor usable even if an inline data URL cannot be re-encoded
+      } finally {
+        setInlineUploadMsg('');
+      }
+    };
+  });
+
   const handleUploadImage = async (file: File) => {
     setUploading(true);
     setMediaError('');
     try {
-      const uploaded = await uploadImageAsWebP(file, { authToken: token || '' });
-      const defaultTitle = file.name.replace(/\.[^.]+$/, '');
-      const regRes = await fetch(`${apiBase}/api/media`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          url: uploaded.url,
-          title: defaultTitle,
-          altText: altText || defaultTitle,
-          caption,
-          width: uploaded.width,
-          height: uploaded.height,
-          sizeBytes: uploaded.webpSize,
-        }),
-      });
-      if (regRes.ok) {
-        const created: MediaAsset = await regRes.json();
-        setMediaAssets((prev) => [created, ...prev]);
-      }
+      const { uploaded, defaultTitle } = await uploadAndRegisterImage(file, altText || undefined);
       setSelectedUrl(uploaded.url);
       setSelectedTitle(defaultTitle);
       if (!altText) setAltText(defaultTitle);
@@ -356,6 +459,18 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+
+      {(inlineUploadMsg || (!showMediaModal && mediaError)) && (
+        <div
+          className={`px-4 py-2 border-b text-xs font-medium ${
+            mediaError && !showMediaModal
+              ? 'bg-red-50 border-red-200 text-red-700'
+              : 'bg-blue-50 border-blue-100 text-[#0044ff]'
+          }`}
+        >
+          {mediaError && !showMediaModal ? mediaError : inlineUploadMsg}
         </div>
       )}
 

@@ -2082,20 +2082,15 @@ func (h *APIHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	contentType := http.DetectContentType(data)
-	var ext string
-	switch contentType {
-	case "image/webp":
-		ext = "webp"
-	case "image/png":
-		ext = "png"
-	case "image/jpeg":
-		ext = "jpg"
-	case "image/gif":
-		ext = "gif"
-	default:
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format gambar tidak didukung. Gunakan WebP, PNG, JPG, atau GIF."})
+	isValidWebP := contentType == "image/webp" &&
+		len(data) >= 12 &&
+		string(data[0:4]) == "RIFF" &&
+		string(data[8:12]) == "WEBP"
+	if !isValidWebP {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format gambar harus WebP. Kompres gambar ke WebP sebelum mengunggah."})
 		return
 	}
+	ext := "webp"
 
 	filename := fmt.Sprintf("cov-%s.%s", randomHexToken(8), ext)
 	uploadDir := filepath.Join("data", "uploads")
