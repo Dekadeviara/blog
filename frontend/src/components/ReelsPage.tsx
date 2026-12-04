@@ -9,10 +9,9 @@ import {
   FolderOpen,
   Heart,
   Home,
-  ListVideo,
+  LayoutDashboard,
   MessageCircle,
   Plus,
-  PlusSquare,
   Send,
   Share2,
   Trash2,
@@ -32,6 +31,12 @@ interface ReelsPageProps {
   authToken: string;
   categories: Category[];
   articles: Article[];
+  brand?: {
+    siteName?: string;
+    logoUrl?: string;
+    faviconUrl?: string;
+    logoMode?: 'compact' | 'wide' | string;
+  };
   onBack: () => void;
   onNavigate: (path: string) => void;
   onRequireLogin: () => void;
@@ -43,6 +48,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   authToken,
   categories,
   articles,
+  brand,
   onBack,
   onNavigate,
   onRequireLogin,
@@ -388,28 +394,38 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     setCreateOpen(true);
   };
 
+  const siteName = brand?.siteName || 'sardeka.my.id';
+  const compactLogo = brand?.faviconUrl || brand?.logoUrl || '/favicon.png';
+  const fullLogo = brand?.logoUrl || '/logo.png';
+
   return (
-    <div className="min-h-screen bg-[#090B10] text-white flex flex-col md:flex-row">
-      {/* Desktop Left Navigation Rail (TikTok-style) */}
-      <aside className="hidden md:flex flex-col items-center justify-between w-[72px] shrink-0 border-r border-white/10 bg-[#0D1017] py-4 sticky top-0 h-screen z-30">
+    <div className="min-h-screen bg-[#F9FAFB] text-[#101828] flex flex-col md:flex-row">
+      {/* Desktop Left Navigation Rail (Logo paling atas + Beranda, Topik, Reels, Komentar, Buat) */}
+      <aside className="hidden md:flex flex-col items-center justify-between w-[72px] shrink-0 border-r border-[#EAECF0] bg-white py-4 sticky top-0 h-screen z-30">
         <div className="flex flex-col items-center gap-3 w-full">
           <button
             type="button"
             onClick={onBack}
-            title="Kembali ke Beranda"
-            aria-label="Kembali ke Beranda"
-            className="w-10 h-10 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] flex items-center justify-center shadow-md cursor-pointer transition-colors"
+            title={`${siteName} — Beranda`}
+            aria-label={`Logo ${siteName}, kembali ke Beranda`}
+            className="w-11 h-11 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] flex items-center justify-center p-1.5 shadow-2xs cursor-pointer transition-colors"
           >
-            <Clapperboard className="w-5 h-5 text-white" />
+            <img
+              src={compactLogo}
+              alt={`Logo ${siteName}`}
+              className="w-full h-full object-contain"
+            />
           </button>
 
-          <nav className="flex flex-col items-center gap-1.5 mt-2 w-full px-2" aria-label="Navigasi Reels">
+          <div className="w-8 border-t border-[#EAECF0]" />
+
+          <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Navigasi Reels">
             <button
               type="button"
               onClick={onBack}
               title="Beranda"
               aria-label="Beranda"
-              className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="w-11 h-11 rounded-xl flex items-center justify-center text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer"
             >
               <Home className="w-5 h-5" />
             </button>
@@ -423,16 +439,16 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 aria-expanded={topicMenuOpen}
                 className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                   topicMenuOpen || selectedCategory !== 'all'
-                    ? 'bg-white/15 text-white'
-                    : 'text-slate-400 hover:text-white hover:bg-white/10'
+                    ? 'bg-[#F2F4F7] text-[#101828]'
+                    : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
                 }`}
               >
                 <Compass className="w-5 h-5" />
               </button>
 
               {topicMenuOpen && (
-                <div className="absolute left-14 top-0 w-52 rounded-2xl border border-white/15 bg-[#151924] shadow-2xl p-2 z-50 space-y-1">
-                  <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="absolute left-14 top-0 w-52 rounded-2xl border border-[#EAECF0] bg-white shadow-xl p-2 z-50 space-y-1">
+                  <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
                     Topik Reels
                   </div>
                   <button
@@ -444,7 +460,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                       selectedCategory === 'all'
                         ? 'bg-[var(--brand-accent)] text-white'
-                        : 'text-slate-200 hover:bg-white/10'
+                        : 'text-[#344054] hover:bg-[#F2F4F7]'
                     }`}
                   >
                     Semua Topik
@@ -461,7 +477,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                         className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium truncate cursor-pointer ${
                           selectedCategory === cat
                             ? 'bg-[var(--brand-accent)] text-white'
-                            : 'text-slate-200 hover:bg-white/10'
+                            : 'text-[#344054] hover:bg-[#F2F4F7]'
                         }`}
                       >
                         {cat}
@@ -479,11 +495,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               aria-label="Daftar Reels"
               className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 !commentsOpen
-                  ? 'bg-white/15 text-white'
-                  : 'text-slate-400 hover:text-white hover:bg-white/10'
+                  ? 'bg-[#F2F4F7] text-[#101828]'
+                  : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
               }`}
             >
-              <ListVideo className="w-5 h-5" />
+              <Clapperboard className="w-5 h-5" />
             </button>
 
             <button
@@ -493,8 +509,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               aria-label="Komentar"
               className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 commentsOpen
-                  ? 'bg-white/15 text-white'
-                  : 'text-slate-400 hover:text-white hover:bg-white/10'
+                  ? 'bg-[#F2F4F7] text-[#101828]'
+                  : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
               }`}
             >
               <MessageCircle className="w-5 h-5" />
@@ -503,23 +519,34 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
             <button
               type="button"
               onClick={openCreateModal}
-              title="Buat Reels Baru"
-              aria-label="Buat Reels Baru"
-              className="w-11 h-11 rounded-xl flex items-center justify-center text-white bg-[var(--brand-accent)]/90 hover:bg-[var(--brand-accent)] transition-colors cursor-pointer mt-1"
+              title="Buat Reels"
+              aria-label="Buat Reels"
+              className="w-11 h-11 rounded-xl flex items-center justify-center text-white bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] shadow-xs transition-colors cursor-pointer mt-1"
             >
-              <PlusSquare className="w-5 h-5" />
+              <Plus className="w-5 h-5" />
             </button>
           </nav>
         </div>
 
         <div className="flex flex-col items-center gap-2">
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => onNavigate('/dashboard')}
+              title="Dashboard"
+              aria-label="Dashboard"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer"
+            >
+              <LayoutDashboard className="w-5 h-5" />
+            </button>
+          )}
           {currentUser ? (
             <button
               type="button"
               onClick={() => onNavigate('/profile')}
               title={`Profil: ${currentUser.name}`}
               aria-label="Buka Profil Saya"
-              className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-white/20 hover:ring-[var(--brand-accent)] transition-all cursor-pointer"
+              className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-[#EAECF0] hover:ring-[var(--brand-accent)] transition-all cursor-pointer"
             >
               <img
                 src={
@@ -536,7 +563,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               onClick={onRequireLogin}
               title="Masuk"
               aria-label="Masuk"
-              className="w-10 h-10 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white flex items-center justify-center shadow-md cursor-pointer"
+              className="w-10 h-10 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white flex items-center justify-center shadow-xs cursor-pointer"
             >
               <UserIcon className="w-5 h-5" />
             </button>
@@ -545,23 +572,28 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="md:hidden sticky top-0 z-30 border-b border-white/10 bg-[#0D1017]/95 backdrop-blur-md">
+      <header className="md:hidden sticky top-0 z-30 border-b border-[#EAECF0] bg-white/95 backdrop-blur-md">
         <div className="px-3 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-semibold text-white inline-flex items-center gap-1 cursor-pointer shrink-0"
+              className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-xs font-semibold text-[#344054] inline-flex items-center gap-1 cursor-pointer shrink-0"
               aria-label="Kembali ke Beranda"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="w-7 h-7 rounded-lg bg-[var(--brand-accent)] flex items-center justify-center shrink-0">
-                <Clapperboard className="w-3.5 h-3.5 text-white" />
-              </span>
-              <h1 className="text-sm font-extrabold tracking-tight truncate">Reels</h1>
-            </div>
+            <button
+              type="button"
+              onClick={onBack}
+              className="flex items-center gap-2 min-w-0 cursor-pointer"
+            >
+              <img
+                src={fullLogo}
+                alt={siteName}
+                className="h-7 w-auto max-w-[120px] object-contain shrink-0"
+              />
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -569,11 +601,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               aria-label="Filter kategori Reels"
-              className="min-h-[36px] max-w-[130px] px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white outline-none cursor-pointer"
+              className="min-h-[36px] max-w-[125px] px-2.5 py-1.5 rounded-xl bg-[#F9FAFB] border border-[#D0D5DD] text-xs font-semibold text-[#344054] outline-none cursor-pointer"
             >
-              <option value="all" className="text-slate-900">Semua Topik</option>
+              <option value="all">Semua Topik</option>
               {categoryNames.map((cat) => (
-                <option key={cat} value={cat} className="text-slate-900">
+                <option key={cat} value={cat}>
                   {cat}
                 </option>
               ))}
@@ -592,7 +624,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       </header>
 
       {toast && (
-        <div className="fixed top-16 md:top-5 right-4 z-50 px-4 py-2.5 rounded-xl bg-white text-[#101828] text-xs font-semibold shadow-lg">
+        <div className="fixed top-16 md:top-5 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#101828] text-white text-xs font-semibold shadow-lg">
           {toast}
         </div>
       )}
@@ -600,27 +632,21 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       {/* Main Content */}
       <main className="flex-1 min-w-0 w-full px-3 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 lg:gap-6 lg:h-screen lg:overflow-hidden">
         {loading ? (
-          <div className="w-full max-w-[380px] aspect-[9/16] rounded-3xl bg-white/10 animate-pulse flex items-center justify-center text-xs text-slate-300">
+          <div className="w-full max-w-[360px] aspect-[9/16] rounded-3xl bg-[#EAECF0] animate-pulse flex items-center justify-center text-xs font-medium text-[#667085]">
             Memuat Reels...
           </div>
         ) : !activeReel ? (
           <div className="max-w-md text-center py-20 space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center mx-auto">
+            <div className="w-14 h-14 rounded-2xl bg-white border border-[#EAECF0] shadow-xs flex items-center justify-center mx-auto">
               <Clapperboard className="w-7 h-7 text-[var(--brand-accent)]" />
             </div>
-            <h2 className="text-lg font-bold">Belum ada Reels di kategori ini</h2>
-            <p className="text-xs text-slate-400">
+            <h2 className="text-lg font-bold text-[#101828]">Belum ada Reels di kategori ini</h2>
+            <p className="text-xs text-[#667085]">
               Bagikan video pendek, demo produk, atau ringkasan artikel dalam format vertikal.
             </p>
             <button
               type="button"
-              onClick={() => {
-                if (!authToken || !currentUser) {
-                  onRequireLogin();
-                  return;
-                }
-                setCreateOpen(true);
-              }}
+              onClick={openCreateModal}
               className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-4 h-4" />
@@ -630,8 +656,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         ) : (
           <>
             {/* Center 9:16 Video Player + Side Social Rail */}
-            <div className="flex-1 min-w-0 flex items-center justify-center gap-3 sm:gap-4 w-full lg:h-full">
-              <div className="relative w-full max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] aspect-[9/16] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-white/15 shadow-2xl flex items-center justify-center">
+            <div className="flex-1 min-w-0 flex items-center justify-center gap-2.5 sm:gap-4 w-full lg:h-full">
+              <div className="relative w-full max-w-[340px] sm:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] aspect-[9/16] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-[#EAECF0] shadow-xl flex items-center justify-center">
                 {resolvedVideo?.kind === 'iframe' ? (
                   <iframe
                     key={activeReel.id}
@@ -745,7 +771,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   type="button"
                   disabled={activeIndex <= 0}
                   onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                  className="w-10 h-10 rounded-full border border-[#EAECF0] bg-white hover:bg-[#F2F4F7] text-[#344054] disabled:opacity-35 flex items-center justify-center shadow-xs cursor-pointer"
                   title="Reels sebelumnya"
                   aria-label="Reels sebelumnya"
                 >
@@ -758,15 +784,15 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   className="flex flex-col items-center gap-1 cursor-pointer group"
                 >
                   <span
-                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors ${
+                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors shadow-xs ${
                       activeReel.likedByMe
                         ? 'bg-rose-600 text-white'
-                        : 'bg-white/10 group-hover:bg-white/20 text-white'
+                        : 'border border-[#EAECF0] bg-white group-hover:bg-[#F2F4F7] text-[#344054]'
                     }`}
                   >
                     <Heart className={`w-5 h-5 ${activeReel.likedByMe ? 'fill-current' : ''}`} />
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-200">{activeReel.likes}</span>
+                  <span className="text-[11px] font-semibold text-[#344054]">{activeReel.likes}</span>
                 </button>
 
                 <button
@@ -775,15 +801,15 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   className="flex flex-col items-center gap-1 cursor-pointer group"
                 >
                   <span
-                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors ${
+                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors shadow-xs ${
                       commentsOpen
                         ? 'bg-[var(--brand-accent)] text-white'
-                        : 'bg-white/10 group-hover:bg-white/20 text-white'
+                        : 'border border-[#EAECF0] bg-white group-hover:bg-[#F2F4F7] text-[#344054]'
                     }`}
                   >
                     <MessageCircle className="w-5 h-5" />
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-200">
+                  <span className="text-[11px] font-semibold text-[#344054]">
                     {activeReel.commentsCount}
                   </span>
                 </button>
@@ -797,17 +823,17 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   }}
                   className="flex flex-col items-center gap-1 cursor-pointer group"
                 >
-                  <span className="w-11 h-11 rounded-full bg-white/10 group-hover:bg-white/20 flex items-center justify-center">
+                  <span className="w-11 h-11 rounded-full border border-[#EAECF0] bg-white group-hover:bg-[#F2F4F7] text-[#344054] flex items-center justify-center shadow-xs">
                     <Share2 className="w-5 h-5" />
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-200">Bagikan</span>
+                  <span className="text-[11px] font-semibold text-[#344054]">Bagikan</span>
                 </button>
 
                 {canDeleteActive && (
                   <button
                     type="button"
                     onClick={() => handleDeleteReel(activeReel)}
-                    className="w-10 h-10 rounded-full bg-white/10 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+                    className="w-10 h-10 rounded-full border border-[#EAECF0] bg-white hover:bg-rose-600 text-[#667085] hover:text-white flex items-center justify-center shadow-xs cursor-pointer transition-colors"
                     title="Hapus Reels"
                     aria-label="Hapus Reels"
                   >
@@ -819,7 +845,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   type="button"
                   disabled={activeIndex >= reels.length - 1}
                   onClick={() => setActiveIndex((i) => Math.min(reels.length - 1, i + 1))}
-                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 flex items-center justify-center cursor-pointer"
+                  className="w-10 h-10 rounded-full border border-[#EAECF0] bg-white hover:bg-[#F2F4F7] text-[#344054] disabled:opacity-35 flex items-center justify-center shadow-xs cursor-pointer"
                   title="Reels berikutnya"
                   aria-label="Reels berikutnya"
                 >
@@ -829,16 +855,16 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
             </div>
 
             {/* Right Column: Comments Panel & Playlist Tabs */}
-            <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 rounded-2xl border border-white/10 bg-[#141722] flex flex-col overflow-hidden max-h-[540px] lg:max-h-none lg:h-full">
-              <div className="px-3 py-2.5 border-b border-white/10 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1 bg-white/5 p-1 rounded-xl">
+            <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 rounded-2xl border border-[#EAECF0] bg-white shadow-xs flex flex-col overflow-hidden max-h-[540px] lg:max-h-none lg:h-full">
+              <div className="px-3 py-2.5 border-b border-[#EAECF0] flex items-center justify-between gap-2 bg-[#F9FAFB]">
+                <div className="flex items-center gap-1 bg-[#EAECF0]/70 p-1 rounded-xl">
                   <button
                     type="button"
                     onClick={() => setCommentsOpen(true)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       commentsOpen
-                        ? 'bg-white/15 text-white'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-white text-[#101828] shadow-2xs'
+                        : 'text-[#667085] hover:text-[#101828]'
                     }`}
                   >
                     Komentar ({activeReel.commentsCount})
@@ -848,8 +874,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     onClick={() => setCommentsOpen(false)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       !commentsOpen
-                        ? 'bg-white/15 text-white'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-white text-[#101828] shadow-2xs'
+                        : 'text-[#667085] hover:text-[#101828]'
                     }`}
                   >
                     Daftar ({activeIndex + 1}/{reels.length})
@@ -859,7 +885,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedCategory('all')}
-                    className="text-[11px] font-medium text-slate-300 hover:text-white px-2 py-1 rounded-lg bg-white/10 truncate max-w-[110px] cursor-pointer"
+                    className="text-[11px] font-semibold text-[#344054] hover:text-[#101828] px-2.5 py-1 rounded-lg bg-white border border-[#EAECF0] truncate max-w-[110px] cursor-pointer"
                     title="Reset filter topik"
                   >
                     {selectedCategory} ×
@@ -869,11 +895,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
               {commentsOpen ? (
                 <>
-                  <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
                     {commentsLoading ? (
-                      <p className="text-xs text-slate-400">Memuat komentar...</p>
+                      <p className="text-xs text-[#667085]">Memuat komentar...</p>
                     ) : comments.length === 0 ? (
-                      <p className="text-xs text-slate-400 text-center py-8">
+                      <p className="text-xs text-[#667085] text-center py-8">
                         Belum ada komentar. Jadilah yang pertama!
                       </p>
                     ) : (
@@ -889,11 +915,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                                 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
                               }
                               alt={c.userName}
-                              className="w-7 h-7 rounded-full object-cover shrink-0"
+                              className="w-7 h-7 rounded-full object-cover shrink-0 border border-[#EAECF0]"
                             />
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold text-white flex items-center gap-1 truncate">
+                                <span className="font-semibold text-[#101828] flex items-center gap-1 truncate">
                                   <span className="truncate">{c.userName}</span>
                                   <VerifiedAuthorBadge verified={c.userVerified} size="sm" />
                                 </span>
@@ -901,14 +927,14 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteComment(c.id)}
-                                    className="text-slate-400 hover:text-rose-400 cursor-pointer"
+                                    className="text-[#98A2B3] hover:text-rose-600 cursor-pointer"
                                     title="Hapus komentar"
                                   >
                                     <Trash2 className="w-3 h-3" />
                                   </button>
                                 )}
                               </div>
-                              <p className="text-slate-200 mt-0.5 break-words">{c.content}</p>
+                              <p className="text-[#344054] mt-0.5 break-words">{c.content}</p>
                             </div>
                           </div>
                         );
@@ -918,14 +944,14 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   {currentUser ? (
                     <form
                       onSubmit={handleSendComment}
-                      className="p-3 border-t border-white/10 flex items-center gap-2"
+                      className="p-3 border-t border-[#EAECF0] bg-[#F9FAFB] flex items-center gap-2"
                     >
                       <input
                         type="text"
                         value={commentInput}
                         onChange={(e) => setCommentInput(e.target.value)}
                         placeholder="Tulis komentar..."
-                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[var(--brand-accent)]"
+                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-white border border-[#D0D5DD] text-xs text-[#101828] placeholder:text-[#98A2B3] outline-none focus:border-[var(--brand-accent)]"
                       />
                       <button
                         type="submit"
@@ -937,11 +963,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       </button>
                     </form>
                   ) : (
-                    <div className="p-3 border-t border-white/10">
+                    <div className="p-3 border-t border-[#EAECF0] bg-[#F9FAFB]">
                       <button
                         type="button"
                         onClick={onRequireLogin}
-                        className="w-full min-h-[42px] rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-md cursor-pointer transition-colors"
+                        className="w-full min-h-[42px] rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
                       >
                         <MessageCircle className="w-4 h-4" />
                         <span>Masuk untuk berkomentar</span>
@@ -950,28 +976,28 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   )}
                 </>
               ) : (
-                <div className="flex-1 overflow-y-auto divide-y divide-white/10">
+                <div className="flex-1 overflow-y-auto divide-y divide-[#EAECF0]">
                   {reels.map((r, idx) => (
                     <button
                       key={r.id}
                       type="button"
                       onClick={() => setActiveIndex(idx)}
-                      className={`w-full p-3.5 text-left flex items-center gap-3 hover:bg-white/10 transition-colors cursor-pointer ${
-                        idx === activeIndex ? 'bg-white/10' : ''
+                      className={`w-full p-3.5 text-left flex items-center gap-3 hover:bg-[#F9FAFB] transition-colors cursor-pointer ${
+                        idx === activeIndex ? 'bg-[#F2F4F7]' : ''
                       }`}
                     >
                       <span
                         className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
                           idx === activeIndex
                             ? 'bg-[var(--brand-accent)] text-white'
-                            : 'bg-white/10 text-slate-300'
+                            : 'bg-[#EAECF0] text-[#344054]'
                         }`}
                       >
                         {idx + 1}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold text-white truncate">{r.title}</div>
-                        <div className="text-[11px] text-slate-400 truncate">
+                        <div className="text-xs font-bold text-[#101828] truncate">{r.title}</div>
+                        <div className="text-[11px] text-[#667085] truncate">
                           {r.authorName} • {r.likes} suka • {r.commentsCount} komen
                         </div>
                       </div>

@@ -1070,6 +1070,7 @@ function AppContent({
         authToken={authToken}
         categories={categories}
         articles={articles}
+        brand={siteCMS.brand}
         onBack={handleGoHome}
         onNavigate={navigate}
         onRequireLogin={() => navigate('/login')}
