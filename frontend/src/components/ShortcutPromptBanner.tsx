@@ -72,6 +72,7 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
   const [open, setOpen] = useState(false);
   const [installedNotice, setInstalledNotice] = useState(false);
   const [failedIconSrc, setFailedIconSrc] = useState<string>('');
+  const [recheckNonce, setRecheckNonce] = useState(0);
   const wasOpenRef = useRef(false);
   const onTurnFinishedRef = useRef(onTurnFinished);
   useEffect(() => {
@@ -82,6 +83,17 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
+      // Chrome only fires beforeinstallprompt when the PWA is NOT installed.
+      // If localStorage still has 'done', the user has uninstalled the app — allow prompting again.
+      try {
+        if (window.localStorage.getItem(STORAGE_KEY) === 'done') {
+          window.localStorage.removeItem(STORAGE_KEY);
+          window.sessionStorage.removeItem(SESSION_SEEN_KEY);
+          setRecheckNonce((n) => n + 1);
+        }
+      } catch {
+        // ignore
+      }
     };
     const handleAppInstalled = () => {
       setDeferredPrompt(null);
@@ -132,7 +144,7 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
       }
     }, 1800);
     return () => window.clearTimeout(timer);
-  }, [visibleOnRoute, blockedByModal]);
+  }, [visibleOnRoute, blockedByModal, recheckNonce]);
 
   if (!visibleOnRoute || !open) return null;
 
