@@ -119,7 +119,7 @@ export const SidebarAd: React.FC<SidebarAdProps> = ({
             </p>
           )}
           <div className="pt-1">
-            <span className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0C111D] group-hover:bg-[#1D2939] text-white text-xs font-semibold transition-colors">
+            <span className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#EA580C] group-hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors">
               <span>{ad.ctaText || 'Kunjungi Penawaran'}</span>
               <ExternalLink className="w-3 h-3" />
             </span>

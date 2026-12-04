@@ -782,7 +782,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                   className="w-6 h-6 rounded-full object-cover ring-1 ring-black/5 shrink-0"
                 />
               ) : (
-                <span className="w-6 h-6 rounded-full bg-[#0C111D] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                   {currentUser.name.charAt(0).toUpperCase()}
                 </span>
               )}
@@ -990,7 +990,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                       <button
                         type="button"
                         onClick={handleStartWrite}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0C111D] text-white text-xs font-semibold cursor-pointer"
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
                       >
                         + Tulis Artikel Pertamamu
                       </button>
@@ -1202,7 +1202,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                     <button
                       type="button"
                       onClick={handleStartWrite}
-                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#0C111D] text-white text-xs font-semibold cursor-pointer"
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
                     >
                       + Tulis Artikel Sekarang
                     </button>

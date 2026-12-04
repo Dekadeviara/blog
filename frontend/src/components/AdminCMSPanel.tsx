@@ -341,7 +341,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             type="button"
             disabled={saving}
             onClick={() => void handleSave()}
-            className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
+            className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saving ? 'Menyimpan...' : 'Simpan CMS'}</span>
@@ -359,7 +359,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
               onClick={() => setActiveTab(t.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === t.id
-                  ? 'bg-[#0C111D] text-white'
+                  ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
                   : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
               }`}
             >
@@ -373,7 +373,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             type="button"
             onClick={() => setMobilePane('editor')}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-              mobilePane === 'editor' ? 'bg-[#0C111D] text-white' : 'text-[#475467]'
+              mobilePane === 'editor' ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white' : 'text-[#475467]'
             }`}
           >
             <PanelLeft className="w-3.5 h-3.5" />
@@ -383,7 +383,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             type="button"
             onClick={() => setMobilePane('preview')}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-              mobilePane === 'preview' ? 'bg-[#0C111D] text-white' : 'text-[#475467]'
+              mobilePane === 'preview' ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white' : 'text-[#475467]'
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
@@ -1068,7 +1068,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             <button
               type="button"
               onClick={() => setFullscreenPreview(false)}
-              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#0C111D] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
               <span>Tutup</span>

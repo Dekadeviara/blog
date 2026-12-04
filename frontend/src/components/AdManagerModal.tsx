@@ -587,7 +587,7 @@ export const AdManagerModal: React.FC<AdManagerModalProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="min-h-[40px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  className="min-h-[40px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{submitting ? 'Menyimpan...' : 'Simpan Iklan Sponsor'}</span>
@@ -603,7 +603,7 @@ export const AdManagerModal: React.FC<AdManagerModalProps> = ({
                 <button
                   type="button"
                   onClick={openCreate}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer"
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Tambah Sponsor</span>

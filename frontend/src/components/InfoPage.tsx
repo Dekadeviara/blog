@@ -234,7 +234,7 @@ export const InfoPage: React.FC<InfoPageProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="min-h-[44px] px-6 py-2 rounded-full bg-[#0C111D] text-white text-sm font-semibold cursor-pointer"
+          className="min-h-[44px] px-6 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer"
         >
           Kembali ke Beranda
         </button>
@@ -321,7 +321,7 @@ export const InfoPage: React.FC<InfoPageProps> = ({
           <button
             type="button"
             onClick={onOpenCreate}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer"
           >
             <PenSquare className="w-3.5 h-3.5" />
             <span>Tulis Artikel</span>

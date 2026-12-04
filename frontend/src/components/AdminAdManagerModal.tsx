@@ -33,7 +33,7 @@ export const AdminAdManagerModal: React.FC<AdminAdManagerModalProps> = ({
       >
         <div className="px-5 sm:px-7 py-4 bg-white border-b border-[#EAECF0] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#0C111D] text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white flex items-center justify-center shrink-0">
               <Megaphone className="w-5 h-5" />
             </div>
             <div>

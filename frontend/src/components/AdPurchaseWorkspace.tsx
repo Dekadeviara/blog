@@ -535,14 +535,14 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
           <div className="flex items-center gap-1.5 text-xs font-semibold">
             <span
               className={`px-2.5 py-1 rounded-full ${
-                wizardStep === 1 ? 'bg-[#0C111D] text-white' : 'bg-[#F2F4F7] text-[#344054]'
+                wizardStep === 1 ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white' : 'bg-[#F2F4F7] text-[#344054]'
               }`}
             >
               1. Slot &amp; Paket
             </span>
             <span
               className={`px-2.5 py-1 rounded-full ${
-                wizardStep === 2 ? 'bg-[#0C111D] text-white' : 'bg-[#F2F4F7] text-[#344054]'
+                wizardStep === 2 ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white' : 'bg-[#F2F4F7] text-[#344054]'
               }`}
             >
               2. Unggah Materi
@@ -573,7 +573,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                         <p className="text-xs text-[#667085] mt-0.5">{slot.locationDesc}</p>
                       </div>
                       {isSelected && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#0C111D] text-white text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[10px] font-bold">
                           Dipilih
                         </span>
                       )}
@@ -594,7 +594,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                             }}
                             className={`px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
                               pkgActive
-                                ? 'bg-[#0C111D] text-white border-[#0C111D]'
+                                ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white border-[#0C111D]'
                                 : 'bg-white text-[#344054] border-[#EAECF0] hover:border-[#D0D5DD]'
                             }`}
                           >
@@ -626,7 +626,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                 type="button"
                 disabled={!activeSlot || !activePkg}
                 onClick={() => void handleContinueToUpload()}
-                className="min-h-[42px] px-5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
+                className="min-h-[42px] px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
                 Lanjut ke Unggah
               </button>
@@ -692,7 +692,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer">
+                    <label className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer">
                       <Upload className="w-3.5 h-3.5" />
                       <span>{uploadingCreative ? 'Mengompres WebP...' : 'Pilih File Banner'}</span>
                       <input
@@ -744,7 +744,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                   type="button"
                   disabled={!creativeValid || submittingReview || uploadingCreative}
                   onClick={() => void handleSubmitForReview()}
-                  className="min-h-[42px] px-5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  className="min-h-[42px] px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   {submittingReview ? 'Mengirim...' : 'Kirim untuk Review'}
                 </button>
@@ -832,7 +832,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
           <button
             type="button"
             onClick={startNewWizard}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Beli Iklan</span>
@@ -906,7 +906,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
           <button
             type="button"
             onClick={startNewWizard}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Buat Kampanye Iklan</span>
@@ -985,7 +985,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => resumeDraftWizard(c)}
-                      className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer"
+                      className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
                     >
                       {c.materialStatus === 'needs_revision' ? 'Unggah Ulang' : 'Lanjutkan'}
                     </button>
@@ -1000,7 +1000,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                         setSuggestedDates([]);
                         setScheduleStart(new Date().toISOString().slice(0, 10));
                       }}
-                      className="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer"
+                      className="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
                     >
                       <CreditCard className="w-3.5 h-3.5" />
                       <span>Bayar Sekarang</span>
@@ -1109,7 +1109,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                 type="button"
                 disabled={checkoutBusy}
                 onClick={() => void handleStartCheckout()}
-                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {checkoutBusy ? 'Memproses...' : 'Lanjut Bayar Midtrans'}
               </button>
@@ -1265,7 +1265,7 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                         type="button"
                         disabled={extendingId === reportDetail.campaign.id}
                         onClick={() => void handleExtendCampaign(reportDetail.campaign.id)}
-                        className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
                         {extendingId === reportDetail.campaign.id
                           ? 'Memperpanjang...'

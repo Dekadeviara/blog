@@ -3364,7 +3364,7 @@ Format output sebagai tabel markdown:
                 <button
                   type="submit"
                   disabled={saving}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Save className="w-4 h-4" />
                   {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}

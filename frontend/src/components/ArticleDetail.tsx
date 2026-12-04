@@ -1148,7 +1148,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
 
                   <button
                     type="submit"
-                    className="w-full min-h-[44px] py-2.5 bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold rounded-xl transition-all shadow-xs cursor-pointer active:scale-98"
+                    className="w-full min-h-[44px] py-2.5 bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold rounded-xl transition-all shadow-xs cursor-pointer active:scale-98"
                   >
                     {cms.landing.newsletterButton}
                   </button>

@@ -1170,7 +1170,7 @@ function AppContent({
                   <button
                     type="button"
                     onClick={() => navigate('/login')}
-                    className="min-h-[44px] flex-1 px-5 py-2.5 rounded-full bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold cursor-pointer"
+                    className="min-h-[44px] flex-1 px-5 py-2.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer"
                   >
                     Log In
                   </button>
@@ -1192,7 +1192,7 @@ function AppContent({
                 <button
                   type="button"
                   onClick={handleGoHome}
-                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#0C111D] text-white text-sm font-semibold cursor-pointer"
+                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer"
                 >
                   Kembali ke Blog
                 </button>
@@ -1212,7 +1212,7 @@ function AppContent({
                   <button
                     type="button"
                     onClick={() => setPendingSubmittedArticle(null)}
-                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold cursor-pointer"
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer"
                   >
                     Tulis Artikel Lain
                   </button>
@@ -1426,7 +1426,7 @@ function AppContent({
               <div className="mt-6 flex items-center justify-center gap-3">
                 <button
                   onClick={() => setArticleRetryNonce((n) => n + 1)}
-                  className="min-h-[44px] px-6 py-2.5 bg-[#0C111D] text-white text-sm font-semibold rounded-full hover:bg-[#1D2939] transition-all cursor-pointer shadow-xs active:scale-95"
+                  className="min-h-[44px] px-6 py-2.5 bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold rounded-full hover:bg-[#1D2939] transition-all cursor-pointer shadow-xs active:scale-95"
                 >
                   Coba Lagi
                 </button>
@@ -1447,7 +1447,7 @@ function AppContent({
               </p>
               <button
                 onClick={handleGoHome}
-                className="mt-6 min-h-[44px] px-6 py-2.5 bg-[#0C111D] text-white text-sm font-semibold rounded-full hover:bg-[#1D2939] transition-all cursor-pointer shadow-xs active:scale-95"
+                className="mt-6 min-h-[44px] px-6 py-2.5 bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold rounded-full hover:bg-[#1D2939] transition-all cursor-pointer shadow-xs active:scale-95"
               >
                 Kembali ke Beranda Blog
               </button>

@@ -293,7 +293,7 @@ export const ArticleComments: React.FC<ArticleCommentsProps> = ({
             <button
               type="submit"
               disabled={submitting || !draft.trim()}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition-colors"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer transition-colors"
             >
               <Send className="w-3.5 h-3.5" />
               <span>{submitting ? 'Mengirim...' : 'Kirim Komentar'}</span>
@@ -314,7 +314,7 @@ export const ArticleComments: React.FC<ArticleCommentsProps> = ({
             <button
               type="button"
               onClick={onLoginClick}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>Masuk</span>
@@ -368,7 +368,7 @@ export const ArticleComments: React.FC<ArticleCommentsProps> = ({
                       <button
                         type="submit"
                         disabled={replySubmitting || !replyDraft.trim()}
-                        className="px-3 py-1.5 rounded-lg bg-[#0C111D] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
                         {replySubmitting ? 'Mengirim...' : 'Kirim Balasan'}
                       </button>

@@ -298,7 +298,7 @@ export const AdReportModal: React.FC<AdReportModalProps> = ({
                             setShowRecovery(false);
                             loadReport(key);
                           }}
-                          className="w-full sm:w-auto min-h-[38px] sm:min-h-[34px] px-3 py-1.5 rounded-lg bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer shrink-0"
+                          className="w-full sm:w-auto min-h-[38px] sm:min-h-[34px] px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer shrink-0"
                         >
                           Buka Laporan
                         </button>

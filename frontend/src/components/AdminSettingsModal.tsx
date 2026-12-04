@@ -428,7 +428,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
             <button
               type="submit"
               disabled={saving || loading}
-              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>

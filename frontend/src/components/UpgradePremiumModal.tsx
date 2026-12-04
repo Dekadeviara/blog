@@ -273,7 +273,7 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <div className="space-y-1">
-                <span className="inline-block px-3 py-0.5 rounded-full bg-[#0C111D] text-white text-xs font-bold">
+                <span className="inline-block px-3 py-0.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold">
                   Member Premium Aktif
                 </span>
                 <h3 className="text-xl font-bold text-[#101828]">
@@ -296,7 +296,7 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold cursor-pointer"
+                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer"
               >
                 Mulai Membaca Sekarang
               </button>
@@ -347,7 +347,7 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
                 <button
                   type="button"
                   onClick={handlePayWithMidtrans}
-                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-bold cursor-pointer"
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-bold cursor-pointer"
                 >
                   <CreditCard className="w-4 h-4" />
                   <span>Bayar via Midtrans (QRIS / E-Wallet / VA)</span>
@@ -432,7 +432,7 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
                               <span
                                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                                   plan.popular
-                                    ? 'bg-[#0C111D] text-white'
+                                    ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
                                     : 'bg-[#F2F4F7] text-[#344054]'
                                 }`}
                               >
@@ -490,7 +490,7 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
                       onClose();
                       onLoginClick?.();
                     }}
-                    className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+                    className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer"
                   >
                     <LogIn className="w-4 h-4" />
                     <span>Masuk untuk Melanjutkan</span>
@@ -500,7 +500,7 @@ export const UpgradePremiumModal: React.FC<UpgradePremiumModalProps> = ({
                     type="button"
                     disabled={submitting || !selectedPlan}
                     onClick={handleCheckout}
-                    className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
+                    className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
                   >
                     <CreditCard className="w-4 h-4" />
                     <span>

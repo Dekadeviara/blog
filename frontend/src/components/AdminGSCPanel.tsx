@@ -160,7 +160,7 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
             onClick={() =>
               void runAction('test', '/api/admin/seo/gsc/test', 'Koneksi Google Search Console berhasil diverifikasi.')
             }
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${busyAction === 'test' ? 'animate-spin' : ''}`} />
             {busyAction === 'test' ? 'Menguji...' : 'Uji Koneksi'}

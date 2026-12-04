@@ -225,7 +225,7 @@ export const CreateArticleModal: React.FC<CreateArticleModalProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[#0C111D] hover:bg-[#1D2939] rounded-xl shadow-xs cursor-pointer transition-all disabled:opacity-50"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[#EA580C] hover:bg-[#C2410C] rounded-xl shadow-xs cursor-pointer transition-all disabled:opacity-50"
             >
               <Send className="w-4 h-4" />
               <span>{loading ? 'Menyimpan...' : 'Terbitkan Artikel'}</span>

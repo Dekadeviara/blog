@@ -31,7 +31,7 @@ export const ProductVideoEmbed: React.FC<ProductVideoEmbedProps> = ({
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-7 h-7 rounded-lg bg-[#0C111D] text-white flex items-center justify-center shrink-0">
+          <span className="w-7 h-7 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white flex items-center justify-center shrink-0">
             <PlayCircle className="w-4 h-4" />
           </span>
           <div className="min-w-0">
@@ -94,7 +94,7 @@ export const ProductVideoEmbed: React.FC<ProductVideoEmbedProps> = ({
             href={resolved.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold shrink-0"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shrink-0"
           >
             <PlayCircle className="w-3.5 h-3.5" />
             <span>Tonton Video</span>

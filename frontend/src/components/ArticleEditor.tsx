@@ -710,7 +710,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               type="button"
               disabled={submitting}
               onClick={() => void submitArticle('publish')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-blue-700 shadow-xs disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] shadow-xs disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               {submitting

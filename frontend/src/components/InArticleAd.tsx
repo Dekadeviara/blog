@@ -119,7 +119,7 @@ export const InArticleAd: React.FC<InArticleAdProps> = ({
             <span className="text-[11px] font-mono text-[#98A2B3] truncate">
               {ad.targetUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0C111D] group-hover:bg-[#1D2939] text-white text-xs font-semibold shrink-0 transition-colors">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#EA580C] group-hover:bg-[#C2410C] text-white text-xs font-semibold shrink-0 transition-colors">
               <span>{ad.ctaText || 'Kunjungi Penawaran'}</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </span>

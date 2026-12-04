@@ -246,7 +246,7 @@ export const SponsorAdManagerPanel: React.FC<SponsorAdManagerPanelProps> = ({
                   onClick={() => setStatusFilter(chip.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     statusFilter === chip.id
-                      ? 'bg-[#0C111D] text-white border-[#0C111D]'
+                      ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white border-[#0C111D]'
                       : 'bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F9FAFB]'
                   }`}
                 >
@@ -355,7 +355,7 @@ export const SponsorAdManagerPanel: React.FC<SponsorAdManagerPanelProps> = ({
                           onClick={() =>
                             handleUpdateAd(ad.id, { status: 'active', paymentStatus: 'paid' })
                           }
-                          className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Setujui &amp; Aktifkan</span>
@@ -545,7 +545,7 @@ export const SponsorAdManagerPanel: React.FC<SponsorAdManagerPanelProps> = ({
             <button
               type="submit"
               disabled={savingSettings}
-              className="min-h-[44px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="min-h-[44px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
               <span>

@@ -603,7 +603,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
         {/* Header */}
         <div className="px-4 sm:px-7 py-3.5 sm:py-4 bg-white border-b border-[#EAECF0] flex items-center justify-between gap-2.5 sm:gap-3 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#0C111D] text-white flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white flex items-center justify-center shrink-0">
               <Megaphone className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0 flex-1">
@@ -656,7 +656,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                   key={item.n}
                   className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-1 rounded-full font-semibold whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-[#0C111D] text-white'
+                      ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
                       : done
                         ? 'bg-white text-[#101828] border border-[#D0D5DD]'
                         : 'text-[#667085]'
@@ -710,7 +710,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                     }`}
                   >
                     {pkg.popular && (
-                      <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0C111D] text-white text-[10px] font-bold uppercase tracking-wider">
+                      <span className="absolute -top-2.5 right-4 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[10px] font-bold uppercase tracking-wider">
                         <Sparkles className="w-3 h-3" />
                         <span>Populer</span>
                       </span>
@@ -746,7 +746,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                     <div
                       className={`w-full py-2 rounded-xl text-center text-xs font-bold border transition-colors ${
                         isSelected
-                          ? 'bg-[#0C111D] text-white border-[#0C111D]'
+                          ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white border-[#0C111D]'
                           : 'bg-[#F9FAFB] text-[#344054] border-[#EAECF0]'
                       }`}
                     >
@@ -920,7 +920,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                               onClick={() => handleChooseArea(area.key)}
                               className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                                 active
-                                  ? 'bg-[#0C111D] text-white border-[#0C111D]'
+                                  ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white border-[#0C111D]'
                                   : 'bg-[#F9FAFB] text-[#101828] border-[#EAECF0] hover:border-[#D0D5DD]'
                               }`}
                             >
@@ -1091,7 +1091,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                         <span className="text-[10px] font-mono text-[#98A2B3] truncate">
                           {targetUrl || 'https://website.co.id'}
                         </span>
-                        <span className="px-2.5 py-1 rounded-full bg-[#0C111D] text-white text-[10px] font-semibold shrink-0">
+                        <span className="px-2.5 py-1 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[10px] font-semibold shrink-0">
                           Kunjungi Mitra
                         </span>
                       </div>
@@ -1127,7 +1127,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                           }}
                           className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border cursor-pointer transition-colors ${
                             imageUrl === preset.url
-                              ? 'bg-[#0C111D] text-white border-[#0C111D]'
+                              ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white border-[#0C111D]'
                               : 'bg-[#F9FAFB] text-[#344054] border-[#EAECF0] hover:bg-[#F2F4F7]'
                           }`}
                         >
@@ -1229,7 +1229,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                 <button
                   type="button"
                   onClick={handlePayWithMidtrans}
-                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-bold cursor-pointer transition-colors shadow-xs"
+                  className="w-full min-h-[46px] inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-bold cursor-pointer transition-colors shadow-xs"
                 >
                   <CreditCard className="w-4 h-4" />
                   <span>Lanjut Bayar via Midtrans (QRIS / Virtual Account)</span>
@@ -1267,7 +1267,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <span className="inline-block px-3 py-0.5 rounded-full bg-[#0C111D] text-white text-xs font-bold">
+                <span className="inline-block px-3 py-0.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold">
                   Pembayaran Lunas • Iklan Aktif Tayang
                 </span>
                 <h3 className="text-xl sm:text-2xl font-bold text-[#101828]">
@@ -1297,7 +1297,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                   <button
                     type="button"
                     onClick={copyReportLink}
-                    className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer shrink-0"
+                    className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer shrink-0"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     <span>{copiedLink ? 'Tersalin ✓' : 'Salin Link'}</span>
@@ -1316,7 +1316,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                     handleClose();
                     onOpenReport?.(tok);
                   }}
-                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-sm font-semibold cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer"
                 >
                   <BarChart3 className="w-4 h-4" />
                   <span>Buka Laporan Live Sekarang</span>
@@ -1353,7 +1353,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer"
                 >
                   <span>Lanjut Isi Materi Iklan</span>
                   <ArrowRight className="w-4 h-4 shrink-0" />
@@ -1373,7 +1373,7 @@ export const ApplyAdModal: React.FC<ApplyAdModalProps> = ({
                   type="submit"
                   form="apply-ad-form"
                   disabled={submitting || bannerUploading}
-                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[42px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer disabled:opacity-60"
                 >
                   <span className="sm:hidden">
                     {submitting ? 'Memproses...' : 'Lanjut Bayar'}

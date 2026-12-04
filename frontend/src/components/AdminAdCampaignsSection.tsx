@@ -239,7 +239,7 @@ export const AdminAdCampaignsSection: React.FC<AdminAdCampaignsSectionProps> = (
             onClick={() => setSubTab('queue')}
             className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
               subTab === 'queue'
-                ? 'bg-[#0C111D] text-white'
+                ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
                 : 'text-[#475467] hover:bg-[#F9FAFB]'
             }`}
           >
@@ -251,7 +251,7 @@ export const AdminAdCampaignsSection: React.FC<AdminAdCampaignsSectionProps> = (
             onClick={() => setSubTab('catalog')}
             className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
               subTab === 'catalog'
-                ? 'bg-[#0C111D] text-white'
+                ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
                 : 'text-[#475467] hover:bg-[#F9FAFB]'
             }`}
           >
@@ -263,7 +263,7 @@ export const AdminAdCampaignsSection: React.FC<AdminAdCampaignsSectionProps> = (
             onClick={() => setSubTab('audit')}
             className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
               subTab === 'audit'
-                ? 'bg-[#0C111D] text-white'
+                ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
                 : 'text-[#475467] hover:bg-[#F9FAFB]'
             }`}
           >
@@ -382,7 +382,7 @@ export const AdminAdCampaignsSection: React.FC<AdminAdCampaignsSectionProps> = (
                           setReviewTarget(c);
                           setReviewNote('');
                         }}
-                        className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer"
+                        className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
                       >
                         Review Materi
                       </button>
@@ -411,7 +411,7 @@ export const AdminAdCampaignsSection: React.FC<AdminAdCampaignsSectionProps> = (
                       <button
                         type="button"
                         onClick={() => void handleCampaignAction(c, 'extend')}
-                        className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#0C111D] text-white text-xs font-semibold cursor-pointer"
+                        className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
                       >
                         <Calendar className="w-3.5 h-3.5" />
                         <span>Perpanjang 14 Hari</span>
@@ -440,7 +440,7 @@ export const AdminAdCampaignsSection: React.FC<AdminAdCampaignsSectionProps> = (
               type="button"
               disabled={savingCatalog}
               onClick={() => void handleSaveCatalog()}
-              className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               {savingCatalog ? 'Menyimpan...' : 'Simpan Katalog'}
             </button>
@@ -714,7 +714,7 @@ export const AdminAdCampaignsSection: React.FC<AdminAdCampaignsSectionProps> = (
                 type="button"
                 disabled={reviewBusy}
                 onClick={() => void handleReview('approve')}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Setujui Materi</span>
