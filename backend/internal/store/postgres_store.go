@@ -53,14 +53,21 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v5"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v6"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
+		if err := ps.ensureReelsV2AndCleanupOnce(); err != nil {
+			return nil, fmt.Errorf("gagal migrasi reels v2: %w", err)
+		}
 		return ps, nil
 	}
 
 	if err := ps.migrate(); err != nil {
 		return nil, fmt.Errorf("gagal migrasi skema tabel: %w", err)
+	}
+
+	if err := ps.ensureReelsV2AndCleanupOnce(); err != nil {
+		return nil, fmt.Errorf("gagal migrasi reels v2: %w", err)
 	}
 
 	if err := ps.resetProductionSeedOnce(); err != nil {
@@ -167,6 +174,43 @@ func (ps *PostgresStore) cleanupPentestArtifactsOnce() error {
 		WHERE LOWER(email) IN ('pentest1796283159@example.com', 'pentest21796283908@example.com')
 	`)
 	return nil
+}
+
+func (ps *PostgresStore) ensureReelsV2AndCleanupOnce() error {
+	const migrationKey = "reels_v2_cleanup_20261204_v1"
+	var done int
+	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, migrationKey).Scan(&done); err == nil && done == 1 {
+		return nil
+	}
+
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS reel_saves (
+			reel_id VARCHAR(64) NOT NULL,
+			user_id VARCHAR(64) NOT NULL,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			PRIMARY KEY (reel_id, user_id)
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_reel_saves_user ON reel_saves(user_id, created_at DESC)`,
+		`ALTER TABLE reel_comments ADD COLUMN IF NOT EXISTS parent_id VARCHAR(64) NOT NULL DEFAULT ''`,
+		`CREATE TABLE IF NOT EXISTS reel_comment_likes (
+			comment_id VARCHAR(64) NOT NULL,
+			user_id VARCHAR(64) NOT NULL,
+			created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+			PRIMARY KEY (comment_id, user_id)
+		)`,
+		`DELETE FROM reel_comment_likes WHERE comment_id IN (SELECT id FROM reel_comments WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id'))`,
+		`DELETE FROM reel_comments WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id')`,
+		`DELETE FROM reel_likes WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id')`,
+		`DELETE FROM reel_saves WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id')`,
+		`DELETE FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id'`,
+	}
+	for _, stmt := range stmts {
+		if _, err := ps.db.Exec(stmt); err != nil {
+			return err
+		}
+	}
+	_, err := ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, migrationKey)
+	return err
 }
 
 func (ps *PostgresStore) migrate() error {
