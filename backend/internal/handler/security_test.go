@@ -651,4 +651,57 @@ func TestRBACCustomRolesAndSettingsPermission(t *testing.T) {
 	}
 }
 
+func TestProductVideoURLPersistenceAndSanitization(t *testing.T) {
+	h, st := newTestHandler(t)
+	pwHash, _ := auth.HashPassword("StrongPass1!")
+	author, err := st.CreateUser(model.User{
+		Name:         "Penulis Video",
+		Email:        "penulis-video@example.com",
+		PasswordHash: pwHash,
+		Role:         "penulis",
+		Status:       "active",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser failed: %v", err)
+	}
+	jwt, _ := auth.SignToken(author.ID, author.Email, author.Name, author.Role)
+
+	// Reject javascript: scheme in productVideoUrl
+	badPayload := `{"title":"Review Produk","summary":"Ringkas","category":"Product","content":"<p>Isi artikel produk</p>","productVideoUrl":"javascript:alert(1)"}`
+	badReq := httptest.NewRequest(http.MethodPost, "/api/articles", strings.NewReader(badPayload))
+	badReq.Header.Set("Authorization", "Bearer "+jwt)
+	badRR := httptest.NewRecorder()
+	h.CreateArticle(badRR, badReq)
+	if badRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for javascript: productVideoUrl, got %d (%s)", badRR.Code, badRR.Body.String())
+	}
+
+	// Accept valid YouTube URL and persist on create + read
+	goodPayload := `{"title":"Review Produk A","slug":"review-produk-a","summary":"Ringkas","category":"Product","content":"<p>Isi artikel produk</p>","productVideoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"}`
+	goodReq := httptest.NewRequest(http.MethodPost, "/api/articles", strings.NewReader(goodPayload))
+	goodReq.Header.Set("Authorization", "Bearer "+jwt)
+	goodRR := httptest.NewRecorder()
+	h.CreateArticle(goodRR, goodReq)
+	if goodRR.Code != http.StatusCreated {
+		t.Fatalf("expected 201 creating article with productVideoUrl, got %d (%s)", goodRR.Code, goodRR.Body.String())
+	}
+
+	getReq := httptest.NewRequest(http.MethodGet, "/api/articles/review-produk-a", nil)
+	getReq.SetPathValue("slug", "review-produk-a")
+	getRR := httptest.NewRecorder()
+	h.GetArticleBySlug(getRR, getReq)
+	if getRR.Code != http.StatusOK {
+		t.Fatalf("expected 200 getting article, got %d", getRR.Code)
+	}
+	var parsed struct {
+		Data model.Article `json:"data"`
+	}
+	if err := json.Unmarshal(getRR.Body.Bytes(), &parsed); err != nil {
+		t.Fatalf("unmarshal failed: %v", err)
+	}
+	if parsed.Data.ProductVideoURL != "https://www.youtube.com/watch?v=dQw4w9WgXcQ" {
+		t.Fatalf("expected productVideoUrl persisted, got %q", parsed.Data.ProductVideoURL)
+	}
+}
+
 

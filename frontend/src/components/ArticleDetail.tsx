@@ -9,6 +9,7 @@ import { CampaignAdSlot } from './CampaignAdSlot';
 import { MeteredPaywallModal } from './MeteredPaywallModal';
 import { SeriesNavigation } from './SeriesNavigation';
 import { PaidSeriesPaywall } from './PaidSeriesPaywall';
+import { ProductVideoEmbed } from './ProductVideoEmbed';
 import {
   isLikelyHTML,
   injectHeadingIDsAndExtractToC,
@@ -855,6 +856,10 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                 renderFormattedContent(article.content)
               )}
             </div>
+
+            {!article.isLocked && article.productVideoUrl && (
+              <ProductVideoEmbed url={article.productVideoUrl} title={article.title} />
+            )}
 
             {article.isLocked &&
               (article.lockedReason === 'paid' ? (

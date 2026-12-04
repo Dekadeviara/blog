@@ -65,6 +65,7 @@ export interface Article {
   coverImage: string;
   coverAlt?: string;
   coverCaption?: string;
+  productVideoUrl?: string;
   readTime: string;
   views: number;
   likes?: number;

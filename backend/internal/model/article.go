@@ -38,9 +38,10 @@ type Article struct {
 	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
 	ScheduledAt  *time.Time `json:"scheduledAt,omitempty"`
 	Version      int        `json:"version,omitempty"`
-	CoverAlt     string     `json:"coverAlt,omitempty"`
-	CoverCaption string     `json:"coverCaption,omitempty"`
-	SEO          *PostSEO   `json:"seo,omitempty"`
+	CoverAlt        string     `json:"coverAlt,omitempty"`
+	CoverCaption    string     `json:"coverCaption,omitempty"`
+	ProductVideoURL string     `json:"productVideoUrl,omitempty"`
+	SEO             *PostSEO   `json:"seo,omitempty"`
 }
 
 type SeriesPartSummary struct {

@@ -1154,6 +1154,7 @@ func (fs *FileStore) UpdateArticle(id string, article model.Article) (*model.Art
 			if article.CoverCaption != "" || article.CoverImage != "" {
 				fs.articles[i].CoverCaption = article.CoverCaption
 			}
+			fs.articles[i].ProductVideoURL = strings.TrimSpace(article.ProductVideoURL)
 			if article.ReadTime != "" {
 				fs.articles[i].ReadTime = article.ReadTime
 			}

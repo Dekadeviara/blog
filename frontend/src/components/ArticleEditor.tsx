@@ -15,12 +15,14 @@ import {
   SlidersHorizontal,
   ExternalLink,
   RefreshCw,
+  Video,
 } from 'lucide-react';
 import type { Article, PostRevision, PostSEO, TagItem, User } from '../types';
 import { ROLE_LABELS } from '../types';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 import { RichTextEditor } from './RichTextEditor';
 import { PostSEOPanel } from './PostSEOPanel';
+import { ProductVideoEmbed } from './ProductVideoEmbed';
 import { analyzePostSEO, ensureHTMLContent, stripHTML } from '../utils/seoAnalyzer';
 
 export const ARTICLE_CATEGORY_OPTIONS = [
@@ -123,6 +125,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const [coverImage, setCoverImage] = useState(initialArticle?.coverImage ?? '');
   const [coverAlt, setCoverAlt] = useState(initialArticle?.coverAlt ?? '');
   const [coverCaption, setCoverCaption] = useState(initialArticle?.coverCaption ?? '');
+  const [productVideoUrl, setProductVideoUrl] = useState(initialArticle?.productVideoUrl ?? '');
   const [tagsInput, setTagsInput] = useState((initialArticle?.tags || []).join(', '));
   const [content, setContent] = useState(initialArticle?.content ?? '');
   const [keyPoints, setKeyPoints] = useState((initialArticle?.keyPoints || []).join('\n'));
@@ -202,6 +205,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       setCoverImage(initialArticle.coverImage ?? '');
       setCoverAlt(initialArticle.coverAlt ?? '');
       setCoverCaption(initialArticle.coverCaption ?? '');
+      setProductVideoUrl(initialArticle.productVideoUrl ?? '');
       setTagsInput((initialArticle.tags || []).join(', '));
       setContent(initialArticle.content ?? '');
       setKeyPoints((initialArticle.keyPoints || []).join('\n'));
@@ -233,6 +237,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           }
           if (parsed.coverAlt) setCoverAlt(parsed.coverAlt);
           if (parsed.coverCaption) setCoverCaption(parsed.coverCaption);
+          if (parsed.productVideoUrl) setProductVideoUrl(parsed.productVideoUrl);
           if (parsed.tagsInput) setTagsInput(parsed.tagsInput);
           if (parsed.content) setContent(parsed.content);
           if (parsed.seo) setSeo(parsed.seo);
@@ -279,6 +284,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             coverImage,
             coverAlt,
             coverCaption,
+            productVideoUrl,
             tagsInput,
             content,
             seo,
@@ -438,6 +444,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             coverImage: isDraft ? coverImage.trim() : coverImage.trim() || DEFAULT_COVER_IMAGE,
             coverAlt: coverAlt.trim(),
             coverCaption: coverCaption.trim(),
+            productVideoUrl: productVideoUrl.trim(),
             tags: finalTags,
             status: nextStatus,
             scheduledAt: scheduledUTC,
@@ -485,6 +492,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           coverImage: isDraft ? coverImage.trim() : coverImage.trim() || DEFAULT_COVER_IMAGE,
           coverAlt: coverAlt.trim(),
           coverCaption: coverCaption.trim(),
+          productVideoUrl: productVideoUrl.trim(),
           readTime: autoReadTime,
           content,
           keyPoints: parsedKeyPoints,
@@ -1006,6 +1014,42 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 placeholder="Caption gambar sampul (opsional)"
                 className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
               />
+            </div>
+
+            {/* Video Produk (Di Bawah Teks Artikel) */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-800 inline-flex items-center gap-1.5">
+                  <Video className="w-3.5 h-3.5 text-slate-600" />
+                  Video Produk (Opsional)
+                </span>
+                {productVideoUrl.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setProductVideoUrl('')}
+                    className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    Hapus
+                  </button>
+                )}
+              </div>
+              <input
+                type="url"
+                value={productVideoUrl}
+                onChange={(e) => setProductVideoUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=... atau link video lainnya"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+              />
+              <p className="text-[11px] text-slate-500">
+                Mendukung YouTube, Shorts, Vimeo, TikTok, Google Drive, Loom, atau file MP4/WebM. Video tampil di bawah teks artikel.
+              </p>
+              {productVideoUrl.trim() && (
+                <ProductVideoEmbed
+                  url={productVideoUrl}
+                  title={title || 'Pratinjau Video Produk'}
+                  compact
+                />
+              )}
             </div>
 
             {/* Excerpt / Summary */}

@@ -359,6 +359,7 @@ func (ps *PostgresStore) migrate() error {
 	ALTER TABLE articles ADD COLUMN IF NOT EXISTS series_order INT NOT NULL DEFAULT 0;
 	ALTER TABLE articles ADD COLUMN IF NOT EXISTS is_paid BOOLEAN NOT NULL DEFAULT FALSE;
 	ALTER TABLE articles ADD COLUMN IF NOT EXISTS likes INT NOT NULL DEFAULT 0;
+	ALTER TABLE articles ADD COLUMN IF NOT EXISTS product_video_url TEXT NOT NULL DEFAULT '';
 	CREATE TABLE IF NOT EXISTS article_likes (
 		article_id VARCHAR(64) NOT NULL,
 		actor_key VARCHAR(120) NOT NULL,
@@ -1161,7 +1162,7 @@ func scanArticle(scanner interface{ Scan(...interface{}) error }) (*model.Articl
 		&a.Author.Name, &a.Author.Role, &a.Author.Avatar, &a.Author.Bio,
 		&a.CoverImage, &a.ReadTime, &a.Views, &a.Likes, &keyPointsJSON, &tagsJSON, &a.Featured,
 		&a.Status, &a.SubmittedBy, &a.ReviewNote, &a.SeriesSlug, &a.SeriesTitle, &a.SeriesOrder, &a.IsPaid, &a.PublishedAt,
-		&updatedAt, &scheduledAt, &a.Version, &a.CoverAlt, &a.CoverCaption, &seoJSON,
+		&updatedAt, &scheduledAt, &a.Version, &a.CoverAlt, &a.CoverCaption, &a.ProductVideoURL, &seoJSON,
 	)
 	if err != nil {
 		return nil, err
@@ -1194,7 +1195,7 @@ const articleSelectCols = `
 	author_name, author_role, author_avatar, author_bio,
 	cover_image, read_time, views, likes, key_points, tags, featured,
 	status, submitted_by, review_note, series_slug, series_title, series_order, is_paid, published_at,
-	updated_at, scheduled_at, COALESCE(version, 1), COALESCE(cover_alt, ''), COALESCE(cover_caption, ''), seo_json
+	updated_at, scheduled_at, COALESCE(version, 1), COALESCE(cover_alt, ''), COALESCE(cover_caption, ''), COALESCE(product_video_url, ''), seo_json
 `
 
 func (ps *PostgresStore) ListArticles(query, category string) ([]model.Article, error) {
@@ -1419,13 +1420,13 @@ func (ps *PostgresStore) CreateArticle(article model.Article) (*model.Article, e
 			author_name, author_role, author_avatar, author_bio,
 			cover_image, read_time, views, key_points, tags, featured,
 			status, submitted_by, review_note, series_slug, series_title, series_order, is_paid, published_at,
-			updated_at, scheduled_at, version, cover_alt, cover_caption, seo_json
+			updated_at, scheduled_at, version, cover_alt, cover_caption, product_video_url, seo_json
 		) VALUES (
 			$1, $2, $3, $4, $5, $6,
 			$7, $8, $9, $10,
 			$11, $12, $13, $14, $15, $16,
 			$17, $18, $19, $20, $21, $22, $23, $24,
-			$25, $26, $27, $28, $29, $30::jsonb
+			$25, $26, $27, $28, $29, $30, $31::jsonb
 		)
 	`
 
@@ -1435,7 +1436,7 @@ func (ps *PostgresStore) CreateArticle(article model.Article) (*model.Article, e
 		article.Author.Name, article.Author.Role, article.Author.Avatar, article.Author.Bio,
 		article.CoverImage, article.ReadTime, article.Views, string(keyPointsJSON), string(tagsJSON), article.Featured,
 		article.Status, article.SubmittedBy, article.ReviewNote, article.SeriesSlug, article.SeriesTitle, article.SeriesOrder, article.IsPaid, article.PublishedAt,
-		now, article.ScheduledAt, article.Version, article.CoverAlt, article.CoverCaption, seoJSON,
+		now, article.ScheduledAt, article.Version, article.CoverAlt, article.CoverCaption, article.ProductVideoURL, seoJSON,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("gagal insert artikel ke postgres: %w", err)
@@ -1614,13 +1615,14 @@ func (ps *PostgresStore) UpdateArticle(id string, article model.Article) (*model
 			scheduled_at = $16,
 			cover_alt = $17,
 			cover_caption = $18,
+			product_video_url = $20,
 			seo_json = COALESCE($19::jsonb, seo_json),
 			version = COALESCE(version, 1) + 1,
 			updated_at = NOW()
 		WHERE id = $1 OR slug = $1
 		RETURNING ` + articleSelectCols + `
 	`
-	row := ps.db.QueryRow(query, id, article.Title, article.Summary, article.Content, article.Category, article.CoverImage, article.ReadTime, string(tagsJSON), article.Featured, article.Status, seriesSlug, seriesTitle, seriesOrder, article.IsPaid, cleanSlug, article.ScheduledAt, article.CoverAlt, article.CoverCaption, seoJSON)
+	row := ps.db.QueryRow(query, id, article.Title, article.Summary, article.Content, article.Category, article.CoverImage, article.ReadTime, string(tagsJSON), article.Featured, article.Status, seriesSlug, seriesTitle, seriesOrder, article.IsPaid, cleanSlug, article.ScheduledAt, article.CoverAlt, article.CoverCaption, seoJSON, article.ProductVideoURL)
 	a, err := scanArticle(row)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

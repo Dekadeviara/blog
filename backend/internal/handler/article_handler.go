@@ -130,6 +130,7 @@ func prepareArticleForViewer(
 		art.IsLocked = true
 		art.LockedReason = "paid"
 		art.KeyPoints = nil
+		art.ProductVideoURL = ""
 		if listOrProfileMode {
 			art.Content = ""
 		} else {
@@ -139,6 +140,7 @@ func prepareArticleForViewer(
 		art.IsLocked = true
 		art.LockedReason = "quota"
 		art.KeyPoints = nil
+		art.ProductVideoURL = ""
 		if listOrProfileMode {
 			art.Content = ""
 		} else {
@@ -422,6 +424,12 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL gambar sampul tidak valid"})
 		return
 	}
+	if cleanVideo, ok := sanitizePublicLinkURL(payload.ProductVideoURL); ok {
+		payload.ProductVideoURL = cleanVideo
+	} else {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL video produk harus diawali http:// atau https://"})
+		return
+	}
 	if cleanAv, ok := sanitizeImageAssetURL(payload.Author.Avatar); ok {
 		payload.Author.Avatar = cleanAv
 	} else {
@@ -543,6 +551,12 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 		payload.CoverImage = cleanCover
 	} else {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL gambar sampul tidak valid"})
+		return
+	}
+	if cleanVideo, ok := sanitizePublicLinkURL(payload.ProductVideoURL); ok {
+		payload.ProductVideoURL = cleanVideo
+	} else {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL video produk harus diawali http:// atau https://"})
 		return
 	}
 	if cleanAv, ok := sanitizeImageAssetURL(payload.Author.Avatar); ok {
