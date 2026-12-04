@@ -11,11 +11,14 @@ import {
   Home,
   LayoutDashboard,
   MessageCircle,
+  Play,
   Plus,
   Search,
   Send,
   Trash2,
   User as UserIcon,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type { Article, Category, Reel, ReelComment, User } from '../types';
@@ -60,6 +63,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
   const savedStorageKey = `sardeka_saved_reels_${currentUser?.id || 'guest'}`;
   const [savedReelIds, setSavedReelIds] = useState<string[]>(() => {
     try {
@@ -155,6 +163,9 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const activeReel = reels[activeIndex] || null;
 
   useEffect(() => {
+    setVideoProgress(0);
+    setVideoDuration(0);
+    setIsPlaying(true);
     if (!activeReel) return;
     if (!viewedIdsRef.current.has(activeReel.id)) {
       viewedIdsRef.current.add(activeReel.id);
@@ -747,11 +758,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       )}
 
       {/* Main Content */}
-      <main
-        className={`flex-1 min-w-0 w-full px-3 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 lg:gap-6 lg:h-screen lg:overflow-hidden transition-[padding] duration-200 ${
-          commentsOpen ? 'lg:pr-20' : ''
-        }`}
-      >
+      <main className="flex-1 min-w-0 w-full px-3 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 lg:gap-6 lg:h-screen lg:overflow-hidden">
         {loading ? (
           <div className="w-full max-w-[360px] aspect-[9/16] rounded-3xl bg-[#EAECF0] animate-pulse flex items-center justify-center text-xs font-medium text-[#667085]">
             Memuat Reels...
@@ -804,7 +811,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                         alt={activeReel.authorName}
                         className="w-8 h-8 rounded-full object-cover ring-1 ring-[#EAECF0] shrink-0"
                       />
-                      <span className="text-[13px] font-bold text-[#101828] leading-tight flex items-center gap-1 truncate group-hover:underline">
+                      <span className="text-[13px] font-semibold text-[#101828] leading-tight flex items-center gap-1 truncate group-hover:underline">
                         <span className="truncate">{activeReel.authorName}</span>
                         <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
                       </span>
@@ -826,12 +833,9 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <h2 className="text-[13px] font-semibold text-[#101828] leading-snug">
-                      {activeReel.title}
-                    </h2>
-                    {activeReel.caption && (
-                      <p className="text-[12.5px] text-[#475467] leading-[1.5] line-clamp-3 whitespace-pre-line">
-                        {activeReel.caption}
+                    {(activeReel.caption || activeReel.title) && (
+                      <p className="text-[13px] font-normal text-[#344054] leading-[1.5] line-clamp-3 whitespace-pre-line">
+                        {activeReel.caption || activeReel.title}
                       </p>
                     )}
                     {activeReel.articleSlug && (
@@ -864,15 +868,89 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     allowFullScreen
                   />
                 ) : resolvedVideo?.kind === 'video' ? (
-                  <video
-                    key={activeReel.id}
-                    src={resolvedVideo.embedUrl}
-                    controls
-                    autoPlay
-                    loop
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
+                  <div
+                    className="relative w-full h-full cursor-pointer select-none group/player"
+                    onClick={() => {
+                      const el = videoRef.current;
+                      if (!el) return;
+                      if (el.paused) {
+                        void el.play();
+                      } else {
+                        el.pause();
+                      }
+                    }}
+                  >
+                    <video
+                      ref={videoRef}
+                      key={activeReel.id}
+                      src={resolvedVideo.embedUrl}
+                      autoPlay
+                      loop
+                      muted={isMuted}
+                      playsInline
+                      onPlay={() => setIsPlaying(true)}
+                      onPause={() => setIsPlaying(false)}
+                      onLoadedMetadata={(e) => {
+                        const dur = e.currentTarget.duration;
+                        if (Number.isFinite(dur) && dur > 0) setVideoDuration(dur);
+                      }}
+                      onTimeUpdate={(e) => {
+                        const el = e.currentTarget;
+                        const dur = el.duration || videoDuration;
+                        if (dur > 0) {
+                          setVideoProgress(Math.min(100, Math.max(0, (el.currentTime / dur) * 100)));
+                        }
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+
+                    {/* Center Play button when paused (ala TikTok / IG Reels) */}
+                    {!isPlaying && (
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <div className="w-16 h-16 rounded-full bg-black/45 backdrop-blur-xs text-white flex items-center justify-center shadow-lg">
+                          <Play className="w-7 h-7 fill-current ml-0.5" />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Top-right mute/unmute toggle */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsMuted((m) => !m);
+                      }}
+                      aria-label={isMuted ? 'Nyalakan suara' : 'Bisukan suara'}
+                      title={isMuted ? 'Nyalakan suara' : 'Bisukan suara'}
+                      className="absolute top-3 right-3 z-20 w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 text-white flex items-center justify-center backdrop-blur-xs transition-colors cursor-pointer"
+                    >
+                      {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                    </button>
+
+                    {/* Thin bottom progress line */}
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const el = videoRef.current;
+                        if (!el) return;
+                        const dur = el.duration || videoDuration;
+                        if (!dur || !Number.isFinite(dur)) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+                        el.currentTime = ratio * dur;
+                        setVideoProgress(ratio * 100);
+                      }}
+                      className="absolute inset-x-0 bottom-0 z-20 pt-3 cursor-pointer group/seek"
+                      aria-label="Progress video"
+                    >
+                      <div className="h-[3px] group-hover/seek:h-[5px] w-full bg-white/30 transition-all overflow-hidden">
+                        <div
+                          className="h-full bg-white transition-[width] duration-75"
+                          style={{ width: `${videoProgress}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
                 ) : (
                   <div className="p-6 text-center space-y-3">
                     <p className="text-xs text-slate-300">Video tidak dapat diputar langsung.</p>
@@ -1005,30 +1083,6 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </div>
               </div>
 
-              {/* Desktop Far-Right Up/Down Scroll Buttons */}
-              <div className="hidden lg:flex flex-col gap-2.5 fixed right-5 top-1/2 -translate-y-1/2 z-20">
-                <button
-                  type="button"
-                  disabled={activeIndex <= 0}
-                  onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-                  className="w-10 h-10 rounded-full border border-[#101828] bg-[#101828]/85 hover:bg-[#101828] text-white disabled:bg-[#E4E7EC] disabled:text-[#667085] disabled:border-[#D0D5DD] disabled:opacity-85 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-md transition-colors cursor-pointer"
-                  title="Reels sebelumnya"
-                  aria-label="Reels sebelumnya"
-                >
-                  <ChevronUp className="w-5 h-5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={activeIndex >= reels.length - 1}
-                  onClick={() => setActiveIndex((i) => Math.min(reels.length - 1, i + 1))}
-                  className="w-10 h-10 rounded-full border border-[#101828] bg-[#101828]/85 hover:bg-[#101828] text-white disabled:bg-[#E4E7EC] disabled:text-[#667085] disabled:border-[#D0D5DD] disabled:opacity-85 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-md transition-colors cursor-pointer"
-                  title="Reels berikutnya"
-                  aria-label="Reels berikutnya"
-                >
-                  <ChevronDown className="w-5 h-5" />
-                </button>
-              </div>
-
               {/* Mobile/Tablet Creator + Caption below video when comments closed */}
               {!commentsOpen && (
                 <div className="lg:hidden w-full max-w-[340px] sm:max-w-[380px] px-1 pt-1 space-y-1.5">
@@ -1050,7 +1104,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                         alt={activeReel.authorName}
                         className="w-8 h-8 rounded-full object-cover ring-1 ring-[#EAECF0] shrink-0"
                       />
-                      <span className="text-[13px] font-bold text-[#101828] leading-tight flex items-center gap-1 truncate group-hover:underline">
+                      <span className="text-[13px] font-semibold text-[#101828] leading-tight flex items-center gap-1 truncate group-hover:underline">
                         <span className="truncate">{activeReel.authorName}</span>
                         <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
                       </span>
@@ -1070,16 +1124,43 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       </button>
                     )}
                   </div>
-                  <div className="text-[13px] font-semibold text-[#101828] leading-snug">
-                    {activeReel.title}
-                  </div>
-                  {activeReel.caption && (
-                    <p className="text-[12.5px] text-[#475467] leading-[1.5] line-clamp-3 whitespace-pre-line">
-                      {activeReel.caption}
+                  {(activeReel.caption || activeReel.title) && (
+                    <p className="text-[13px] font-normal text-[#344054] leading-[1.5] line-clamp-3 whitespace-pre-line">
+                      {activeReel.caption || activeReel.title}
                     </p>
                   )}
                 </div>
               )}
+            </div>
+
+            {/* Desktop Up/Down Scroll Buttons (far-right when closed, left of comments when open) */}
+            <div
+              className={
+                commentsOpen
+                  ? 'hidden lg:flex flex-col justify-center gap-2.5 shrink-0'
+                  : 'hidden lg:flex flex-col gap-2.5 fixed right-5 top-1/2 -translate-y-1/2 z-20'
+              }
+            >
+              <button
+                type="button"
+                disabled={activeIndex <= 0}
+                onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+                className="w-10 h-10 rounded-full border border-[#101828] bg-[#101828]/85 hover:bg-[#101828] text-white disabled:bg-[#E4E7EC] disabled:text-[#667085] disabled:border-[#D0D5DD] disabled:opacity-85 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-md transition-colors cursor-pointer"
+                title="Reels sebelumnya"
+                aria-label="Reels sebelumnya"
+              >
+                <ChevronUp className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                disabled={activeIndex >= reels.length - 1}
+                onClick={() => setActiveIndex((i) => Math.min(reels.length - 1, i + 1))}
+                className="w-10 h-10 rounded-full border border-[#101828] bg-[#101828]/85 hover:bg-[#101828] text-white disabled:bg-[#E4E7EC] disabled:text-[#667085] disabled:border-[#D0D5DD] disabled:opacity-85 disabled:shadow-none disabled:cursor-not-allowed flex items-center justify-center shadow-md transition-colors cursor-pointer"
+                title="Reels berikutnya"
+                aria-label="Reels berikutnya"
+              >
+                <ChevronDown className="w-5 h-5" />
+              </button>
             </div>
 
             {/* Right Column: Slide-in Comments & Caption Drawer (hanya muncul saat Komen dibuka) */}
@@ -1124,7 +1205,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                         alt={activeReel.authorName}
                         className="w-7 h-7 rounded-full object-cover border border-[#EAECF0] shrink-0"
                       />
-                      <span className="text-xs font-bold text-[#101828] flex items-center gap-1 truncate group-hover:underline">
+                      <span className="text-xs font-semibold text-[#101828] flex items-center gap-1 truncate group-hover:underline">
                         <span className="truncate">{activeReel.authorName}</span>
                         <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
                       </span>
@@ -1133,12 +1214,9 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       {activeReel.category}
                     </span>
                   </div>
-                  <div className="text-xs font-bold text-[#101828] leading-snug">
-                    {activeReel.title}
-                  </div>
-                  {activeReel.caption && (
-                    <p className="text-xs text-[#475467] leading-relaxed whitespace-pre-line">
-                      {activeReel.caption}
+                  {(activeReel.caption || activeReel.title) && (
+                    <p className="text-xs font-normal text-[#475467] leading-relaxed whitespace-pre-line">
+                      {activeReel.caption || activeReel.title}
                     </p>
                   )}
                   {activeReel.articleSlug && (
