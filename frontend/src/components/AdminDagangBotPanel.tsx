@@ -870,7 +870,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                   </span>
                 )}
                 {t.id === 'upload' && parsedJsonPreview.items.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-blue-50 text-[#0044ff]">
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-blue-50 text-[#EA580C]">
                     {parsedJsonPreview.items.length}
                   </span>
                 )}
@@ -3210,7 +3210,7 @@ Format output sebagai tabel markdown:
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0044ff] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#EA580C] flex items-center justify-center shrink-0">
                   <Bot className="w-5 h-5" />
                 </div>
                 <div>
@@ -3244,7 +3244,7 @@ Format output sebagai tabel markdown:
                         setConfig((prev) => ({ ...prev, dagangBotApiKey: e.target.value }))
                       }
                       placeholder="Tempel API Key dari dashboard DagangRank..."
-                      className="w-full min-h-[42px] pl-3.5 pr-10 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
+                      className="w-full min-h-[42px] pl-3.5 pr-10 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
                     />
                     <button
                       type="button"
@@ -3282,7 +3282,7 @@ Format output sebagai tabel markdown:
                     setConfig((prev) => ({ ...prev, dagangBotEndpointUrl: e.target.value }))
                   }
                   placeholder="https://api.dagangbot.com/..."
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
                 />
               </div>
             </div>
@@ -3299,7 +3299,7 @@ Format output sebagai tabel markdown:
                     setConfig((prev) => ({ ...prev, defaultAuthorName: e.target.value }))
                   }
                   placeholder="DagangRank AI"
-                  className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#0044ff] focus:bg-white rounded-xl outline-none"
+                  className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
                 />
               </div>
 
@@ -3334,7 +3334,7 @@ Format output sebagai tabel markdown:
                       defaultStatus: e.target.checked ? prev.defaultStatus : 'draft',
                     }))
                   }
-                  className="rounded border-slate-300 text-[#0044ff]"
+                  className="rounded border-slate-300 text-[#EA580C]"
                 />
                 <span>Izinkan Auto-Publish</span>
               </label>
@@ -3442,7 +3442,7 @@ Format output sebagai tabel markdown:
                 type="button"
                 disabled={generating}
                 onClick={() => void handleGenerateToken()}
-                className="min-h-[42px] px-4 rounded-xl bg-[#0044ff] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="min-h-[42px] px-4 rounded-xl bg-[#EA580C] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
                 {config.blogApiToken ? 'Regenerate Token' : 'Generate Token Baru'}

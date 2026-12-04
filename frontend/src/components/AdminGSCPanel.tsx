@@ -145,7 +145,7 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
       <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#0044ff] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#EA580C] flex items-center justify-center">
               <PlugZap className="w-4 h-4" />
             </div>
             <div>
@@ -250,7 +250,7 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
               href="/sitemap.xml"
               target="_blank"
               rel="noreferrer"
-              className="mt-1 inline-flex items-center gap-1 font-mono font-bold text-[#0044ff] hover:underline truncate max-w-full"
+              className="mt-1 inline-flex items-center gap-1 font-mono font-bold text-[#EA580C] hover:underline truncate max-w-full"
             >
               /sitemap.xml
               <ExternalLink className="w-3 h-3 shrink-0" />
@@ -325,7 +325,7 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
               onClick={() =>
                 void runAction('submit', '/api/admin/seo/gsc/submit', 'Sitemap berhasil dikirim ke Google Search Console.')
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0044ff] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
               {busyAction === 'submit' ? 'Mengirim...' : 'Kirim ke Google'}

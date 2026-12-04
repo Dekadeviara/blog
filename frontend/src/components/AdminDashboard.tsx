@@ -1793,7 +1793,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           : undefined
                       }
                       className={`w-full min-h-[42px] flex items-center justify-between px-2.5 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer ${isActive
-                        ? 'bg-[#101828] text-white shadow-xs'
+                        ? 'bg-[#EA580C] text-white shadow-xs'
                         : 'text-[#475467] hover:text-[#101828] hover:bg-[#F2F4F7]'
                         }`}
                     >
@@ -1996,7 +1996,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={openCreateUserModal}
-                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tambah Akun</span>
@@ -2007,7 +2007,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={openCreateArticleEditor}
-                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tulis Artikel</span>
@@ -2018,7 +2018,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => openCreateSeriesPartEditor()}
-                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Buat Chapter Series</span>

@@ -68,7 +68,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         openOnClick: false,
         HTMLAttributes: {
           rel: 'noopener noreferrer',
-          class: 'text-[#0044ff] underline underline-offset-2',
+          class: 'text-[#EA580C] underline underline-offset-2',
         },
       }),
       Image.configure({
@@ -408,7 +408,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 transition-colors"
           title="Sisipkan Gambar dari Pustaka Media"
         >
-          <ImageIcon className="w-3.5 h-3.5 text-[#0044ff]" />
+          <ImageIcon className="w-3.5 h-3.5 text-[#EA580C]" />
           Media
         </button>
 
@@ -442,12 +442,12 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             placeholder="https://contoh.com atau /slug-artikel/"
-            className="flex-1 min-w-[220px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0044ff]"
+            className="flex-1 min-w-[220px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#EA580C]"
           />
           <button
             type="button"
             onClick={applyLink}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0044ff] text-white text-xs font-semibold hover:bg-blue-700"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#EA580C] text-white text-xs font-semibold hover:bg-blue-700"
           >
             <Check className="w-3.5 h-3.5" />
             Terapkan
@@ -467,7 +467,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           className={`px-4 py-2 border-b text-xs font-medium ${
             mediaError && !showMediaModal
               ? 'bg-red-50 border-red-200 text-red-700'
-              : 'bg-blue-50 border-blue-100 text-[#0044ff]'
+              : 'bg-blue-50 border-blue-100 text-[#EA580C]'
           }`}
         >
           {mediaError && !showMediaModal ? mediaError : inlineUploadMsg}
@@ -504,7 +504,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     value={mediaSearch}
                     onChange={(e) => setMediaSearch(e.target.value)}
                     placeholder="Cari nama file atau alt text..."
-                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 <input
@@ -553,7 +553,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                         }}
                         className={`group text-left rounded-xl border overflow-hidden transition-all ${
                           isSelected
-                            ? 'border-[#0044ff] ring-2 ring-blue-100'
+                            ? 'border-[#EA580C] ring-2 ring-blue-100'
                             : 'border-slate-200 hover:border-slate-300'
                         }`}
                       >
@@ -581,7 +581,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     value={selectedUrl}
                     onChange={(e) => setSelectedUrl(e.target.value)}
                     placeholder="https://... atau /uploads/..."
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 <div>
@@ -593,7 +593,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     value={altText}
                     onChange={(e) => setAltText(e.target.value)}
                     placeholder="Jelaskan isi gambar secara singkat"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
                 <div>
@@ -603,7 +603,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
                     placeholder="Keterangan di bawah gambar"
-                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                   />
                 </div>
               </div>
@@ -621,7 +621,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
                 type="button"
                 disabled={!selectedUrl.trim()}
                 onClick={insertImageToEditor}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0044ff] text-white hover:bg-blue-700 disabled:opacity-40"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#EA580C] text-white hover:bg-blue-700 disabled:opacity-40"
               >
                 Sisipkan ke Artikel
               </button>

@@ -134,7 +134,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
               onClick={() => setActiveTab(tab.id as typeof activeTab)}
               className={`inline-flex items-center gap-1.5 px-4 py-3 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
                 active
-                  ? 'border-[#0044ff] text-[#0044ff]'
+                  ? 'border-[#EA580C] text-[#EA580C]'
                   : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
@@ -159,7 +159,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
                   value={seo.focusKeyphrase || ''}
                   onChange={(e) => patchSEO({ focusKeyphrase: e.target.value })}
                   placeholder="mis. arsitektur microservices go"
-                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div>
@@ -171,7 +171,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
                   value={seo.seoTitle || ''}
                   onChange={(e) => patchSEO({ seoTitle: e.target.value })}
                   placeholder={title || 'Kosongkan untuk memakai judul artikel'}
-                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div className="md:col-span-2">
@@ -183,7 +183,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
                   value={seo.metaDescription || ''}
                   onChange={(e) => patchSEO({ metaDescription: e.target.value })}
                   placeholder={summary || 'Ringkasan singkat yang tampil di hasil Google (120–160 karakter)'}
-                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
             </div>
@@ -233,7 +233,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
                   value={seo.canonicalUrl || ''}
                   onChange={(e) => patchSEO({ canonicalUrl: e.target.value })}
                   placeholder={previewUrl}
-                  className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                  className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div className="flex items-end">
@@ -242,7 +242,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
                     type="checkbox"
                     checked={Boolean(seo.noIndex)}
                     onChange={(e) => patchSEO({ noIndex: e.target.checked })}
-                    className="rounded border-slate-300 text-[#0044ff] focus:ring-[#0044ff]"
+                    className="rounded border-slate-300 text-[#EA580C] focus:ring-[#EA580C]"
                   />
                   <span className="text-xs font-medium text-slate-700">
                     Sembunyikan dari mesin pencari (noindex &amp; kecualikan dari sitemap)
@@ -301,7 +301,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
               <select
                 value={seo.schemaType || 'BlogPosting'}
                 onChange={(e) => patchSEO({ schemaType: e.target.value })}
-                className="w-full sm:w-72 px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#0044ff]"
+                className="w-full sm:w-72 px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-[#EA580C]"
               >
                 <option value="BlogPosting">BlogPosting (Default Artikel Blog)</option>
                 <option value="Article">Article (Berita / Opini Umum)</option>
@@ -334,7 +334,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
                   value={seo.ogTitle || ''}
                   onChange={(e) => patchSEO({ ogTitle: e.target.value })}
                   placeholder={seo.seoTitle || title || 'Sama dengan judul SEO'}
-                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div>
@@ -344,7 +344,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
                   value={seo.ogImage || ''}
                   onChange={(e) => patchSEO({ ogImage: e.target.value })}
                   placeholder={coverImage || 'Kosongkan untuk memakai gambar sampul'}
-                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
               <div className="md:col-span-2">
@@ -354,7 +354,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
                   value={seo.ogDescription || ''}
                   onChange={(e) => patchSEO({ ogDescription: e.target.value })}
                   placeholder={seo.metaDescription || summary || 'Deskripsi saat link dibagikan ke WhatsApp, Facebook, X'}
-                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#0044ff]"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
                 />
               </div>
             </div>

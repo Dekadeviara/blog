@@ -804,7 +804,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                   <button
                     type="button"
                     onClick={() => setTocOpen((v) => !v)}
-                    className="text-xs font-semibold text-[#0044ff] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer"
                   >
                     {tocOpen ? 'Sembunyikan' : 'Tampilkan'}
                   </button>
@@ -815,7 +815,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                       <li key={h.id} className={h.level === 3 ? 'pl-4 text-xs' : 'font-medium'}>
                         <a
                           href={`#${h.id}`}
-                          className="text-[#344054] hover:text-[#0044ff] transition-colors"
+                          className="text-[#344054] hover:text-[#EA580C] transition-colors"
                         >
                           {h.text}
                         </a>
@@ -847,7 +847,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
             <div className="article-body break-words">
               {isLikelyHTML(article.content) ? (
                 <div
-                  className="space-y-4 text-[#344054] text-base sm:text-[17px] leading-[1.75] [&_h2]:text-xl [&_h2]:sm:text-2xl [&_h2]:font-bold [&_h2]:text-[#101828] [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:scroll-mt-24 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-[#101828] [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:scroll-mt-24 [&_p]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-1.5 [&_blockquote]:border-l-4 [&_blockquote]:border-[#0044ff] [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-[#475467] [&_a]:text-[#0044ff] [&_a]:underline [&_img]:rounded-2xl [&_img]:my-5 [&_img]:border [&_img]:border-[#EAECF0] [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:p-4 [&_pre]:rounded-xl [&_pre]:overflow-x-auto"
+                  className="space-y-4 text-[#344054] text-base sm:text-[17px] leading-[1.75] [&_h2]:text-xl [&_h2]:sm:text-2xl [&_h2]:font-bold [&_h2]:text-[#101828] [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:scroll-mt-24 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-[#101828] [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:scroll-mt-24 [&_p]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-1.5 [&_blockquote]:border-l-4 [&_blockquote]:border-[#EA580C] [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-[#475467] [&_a]:text-[#EA580C] [&_a]:underline [&_img]:rounded-2xl [&_img]:my-5 [&_img]:border [&_img]:border-[#EAECF0] [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:p-4 [&_pre]:rounded-xl [&_pre]:overflow-x-auto"
                   dangerouslySetInnerHTML={{
                     __html: sanitizeHTMLContent(tocData.html),
                   }}

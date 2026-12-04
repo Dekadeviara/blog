@@ -364,7 +364,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
                 aria-checked={videoFolderEnabled}
                 onClick={() => setVideoFolderEnabled((v) => !v)}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                  videoFolderEnabled ? 'bg-[#0044ff]' : 'bg-[#D0D5DD]'
+                  videoFolderEnabled ? 'bg-[#EA580C]' : 'bg-[#D0D5DD]'
                 }`}
               >
                 <span
@@ -389,7 +389,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
                       step={0.1}
                       value={videoMaxSizeMB}
                       onChange={(e) => setVideoMaxSizeMB(e.target.value)}
-                      className="w-20 px-2.5 py-1.5 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#101828] text-right focus:outline-none focus:border-[#0044ff]"
+                      className="w-20 px-2.5 py-1.5 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#101828] text-right focus:outline-none focus:border-[#EA580C]"
                     />
                     <span className="text-xs font-medium text-[#667085]">MB</span>
                   </div>
@@ -402,7 +402,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
                       onClick={() => setVideoMaxSizeMB(String(preset))}
                       className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition ${
                         Number(videoMaxSizeMB) === preset
-                          ? 'bg-[#0044ff] text-white border-[#0044ff]'
+                          ? 'bg-[#EA580C] text-white border-[#EA580C]'
                           : 'bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]'
                       }`}
                     >

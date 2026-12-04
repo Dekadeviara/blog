@@ -633,7 +633,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate(`/u/${encodeURIComponent(currentUser.username || currentUser.id)}`)}
-                  className="text-xs font-semibold text-[#0044ff] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer"
                 >
                   Lihat Profil Publik →
                 </button>

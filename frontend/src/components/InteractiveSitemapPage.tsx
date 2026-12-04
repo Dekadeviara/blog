@@ -114,7 +114,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
       {/* Header & Search */}
       <div className="rounded-3xl border border-[#EAECF0] bg-white p-6 sm:p-8 space-y-5">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#0044ff] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#EA580C] flex items-center justify-center shrink-0">
             <FolderTree className="w-5 h-5" />
           </div>
           <div>
@@ -134,7 +134,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari judul artikel, kategori, atau penulis..."
-            className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl focus:outline-none focus:border-[#0044ff] focus:bg-white"
+            className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl focus:outline-none focus:border-[#EA580C] focus:bg-white"
           />
         </div>
       </div>
@@ -144,7 +144,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
         {/* Halaman Utama & Perusahaan */}
         <section className="rounded-2xl border border-[#EAECF0] bg-white p-5 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#101828]">
-            <FileText className="w-4 h-4 text-[#0044ff]" />
+            <FileText className="w-4 h-4 text-[#EA580C]" />
             Halaman Utama &amp; Perusahaan
           </div>
           <ul className="space-y-2 text-sm text-[#344054]">
@@ -152,7 +152,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
               <button
                 type="button"
                 onClick={onBack}
-                className="hover:text-[#0044ff] hover:underline font-medium cursor-pointer text-left"
+                className="hover:text-[#EA580C] hover:underline font-medium cursor-pointer text-left"
               >
                 Beranda Utama
               </button>
@@ -162,7 +162,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate(`/halaman/${slug}`)}
-                  className="hover:text-[#0044ff] hover:underline font-medium cursor-pointer text-left"
+                  className="hover:text-[#EA580C] hover:underline font-medium cursor-pointer text-left"
                 >
                   {pageTitle(slug)}
                 </button>
@@ -174,7 +174,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
         {/* Legal & Kebijakan */}
         <section className="rounded-2xl border border-[#EAECF0] bg-white p-5 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#101828]">
-            <Scale className="w-4 h-4 text-[#0044ff]" />
+            <Scale className="w-4 h-4 text-[#EA580C]" />
             Kebijakan &amp; Legal
           </div>
           <ul className="space-y-2 text-sm text-[#344054]">
@@ -183,7 +183,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate(`/halaman/${slug}`)}
-                  className="hover:text-[#0044ff] hover:underline font-medium cursor-pointer text-left"
+                  className="hover:text-[#EA580C] hover:underline font-medium cursor-pointer text-left"
                 >
                   {pageTitle(slug)}
                 </button>
@@ -195,7 +195,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
         {/* Profil Penulis */}
         <section className="rounded-2xl border border-[#EAECF0] bg-white p-5 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#101828]">
-            <User className="w-4 h-4 text-[#0044ff]" />
+            <User className="w-4 h-4 text-[#EA580C]" />
             Profil Penulis ({authors.length})
           </div>
           <ul className="space-y-2 text-sm text-[#344054] max-h-48 overflow-y-auto pr-1">
@@ -204,7 +204,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectAuthor(au.ident)}
-                  className="hover:text-[#0044ff] hover:underline font-medium truncate cursor-pointer text-left"
+                  className="hover:text-[#EA580C] hover:underline font-medium truncate cursor-pointer text-left"
                 >
                   {au.name}
                 </button>
@@ -219,7 +219,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
       <section className="rounded-2xl border border-[#EAECF0] bg-white p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-[#101828]">
-            <BookOpen className="w-4 h-4 text-[#0044ff]" />
+            <BookOpen className="w-4 h-4 text-[#EA580C]" />
             Artikel Berdasarkan Kategori ({filteredArticles.length})
           </div>
           <span className="text-xs text-[#667085]">
@@ -236,7 +236,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectCategory(catName)}
-                  className="text-sm font-bold text-[#101828] hover:text-[#0044ff] cursor-pointer"
+                  className="text-sm font-bold text-[#101828] hover:text-[#EA580C] cursor-pointer"
                 >
                   {catName} ({catArticles.length})
                 </button>
@@ -251,7 +251,7 @@ export const InteractiveSitemapPage: React.FC<InteractiveSitemapPageProps> = ({
                             onSelectArticle(art.slug);
                           }
                         }}
-                        className="hover:text-[#0044ff] hover:underline block truncate"
+                        className="hover:text-[#EA580C] hover:underline block truncate"
                       >
                         • {art.title}
                       </a>
