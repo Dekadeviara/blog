@@ -94,7 +94,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
   return (
     <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
       {/* Header + Overall Indicators */}
-      <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900">Panel SEO & Keterbacaan</h3>
           <p className="text-xs text-slate-500">
@@ -146,7 +146,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
       </div>
 
       {/* Tab Body */}
-      <div className="p-5 space-y-5">
+      <div className="p-4 sm:p-5 space-y-5">
         {activeTab === 'seo' && (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -190,7 +190,7 @@ export const PostSEOPanel: React.FC<PostSEOPanelProps> = ({
 
             {/* Google Snippet Preview */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-slate-700">Pratinjau Cuplikan Google</span>
                 <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
                   <button

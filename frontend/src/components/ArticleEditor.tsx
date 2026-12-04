@@ -443,6 +443,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       return;
     }
     if (!isDraft && !isEdit && isReader && !agreedTerms) {
+      setMobileSidebarOpen(true);
       setError('Centang persetujuan Syarat & Ketentuan menulis sebelum mengirim artikel.');
       return;
     }
@@ -641,56 +642,66 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       <div
         className={
           embedded
-            ? 'rounded-2xl border border-[#EAECF0] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3'
+            ? 'rounded-2xl border border-[#EAECF0] bg-white p-3 sm:px-4 sm:py-3'
             : 'sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-[#EAECF0]'
         }
       >
         <div
           className={
             embedded
-              ? 'w-full flex flex-wrap items-center justify-between gap-3'
-              : 'max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3'
+              ? 'w-full flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3'
+              : 'max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-0 sm:h-16 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3'
           }
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">{backLabel}</span>
-            </button>
+          <div className="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              {statusBadge()}
-              {isEdit && <span className="text-[11px] font-mono text-slate-400">v{version}</span>}
-              {lastAutosaved && !isEdit && (
-                <span className="hidden md:inline text-[11px] text-slate-400">
-                  Draf lokal tersimpan {lastAutosaved}
-                </span>
-              )}
+              <button
+                type="button"
+                onClick={onCancel}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 px-2 py-1.5 rounded-lg hover:bg-slate-100 cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span className="sm:hidden">Kembali</span>
+                <span className="hidden sm:inline">{backLabel}</span>
+              </button>
+              <div className="flex items-center gap-1.5 min-w-0">
+                {statusBadge()}
+                {isEdit && <span className="text-[11px] font-mono text-slate-400">v{version}</span>}
+                {lastAutosaved && !isEdit && (
+                  <span className="hidden md:inline text-[11px] text-slate-400">
+                    Draf lokal tersimpan {lastAutosaved}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen((v) => !v)}
+              aria-expanded={mobileSidebarOpen}
               className={`${
                 embedded ? 'xl:hidden' : 'lg:hidden'
-              } inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#EAECF0] bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer`}
+              } inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                mobileSidebarOpen
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-[#EAECF0] bg-white text-slate-700 hover:bg-slate-50'
+              }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              Pengaturan
+              <span>Pengaturan</span>
             </button>
 
             <button
               type="button"
               disabled={submitting}
               onClick={() => void submitArticle('draft')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#EAECF0] bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl border border-[#EAECF0] bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              title="Simpan sebagai Draf"
             >
               <Save className="w-3.5 h-3.5" />
+              <span className="sm:hidden">Draf</span>
               <span className="hidden sm:inline">Simpan Draf</span>
             </button>
 
@@ -698,7 +709,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               type="button"
               disabled={previewLoading}
               onClick={() => void handlePreview()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#EAECF0] bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-xl border border-[#EAECF0] bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
               title="Buka halaman pratinjau aman (noindex)"
             >
               <Eye className="w-3.5 h-3.5" />
@@ -710,7 +721,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               type="button"
               disabled={submitting}
               onClick={() => void submitArticle('publish')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] text-white text-xs font-semibold hover:bg-[var(--brand-accent-hover)] shadow-xs disabled:opacity-50 cursor-pointer"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-[var(--brand-accent)] text-white text-xs font-semibold hover:bg-[var(--brand-accent-hover)] shadow-xs disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               {submitting
@@ -752,32 +763,48 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
         >
           {/* LEFT: Main Writing & SEO Column */}
           <div className="space-y-5 min-w-0">
-            <div className="rounded-2xl border border-[#EAECF0] bg-white p-5 sm:p-6 space-y-4">
+            <div className="rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-6 space-y-4">
               <div>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Tulis judul artikel yang kuat..."
-                  className="w-full text-2xl sm:text-3xl font-extrabold text-slate-900 placeholder:text-slate-300 focus:outline-none"
+                  className="w-full text-xl sm:text-3xl font-extrabold text-slate-900 placeholder:text-slate-300 focus:outline-none"
                 />
               </div>
 
               {/* Editable Slug Bar */}
-              <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                <span className="text-slate-400 font-medium">Permalink:</span>
-                <span className="text-slate-500 font-mono">sardeka.my.id/</span>
-                <input
-                  type="text"
-                  value={slug}
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    setSlug(slugifyText(e.target.value));
-                  }}
-                  placeholder="slug-artikel"
-                  className="flex-1 min-w-[160px] bg-white px-2.5 py-1 rounded-lg border border-slate-200 font-mono text-slate-800 focus:outline-none focus:border-[var(--brand-accent)]"
-                />
-                <span className="text-slate-400 font-mono">/</span>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                <div className="flex items-center justify-between gap-2 shrink-0">
+                  <span className="text-slate-400 font-medium">Permalink:</span>
+                  {slugTouched && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSlugTouched(false);
+                        setSlug(slugifyText(title));
+                      }}
+                      className="sm:hidden text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
+                    >
+                      Ikuti Judul
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                  <span className="text-slate-500 font-mono shrink-0">sardeka.my.id/</span>
+                  <input
+                    type="text"
+                    value={slug}
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      setSlug(slugifyText(e.target.value));
+                    }}
+                    placeholder="slug-artikel"
+                    className="flex-1 min-w-0 bg-white px-2.5 py-1 rounded-lg border border-slate-200 font-mono text-slate-800 focus:outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <span className="text-slate-400 font-mono shrink-0">/</span>
+                </div>
                 {slugTouched && (
                   <button
                     type="button"
@@ -785,7 +812,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                       setSlugTouched(false);
                       setSlug(slugifyText(title));
                     }}
-                    className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline"
+                    className="hidden sm:inline text-[11px] font-semibold text-[var(--brand-accent)] hover:underline shrink-0 cursor-pointer"
                   >
                     Ikuti Judul
                   </button>
@@ -807,7 +834,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             </div>
 
             {/* Video Produk (Di Bawah Kolom Artikel, Di Atas SEO) */}
-            <div className="rounded-2xl border border-[#EAECF0] bg-white p-5 sm:p-6 space-y-3">
+            <div className="rounded-2xl border border-[#EAECF0] bg-white p-4 sm:p-6 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <span className="text-sm font-bold text-[#101828] inline-flex items-center gap-2">
@@ -896,11 +923,11 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             />
           </div>
 
-          {/* RIGHT SIDEBAR (Desktop always visible, Mobile/Tablet drawer toggle) */}
+          {/* RIGHT SIDEBAR (Desktop always visible, Mobile/Tablet drawer toggle at top) */}
           <aside
             className={`${
-              mobileSidebarOpen ? 'block' : embedded ? 'hidden xl:block' : 'hidden lg:block'
-            } space-y-5 ${embedded ? 'xl:sticky xl:top-20' : 'lg:sticky lg:top-20'}`}
+              mobileSidebarOpen ? 'block order-first' : embedded ? 'hidden xl:block' : 'hidden lg:block'
+            } ${embedded ? 'xl:order-last xl:sticky xl:top-20' : 'lg:order-last lg:sticky lg:top-20'} space-y-4 sm:space-y-5 min-w-0`}
           >
             {/* Schedule & Publication (Privileged) */}
             {isPrivileged && (

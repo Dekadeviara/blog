@@ -84,7 +84,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
     editorProps: {
       attributes: {
         class:
-          'prose prose-slate max-w-none min-h-[360px] px-5 py-4 focus:outline-none text-[15px] leading-relaxed [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-6 [&_h2]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:p-4 [&_pre]:rounded-lg [&_pre]:overflow-x-auto',
+          'prose prose-slate max-w-none min-h-[260px] sm:min-h-[360px] px-3.5 sm:px-5 py-3 sm:py-4 focus:outline-none text-[15px] leading-relaxed [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-6 [&_h2]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:p-4 [&_pre]:rounded-lg [&_pre]:overflow-x-auto',
       },
       handlePaste: (_view, event) => {
         const clipboard = event.clipboardData;
@@ -316,7 +316,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
   return (
     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-1 px-3 py-2 border-b border-slate-200 bg-slate-50/80">
+      <div className="flex flex-wrap items-center gap-1 px-2.5 sm:px-3 py-2 border-b border-slate-200 bg-slate-50/80">
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
@@ -436,13 +436,13 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
       {/* Inline Link Bar */}
       {showLinkModal && (
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-blue-50/70 border-b border-blue-100">
+        <div className="flex flex-wrap items-center gap-2 px-3 sm:px-4 py-2.5 bg-blue-50/70 border-b border-blue-100">
           <input
             type="url"
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             placeholder="https://contoh.com atau /slug-artikel/"
-            className="flex-1 min-w-[220px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[var(--brand-accent)]"
+            className="flex-1 min-w-0 w-full sm:w-auto px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[var(--brand-accent)]"
           />
           <button
             type="button"
