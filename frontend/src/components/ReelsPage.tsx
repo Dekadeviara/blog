@@ -16,8 +16,6 @@ import {
   Send,
   Trash2,
   User as UserIcon,
-  UserCheck,
-  UserPlus,
   X,
 } from 'lucide-react';
 import type { Article, Category, Reel, ReelComment, User } from '../types';
@@ -774,8 +772,73 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
           </div>
         ) : (
           <>
-            {/* Center 9:16 Video Player + Side Social Rail */}
-            <div className="flex-1 min-w-0 flex items-center justify-center gap-2.5 sm:gap-4 w-full lg:h-full">
+            {/* Center Stage: Bottom-Left Caption (when comments closed) + 9:16 Video + Side Action Rail */}
+            <div className="flex-1 min-w-0 flex flex-col lg:flex-row items-center justify-center gap-3 sm:gap-5 w-full lg:h-full">
+              {!commentsOpen && (
+                <div className="hidden lg:flex flex-col justify-end self-end w-[250px] xl:w-[290px] pb-3 shrink-0 space-y-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate(
+                          `/u/${encodeURIComponent(activeReel.authorUsername || activeReel.authorId)}`
+                        )
+                      }
+                      className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
+                    >
+                      <img
+                        src={
+                          activeReel.authorAvatar ||
+                          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
+                        }
+                        alt={activeReel.authorName}
+                        className="w-9 h-9 rounded-full object-cover border border-[#EAECF0] shrink-0"
+                      />
+                      <span className="text-sm font-bold text-[#101828] flex items-center gap-1 truncate group-hover:underline">
+                        <span className="truncate">{activeReel.authorName}</span>
+                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
+                      </span>
+                    </button>
+
+                    {currentUser?.id !== activeReel.authorId && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFollow(activeReel)}
+                        className={`text-xs font-bold cursor-pointer transition-colors shrink-0 ${
+                          activeReel.isFollowing
+                            ? 'text-[#667085] hover:text-[#101828]'
+                            : 'text-[var(--brand-accent)] hover:opacity-80'
+                        }`}
+                      >
+                        {activeReel.isFollowing ? 'Mengikuti' : 'Ikuti'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <h2 className="text-sm font-bold text-[#101828] leading-snug">
+                      {activeReel.title}
+                    </h2>
+                    {activeReel.caption && (
+                      <p className="text-xs text-[#344054] leading-relaxed line-clamp-4 whitespace-pre-line">
+                        {activeReel.caption}
+                      </p>
+                    )}
+                    {activeReel.articleSlug && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(`/${activeReel.articleSlug}/`)}
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
+                      >
+                        <span>Baca Artikel Terkait</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-center gap-2.5 sm:gap-4 w-full lg:w-auto lg:h-full">
               <div className="relative w-full max-w-[340px] sm:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] aspect-[9/16] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-[#EAECF0] shadow-xl flex items-center justify-center">
                 {resolvedVideo?.kind === 'iframe' ? (
                   <iframe
@@ -811,57 +874,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   </div>
                 )}
 
-                {/* Bottom Overlay Creator (PP + Nama saja agar video bersih) */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-4 pt-10">
-                  <div className="pointer-events-auto flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onNavigate(
-                          `/u/${encodeURIComponent(activeReel.authorUsername || activeReel.authorId)}`
-                        )
-                      }
-                      className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
-                    >
-                      <img
-                        src={
-                          activeReel.authorAvatar ||
-                          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
-                        }
-                        alt={activeReel.authorName}
-                        className="w-8 h-8 rounded-full object-cover ring-1 ring-white/40 shrink-0"
-                      />
-                      <span className="text-xs font-bold text-white flex items-center gap-1 truncate group-hover:underline">
-                        <span className="truncate">{activeReel.authorName}</span>
-                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
-                      </span>
-                    </button>
-
-                    {currentUser?.id !== activeReel.authorId && (
-                      <button
-                        type="button"
-                        onClick={() => handleToggleFollow(activeReel)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0 ${
-                          activeReel.isFollowing
-                            ? 'bg-white/20 text-white hover:bg-white/30'
-                            : 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
-                        }`}
-                      >
-                        {activeReel.isFollowing ? (
-                          <>
-                            <UserCheck className="w-3 h-3" />
-                            <span>Mengikuti</span>
-                          </>
-                        ) : (
-                          <>
-                            <UserPlus className="w-3 h-3" />
-                            <span>Ikuti</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                </div>
+                {/* Video bersih tanpa overlay menutupi kontrol pemutar */}
               </div>
 
               {/* Right Social Action Rail (Like, Komen, Share ala IG Reels) */}
@@ -976,6 +989,59 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   <ChevronDown className="w-5 h-5" />
                 </button>
               </div>
+              </div>
+
+              {/* Mobile/Tablet Creator + Caption below video when comments closed */}
+              {!commentsOpen && (
+                <div className="lg:hidden w-full max-w-[340px] sm:max-w-[380px] px-1 space-y-1.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate(
+                          `/u/${encodeURIComponent(activeReel.authorUsername || activeReel.authorId)}`
+                        )
+                      }
+                      className="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
+                    >
+                      <img
+                        src={
+                          activeReel.authorAvatar ||
+                          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
+                        }
+                        alt={activeReel.authorName}
+                        className="w-8 h-8 rounded-full object-cover border border-[#EAECF0] shrink-0"
+                      />
+                      <span className="text-xs font-bold text-[#101828] flex items-center gap-1 truncate group-hover:underline">
+                        <span className="truncate">{activeReel.authorName}</span>
+                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
+                      </span>
+                    </button>
+
+                    {currentUser?.id !== activeReel.authorId && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFollow(activeReel)}
+                        className={`text-xs font-bold cursor-pointer transition-colors shrink-0 ${
+                          activeReel.isFollowing
+                            ? 'text-[#667085] hover:text-[#101828]'
+                            : 'text-[var(--brand-accent)] hover:opacity-80'
+                        }`}
+                      >
+                        {activeReel.isFollowing ? 'Mengikuti' : 'Ikuti'}
+                      </button>
+                    )}
+                  </div>
+                  <div className="text-xs font-bold text-[#101828] leading-snug">
+                    {activeReel.title}
+                  </div>
+                  {activeReel.caption && (
+                    <p className="text-xs text-[#344054] leading-relaxed line-clamp-3 whitespace-pre-line">
+                      {activeReel.caption}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Right Column: Slide-in Comments & Caption Drawer (hanya muncul saat Komen dibuka) */}
