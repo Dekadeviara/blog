@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bell,
   CheckCheck,
@@ -69,7 +70,9 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
   const [items, setItems] = useState<UserNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [mobileTop, setMobileTop] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const fetchNotifications = useCallback(async () => {
     if (!authToken) return;
@@ -109,7 +112,12 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
   useEffect(() => {
     if (!open) return;
     const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!dropdownRef.current || !dropdownRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     };
@@ -121,6 +129,13 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 
   const handleToggle = () => {
     const next = !open;
+    if (next && typeof window !== 'undefined' && window.innerWidth < 640) {
+      const rect = containerRef.current?.getBoundingClientRect();
+      const top = rect ? Math.min(Math.max(rect.bottom + 8, 64), window.innerHeight - 240) : 76;
+      setMobileTop(top);
+    } else {
+      setMobileTop(null);
+    }
     setOpen(next);
     if (next) {
       setLoading(true);
@@ -180,12 +195,19 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
         )}
       </button>
 
-      {open && (
-        <div
-          className={`absolute top-full mt-2 z-[80] w-[88vw] max-w-[340px] sm:w-[360px] bg-white rounded-2xl border border-[#EAECF0] shadow-[0_14px_36px_rgba(16,24,40,0.14)] overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150 ${
-            align === 'left' ? 'left-0' : 'right-0'
-          }`}
-        >
+      {open && (() => {
+        const panel = (
+          <div
+            ref={dropdownRef}
+            style={mobileTop !== null ? { top: `${mobileTop}px` } : undefined}
+            className={
+              mobileTop !== null
+                ? 'fixed left-3 right-3 z-[80] bg-white rounded-2xl border border-[#EAECF0] shadow-[0_14px_36px_rgba(16,24,40,0.18)] overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150'
+                : `absolute top-full mt-2 z-[80] w-[360px] bg-white rounded-2xl border border-[#EAECF0] shadow-[0_14px_36px_rgba(16,24,40,0.14)] overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150 ${
+                    align === 'left' ? 'left-0' : 'right-0'
+                  }`
+            }
+          >
           <div className="px-4 py-3 border-b border-[#EAECF0] flex items-center justify-between gap-2 bg-[#F9FAFB]">
             <div className="flex items-center gap-2">
               <span className="text-xs sm:text-sm font-bold text-[#101828]">Notifikasi</span>
@@ -258,7 +280,11 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
             )}
           </div>
         </div>
-      )}
+        );
+        return mobileTop !== null && typeof document !== 'undefined'
+          ? createPortal(panel, document.body)
+          : panel;
+      })()}
     </div>
   );
 };
