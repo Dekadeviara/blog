@@ -53,7 +53,7 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v4"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v5"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
 		return ps, nil
@@ -420,11 +420,11 @@ func (ps *PostgresStore) migrate() error {
 		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 		PRIMARY KEY (comment_id, user_id)
 	);
-	DELETE FROM reel_comment_likes WHERE comment_id IN (SELECT id FROM reel_comments WHERE reel_id = 'reel-seed-admin-001');
-	DELETE FROM reel_comments WHERE reel_id = 'reel-seed-admin-001';
-	DELETE FROM reel_likes WHERE reel_id = 'reel-seed-admin-001';
-	DELETE FROM reel_saves WHERE reel_id = 'reel-seed-admin-001';
-	DELETE FROM reels WHERE id = 'reel-seed-admin-001';
+	DELETE FROM reel_comment_likes WHERE comment_id IN (SELECT id FROM reel_comments WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id'));
+	DELETE FROM reel_comments WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id');
+	DELETE FROM reel_likes WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id');
+	DELETE FROM reel_saves WHERE reel_id IN (SELECT id FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id');
+	DELETE FROM reels WHERE id = 'reel-seed-admin-001' OR title = 'Selamat Datang di Kanal Reels sardeka.my.id';
 	CREATE TABLE IF NOT EXISTS membership_orders (
 		id VARCHAR(64) PRIMARY KEY,
 		user_id VARCHAR(64) NOT NULL,
