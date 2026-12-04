@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bookmark,
   ChevronDown,
   ChevronUp,
   Clapperboard,
@@ -61,6 +62,30 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [commentsOpen, setCommentsOpen] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const savedStorageKey = `sardeka_saved_reels_${currentUser?.id || 'guest'}`;
+  const [savedReelIds, setSavedReelIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(`sardeka_saved_reels_${currentUser?.id || 'guest'}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const handleToggleSave = (reelId: string) => {
+    setSavedReelIds((prev) => {
+      const exists = prev.includes(reelId);
+      const next = exists ? prev.filter((id) => id !== reelId) : [reelId, ...prev];
+      try {
+        localStorage.setItem(savedStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      showToast(exists ? 'Dihapus dari tersimpan' : 'Reels disimpan!');
+      return next;
+    });
+  };
   const [comments, setComments] = useState<ReelComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentInput, setCommentInput] = useState('');
@@ -786,8 +811,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   </div>
                 )}
 
-                {/* Bottom Overlay Creator (PP + Nama saja agar video bersih) */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-4 pt-10">
+                {/* Bottom Overlay Creator + Caption */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-4 pt-12 space-y-2">
                   <div className="pointer-events-auto flex items-center justify-between gap-2">
                     <button
                       type="button"
@@ -796,7 +821,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                           `/u/${encodeURIComponent(activeReel.authorUsername || activeReel.authorId)}`
                         )
                       }
-                      className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
+                      className="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
                     >
                       <img
                         src={
@@ -804,12 +829,15 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                           'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
                         }
                         alt={activeReel.authorName}
-                        className="w-8 h-8 rounded-full object-cover ring-1 ring-white/40 shrink-0"
+                        className="w-8 h-8 rounded-full object-cover ring-1 ring-white/30 shrink-0"
                       />
-                      <span className="text-xs font-bold text-white flex items-center gap-1 truncate group-hover:underline">
-                        <span className="truncate">{activeReel.authorName}</span>
-                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
-                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white flex items-center gap-1 truncate group-hover:underline">
+                          <span className="truncate">{activeReel.authorName}</span>
+                          <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
+                        </div>
+                        <div className="text-[10px] text-slate-300">{activeReel.category}</div>
+                      </div>
                     </button>
 
                     {currentUser?.id !== activeReel.authorId && (
@@ -833,6 +861,23 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                             <span>Ikuti</span>
                           </>
                         )}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="pointer-events-auto space-y-1">
+                    <h2 className="text-sm font-bold text-white leading-snug">{activeReel.title}</h2>
+                    {activeReel.caption && (
+                      <p className="text-xs text-slate-200 line-clamp-2">{activeReel.caption}</p>
+                    )}
+                    {activeReel.articleSlug && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(`/${activeReel.articleSlug}/`)}
+                        className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-white cursor-pointer"
+                      >
+                        <span>Baca Artikel Terkait</span>
+                        <ExternalLink className="w-3 h-3" />
                       </button>
                     )}
                   </div>
@@ -892,6 +937,28 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
                 <button
                   type="button"
+                  onClick={() => handleToggleSave(activeReel.id)}
+                  className="flex flex-col items-center gap-1 cursor-pointer group"
+                  aria-label="Simpan Reels"
+                >
+                  <span
+                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 ${
+                      savedReelIds.includes(activeReel.id)
+                        ? 'text-amber-500'
+                        : 'text-[#101828] group-hover:bg-[#EAECF0]/70'
+                    }`}
+                  >
+                    <Bookmark
+                      className={`w-6 h-6 ${savedReelIds.includes(activeReel.id) ? 'fill-current' : ''}`}
+                    />
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#344054]">
+                    {savedReelIds.includes(activeReel.id) ? 'Tersimpan' : 'Simpan'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => {
                     const url = `${window.location.origin}/reels/${activeReel.id}`;
                     void navigator.clipboard?.writeText(url);
@@ -931,83 +998,9 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </div>
             </div>
 
-            {/* Right Column: Creator Info + Caption, Comments Panel & Playlist Tabs */}
-            <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 rounded-2xl border border-[#EAECF0] bg-white shadow-xs flex flex-col overflow-hidden max-h-[560px] lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)]">
-              {/* Creator + Caption Header */}
-              <div className="p-4 border-b border-[#EAECF0] space-y-2.5 bg-white">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onNavigate(
-                        `/u/${encodeURIComponent(activeReel.authorUsername || activeReel.authorId)}`
-                      )
-                    }
-                    className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
-                  >
-                    <img
-                      src={
-                        activeReel.authorAvatar ||
-                        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
-                      }
-                      alt={activeReel.authorName}
-                      className="w-9 h-9 rounded-full object-cover border border-[#EAECF0] shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#101828] flex items-center gap-1 truncate group-hover:underline">
-                        <span className="truncate">{activeReel.authorName}</span>
-                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
-                      </div>
-                      <div className="text-[11px] text-[#667085] truncate">{activeReel.category}</div>
-                    </div>
-                  </button>
-
-                  {currentUser?.id !== activeReel.authorId && (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleFollow(activeReel)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0 ${
-                        activeReel.isFollowing
-                          ? 'bg-[#F2F4F7] text-[#344054] hover:bg-[#EAECF0]'
-                          : 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
-                      }`}
-                    >
-                      {activeReel.isFollowing ? (
-                        <>
-                          <UserCheck className="w-3 h-3" />
-                          <span>Mengikuti</span>
-                        </>
-                      ) : (
-                        <>
-                          <UserPlus className="w-3 h-3" />
-                          <span>Ikuti</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <h2 className="text-sm font-bold text-[#101828] leading-snug">{activeReel.title}</h2>
-                  {activeReel.caption && (
-                    <p className="text-xs text-[#475467] leading-relaxed whitespace-pre-line">
-                      {activeReel.caption}
-                    </p>
-                  )}
-                  {activeReel.articleSlug && (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate(`/${activeReel.articleSlug}/`)}
-                      className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F2F4F7] hover:bg-[#EAECF0] text-[11px] font-semibold text-[#101828] cursor-pointer"
-                    >
-                      <span>Baca Artikel Terkait</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="px-3 py-2 border-b border-[#EAECF0] flex items-center justify-between gap-2 bg-[#F9FAFB]">
+            {/* Right Column: Comments Panel & Playlist Tabs */}
+            <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 rounded-2xl border border-[#EAECF0] bg-white shadow-xs flex flex-col overflow-hidden max-h-[540px] lg:max-h-none lg:h-full">
+              <div className="px-3 py-2.5 border-b border-[#EAECF0] flex items-center justify-between gap-2 bg-[#F9FAFB]">
                 <div className="flex items-center gap-1 bg-[#EAECF0]/70 p-1 rounded-xl">
                   <button
                     type="button"
