@@ -824,7 +824,7 @@ func TestVerifiedAuthorBadgeHybrid(t *testing.T) {
 		t.Fatalf("expected verified=false with only 4 published articles")
 	}
 
-	// 2. Publish 5th article -> auto-verified becomes true!
+	// 2. Publish 5th article -> still false because auto-verify is disabled for now
 	body5 := `{"title":"Artikel 5","slug":"artikel-badge-5","summary":"Ringkas","category":"Product","content":"<p>Isi</p>"}`
 	req5 := httptest.NewRequest(http.MethodPost, "/api/articles", strings.NewReader(body5))
 	req5.Header.Set("Authorization", "Bearer "+writerJWT)
@@ -837,8 +837,8 @@ func TestVerifiedAuthorBadgeHybrid(t *testing.T) {
 	profRR2 := httptest.NewRecorder()
 	h.GetPublicProfile(profRR2, profReq)
 	_ = json.Unmarshal(profRR2.Body.Bytes(), &profResp)
-	if !profResp.Profile.Verified {
-		t.Fatalf("expected verified=true automatically after 5 published articles + complete profile")
+	if profResp.Profile.Verified {
+		t.Fatalf("expected verified=false without manual admin approval")
 	}
 
 	// 3. Super Admin can also manually verify a user with 0 articles

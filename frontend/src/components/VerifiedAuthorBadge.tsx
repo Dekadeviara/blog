@@ -50,7 +50,7 @@ export const VerifiedAuthorBadge: React.FC<VerifiedAuthorBadgeProps> = ({
           Penulis Terpercaya
         </span>
         <span className="block text-[11px] leading-relaxed text-slate-200 font-normal whitespace-normal">
-          Diberikan kepada penulis aktif yang telah melengkapi profil (foto, bio, username) &amp; menerbitkan minimal 5 artikel terkurasi, atau diverifikasi langsung oleh Redaksi.
+          Akun penulis ini telah diverifikasi langsung oleh tim Redaksi / Admin sebagai kontributor terpercaya.
         </span>
       </span>
     </span>

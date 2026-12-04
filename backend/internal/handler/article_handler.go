@@ -226,19 +226,11 @@ func (h *APIHandler) resolveLikeActorKeyForViewer(r *http.Request, viewer *model
 	return "visitor:" + v
 }
 
-const minVerifiedPublishedArticles = 5
-
-func isUserVerified(u *model.User, publishedCount int) bool {
+func isUserVerified(u *model.User, _ int) bool {
 	if u == nil || u.Status == "suspended" {
 		return false
 	}
-	if u.Verified {
-		return true
-	}
-	return strings.TrimSpace(u.Avatar) != "" &&
-		strings.TrimSpace(u.Bio) != "" &&
-		strings.TrimSpace(u.Username) != "" &&
-		publishedCount >= minVerifiedPublishedArticles
+	return u.Verified
 }
 
 func (h *APIHandler) buildVerifiedAuthorChecker(publishedArticles []model.Article) func(a *model.Article) bool {
