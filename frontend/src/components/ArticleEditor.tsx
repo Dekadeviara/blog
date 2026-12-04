@@ -149,7 +149,12 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
     utcISOToWIBInput(initialArticle?.scheduledAt)
   );
   const [publishIntent, setPublishIntent] = useState<'now' | 'scheduled'>(
-    initialArticle?.status === 'scheduled' && initialArticle?.scheduledAt ? 'scheduled' : 'now'
+    initialArticle?.scheduledAt &&
+      (initialArticle?.status === 'scheduled' ||
+        initialArticle?.status === 'pending' ||
+        initialArticle?.status === 'draft')
+      ? 'scheduled'
+      : 'now'
   );
   const [version, setVersion] = useState<number>(initialArticle?.version || 1);
   const [versionConflict, setVersionConflict] = useState(false);
@@ -449,10 +454,9 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
     }
 
     const scheduledUTC =
-      !isDraft && isPrivileged && publishIntent === 'scheduled'
-        ? wibInputToUTCISO(scheduleWIB)
-        : undefined;
-    if (!isDraft && isPrivileged && publishIntent === 'scheduled' && !scheduledUTC) {
+      publishIntent === 'scheduled' ? wibInputToUTCISO(scheduleWIB) : undefined;
+    if (!isDraft && publishIntent === 'scheduled' && !scheduledUTC) {
+      setMobileSidebarOpen(true);
       setError('Pilih tanggal dan jam tayang WIB untuk penjadwalan artikel.');
       return;
     }
@@ -543,7 +547,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
 
         const nextStatus = isDraft
           ? 'draft'
-          : isPrivileged && publishIntent === 'scheduled'
+          : !isReader && publishIntent === 'scheduled'
             ? 'scheduled'
             : undefined;
 
@@ -727,8 +731,10 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               {submitting
                 ? 'Menyimpan...'
                 : isReader
-                  ? 'Kirim Review'
-                  : isPrivileged && publishIntent === 'scheduled'
+                  ? publishIntent === 'scheduled'
+                    ? 'Kirim & Jadwalkan'
+                    : 'Kirim Review'
+                  : publishIntent === 'scheduled'
                     ? 'Jadwalkan'
                     : 'Terbitkan'}
             </button>
@@ -929,52 +935,52 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               mobileSidebarOpen ? 'block order-first' : embedded ? 'hidden xl:block' : 'hidden lg:block'
             } ${embedded ? 'xl:order-last xl:sticky xl:top-20' : 'lg:order-last lg:sticky lg:top-20'} space-y-4 sm:space-y-5 min-w-0`}
           >
-            {/* Schedule & Publication (Privileged) */}
-            {isPrivileged && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                  <CalendarClock className="w-4 h-4 text-[var(--brand-accent)]" />
-                  Jadwal Publikasi (WIB)
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPublishIntent('now')}
-                    className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
-                      publishIntent === 'now'
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    Terbit Langsung
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPublishIntent('scheduled')}
-                    className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
-                      publishIntent === 'scheduled'
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    Jadwalkan WIB
-                  </button>
-                </div>
-                {publishIntent === 'scheduled' && (
-                  <div className="space-y-1.5 pt-1">
-                    <input
-                      type="datetime-local"
-                      value={scheduleWIB}
-                      onChange={(e) => setScheduleWIB(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
-                    />
-                    <p className="text-[11px] text-slate-500">
-                      Waktu input dalam WIB (UTC+7), disimpan sebagai UTC di server.
-                    </p>
-                  </div>
-                )}
+            {/* Schedule & Publication */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                <CalendarClock className="w-4 h-4 text-[var(--brand-accent)]" />
+                Jadwal Publikasi (WIB)
               </div>
-            )}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPublishIntent('now')}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    publishIntent === 'now'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {isReader ? 'Langsung Tayang' : 'Terbit Langsung'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPublishIntent('scheduled')}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    publishIntent === 'scheduled'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  Jadwalkan WIB
+                </button>
+              </div>
+              {publishIntent === 'scheduled' && (
+                <div className="space-y-1.5 pt-1">
+                  <input
+                    type="datetime-local"
+                    value={scheduleWIB}
+                    onChange={(e) => setScheduleWIB(e.target.value)}
+                    className="w-full min-w-0 px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    {isReader
+                      ? 'Waktu input dalam WIB (UTC+7). Artikel tetap ditinjau Admin, lalu tayang otomatis sesuai jadwal setelah disetujui.'
+                      : 'Waktu input dalam WIB (UTC+7), disimpan sebagai UTC di server.'}
+                  </p>
+                </div>
+              )}
+            </div>
 
             {/* Category & Tags */}
             <div className="rounded-2xl border border-[#EAECF0] bg-white p-5 space-y-4">

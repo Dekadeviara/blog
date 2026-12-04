@@ -500,6 +500,7 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(user.Name) != "" && strings.TrimSpace(payload.Author.Name) == "" {
 		payload.Author.Name = user.Name
 	}
+	isScheduled := strings.EqualFold(strings.TrimSpace(payload.Status), "scheduled")
 	if isDraft {
 		payload.Status = "draft"
 		payload.Featured = false
@@ -508,6 +509,11 @@ func (h *APIHandler) CreateArticle(w http.ResponseWriter, r *http.Request) {
 		payload.Status = "pending"
 		payload.Featured = false
 		payload.IsPaid = false
+	} else if isScheduled && payload.ScheduledAt != nil && payload.ScheduledAt.After(time.Now()) {
+		payload.Status = "scheduled"
+	} else if isScheduled && payload.ScheduledAt == nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tanggal & jam tayang jadwal wajib diisi"})
+		return
 	} else {
 		payload.Status = "published"
 	}
@@ -629,6 +635,14 @@ func (h *APIHandler) UpdateMyArticle(w http.ResponseWriter, r *http.Request) {
 		nextStatus = "draft"
 	} else if user.Role == "pembaca" {
 		nextStatus = "pending"
+	} else if strings.EqualFold(strings.TrimSpace(payload.Status), "scheduled") {
+		if payload.ScheduledAt == nil {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tanggal & jam tayang jadwal wajib diisi"})
+			return
+		}
+		if payload.ScheduledAt.After(time.Now()) {
+			nextStatus = "scheduled"
+		}
 	}
 
 	payload.Status = nextStatus
@@ -1516,12 +1530,19 @@ func (h *APIHandler) AdminReviewArticle(w http.ResponseWriter, r *http.Request) 
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Alasan penolakan wajib diisi saat menolak artikel"})
 		return
 	}
-	updated, err := h.store.ReviewArticle(id, req.Status, req.ReviewNote)
+	targetStatus := req.Status
+	if req.Status == "published" {
+		if existing, err := h.store.GetArticleByID(id); err == nil && existing != nil &&
+			existing.ScheduledAt != nil && existing.ScheduledAt.After(time.Now()) {
+			targetStatus = "scheduled"
+		}
+	}
+	updated, err := h.store.ReviewArticle(id, targetStatus, req.ReviewNote)
 	if err != nil {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
-	if req.Status == "published" && updated != nil {
+	if targetStatus == "published" && updated != nil {
 		h.notifySubscribersNewArticle(r.Context(), updated)
 		if updated.SubmittedBy != "" {
 			h.notifyUserAsync(
@@ -1532,7 +1553,20 @@ func (h *APIHandler) AdminReviewArticle(w http.ResponseWriter, r *http.Request) 
 				fmt.Sprintf("/%s/", updated.Slug),
 			)
 		}
-	} else if req.Status == "rejected" && updated != nil && updated.SubmittedBy != "" {
+	} else if targetStatus == "scheduled" && updated != nil && updated.SubmittedBy != "" {
+		wibLoc := time.FixedZone("WIB", 7*3600)
+		schedLabel := ""
+		if updated.ScheduledAt != nil {
+			schedLabel = updated.ScheduledAt.In(wibLoc).Format("02 Jan 2006 15:04 WIB")
+		}
+		h.notifyUserAsync(
+			updated.SubmittedBy,
+			"article_approved",
+			"Artikel Disetujui & Dijadwalkan!",
+			fmt.Sprintf("Artikel \"%s\" telah disetujui dan akan tayang otomatis pada %s.", updated.Title, schedLabel),
+			"/dashboard/artikel",
+		)
+	} else if targetStatus == "rejected" && updated != nil && updated.SubmittedBy != "" {
 		h.notifyUserAsync(
 			updated.SubmittedBy,
 			"article_rejected",
