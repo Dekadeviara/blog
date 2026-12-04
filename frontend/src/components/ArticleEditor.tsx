@@ -173,15 +173,32 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const videoFileInputRef = useRef<HTMLInputElement>(null);
   const [videoUploading, setVideoUploading] = useState(false);
   const [videoUploadError, setVideoUploadError] = useState('');
+  const [videoUploadPolicy, setVideoUploadPolicy] = useState<{
+    folderEnabled: boolean;
+    maxSizeMB: number;
+  }>({ folderEnabled: true, maxSizeMB: 1.3 });
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Load tags & revisions
+  // Load tags, video upload policy & revisions
   useEffect(() => {
     fetch('/api/tags')
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => setAvailableTags(Array.isArray(data) ? data : []))
+      .catch(() => {});
+    fetch('/api/settings/paywall')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!json) return;
+        const folderEnabled = Boolean(
+          json.videoFolderEnabled ?? json.data?.videoFolderEnabled ?? true
+        );
+        const rawMB = Number(json.videoMaxSizeMB ?? json.data?.videoMaxSizeMB ?? 1.3);
+        const maxSizeMB =
+          Number.isFinite(rawMB) && rawMB > 0 ? Math.round(rawMB * 10) / 10 : 1.3;
+        setVideoUploadPolicy({ folderEnabled, maxSizeMB });
+      })
       .catch(() => {});
   }, []);
 
@@ -331,10 +348,15 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
 
   const handleProductVideoFile = async (file: File) => {
     setVideoUploadError('');
-    const maxServerlessUploadBytes = 1.3 * 1024 * 1024;
-    if (file.size > 20 * 1024 * 1024) {
+    if (!videoUploadPolicy.folderEnabled) {
+      setVideoUploadError('Upload video dari folder dinonaktifkan oleh Admin. Gunakan link YouTube atau Google Drive.');
+      return;
+    }
+    const maxMB = videoUploadPolicy.maxSizeMB > 0 ? videoUploadPolicy.maxSizeMB : 1.3;
+    const maxAllowedBytes = Math.round(maxMB * 1024 * 1024);
+    if (file.size > maxAllowedBytes) {
       setVideoUploadError(
-        `Ukuran video (${formatFileBytes(file.size)}) melebihi batas 20 MB. Untuk video besar, unggah ke YouTube / Google Drive lalu tempel link-nya.`
+        `Ukuran video (${formatFileBytes(file.size)}) melebihi batas Admin (${maxMB} MB). Untuk video besar, unggah ke YouTube / Google Drive lalu tempel link-nya.`
       );
       return;
     }
@@ -356,11 +378,6 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       const url = json?.data?.url || json?.url || '';
       if (!res.ok || !url) {
         throw new Error(json?.error || `Gagal mengunggah video (HTTP ${res.status}).`);
-      }
-      if (url.startsWith('data:') && file.size > maxServerlessUploadBytes) {
-        throw new Error(
-          `Video (${formatFileBytes(file.size)}) terlalu besar untuk disimpan langsung di database Vercel (maks ~1,3 MB). Gunakan link YouTube atau Google Drive.`
-        );
       }
       setProductVideoUrl(url);
     } catch (err: unknown) {
@@ -798,7 +815,9 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                     Video Produk (Opsional)
                   </span>
                   <p className="text-xs text-[#667085] mt-0.5">
-                    Mendukung link YouTube, Shorts, Vimeo, TikTok, Google Drive, Loom, atau file MP4/WebM. Tampil di bawah teks artikel.
+                    {videoUploadPolicy.folderEnabled
+                      ? `Mendukung link YouTube, Shorts, Vimeo, TikTok, Google Drive, Loom, atau upload MP4/WebM (maks. ${videoUploadPolicy.maxSizeMB} MB). Tampil di bawah teks artikel.`
+                      : 'Mendukung link YouTube, Shorts, Vimeo, TikTok, Google Drive, atau Loom. Upload folder dinonaktifkan oleh Admin.'}
                   </p>
                 </div>
                 {productVideoUrl.trim() && (
@@ -819,31 +838,39 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                     setVideoUploadError('');
                     setProductVideoUrl(e.target.value);
                   }}
-                  placeholder="https://www.youtube.com/watch?v=... atau ambil video dari folder"
+                  placeholder={
+                    videoUploadPolicy.folderEnabled
+                      ? 'https://www.youtube.com/watch?v=... atau ambil video dari folder'
+                      : 'https://www.youtube.com/watch?v=... atau link video lainnya'
+                  }
                   className="flex-1 min-w-0 min-h-[42px] px-3.5 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[#101828]"
                 />
-                <input
-                  ref={videoFileInputRef}
-                  type="file"
-                  accept="video/mp4,video/webm,video/ogg,video/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void handleProductVideoFile(f);
-                    e.target.value = '';
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={videoUploading}
-                  onClick={() => videoFileInputRef.current?.click()}
-                  title="Ambil file video dari folder"
-                  aria-label="Ambil file video dari folder"
-                  className="min-h-[42px] px-3.5 rounded-xl border border-[#D0D5DD] bg-[#F9FAFB] hover:bg-white text-[#101828] inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50"
-                >
-                  <FolderOpen className="w-4 h-4" />
-                  <span className="hidden sm:inline">{videoUploading ? 'Mengunggah...' : 'Folder'}</span>
-                </button>
+                {videoUploadPolicy.folderEnabled && (
+                  <>
+                    <input
+                      ref={videoFileInputRef}
+                      type="file"
+                      accept="video/mp4,video/webm,video/ogg,video/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void handleProductVideoFile(f);
+                        e.target.value = '';
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={videoUploading}
+                      onClick={() => videoFileInputRef.current?.click()}
+                      title={`Ambil file video dari folder (maks. ${videoUploadPolicy.maxSizeMB} MB)`}
+                      aria-label="Ambil file video dari folder"
+                      className="min-h-[42px] px-3.5 rounded-xl border border-[#D0D5DD] bg-[#F9FAFB] hover:bg-white text-[#101828] inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <FolderOpen className="w-4 h-4" />
+                      <span className="hidden sm:inline">{videoUploading ? 'Mengunggah...' : 'Folder'}</span>
+                    </button>
+                  </>
+                )}
               </div>
               {videoUploadError && (
                 <p className="text-xs font-medium text-rose-600">{videoUploadError}</p>

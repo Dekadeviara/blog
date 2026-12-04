@@ -2127,7 +2127,7 @@ func (ps *PostgresStore) UpdateHeroSettings(settings model.HeroBannerSettings) (
 func (ps *PostgresStore) GetPaywallSettings() (*model.PaywallSettings, error) {
 	out := defaultPaywallSettings()
 
-	var limitStr, enabledStr string
+	var limitStr, enabledStr, vidEnabledStr, vidMaxMBStr string
 	if err := ps.db.QueryRow(`SELECT value FROM settings WHERE key = 'free_article_limit'`).Scan(&limitStr); err == nil {
 		if n, convErr := strconv.Atoi(strings.TrimSpace(limitStr)); convErr == nil {
 			out.FreeLimit = n
@@ -2136,6 +2136,16 @@ func (ps *PostgresStore) GetPaywallSettings() (*model.PaywallSettings, error) {
 	if err := ps.db.QueryRow(`SELECT value FROM settings WHERE key = 'enable_paywall'`).Scan(&enabledStr); err == nil {
 		v := strings.ToLower(strings.TrimSpace(enabledStr))
 		out.Enabled = v == "true" || v == "1" || v == "yes"
+	}
+	if err := ps.db.QueryRow(`SELECT value FROM settings WHERE key = 'video_folder_enabled'`).Scan(&vidEnabledStr); err == nil {
+		v := strings.ToLower(strings.TrimSpace(vidEnabledStr))
+		enabled := v == "true" || v == "1" || v == "yes"
+		out.VideoFolderEnabled = &enabled
+	}
+	if err := ps.db.QueryRow(`SELECT value FROM settings WHERE key = 'video_max_size_mb'`).Scan(&vidMaxMBStr); err == nil {
+		if f, convErr := strconv.ParseFloat(strings.TrimSpace(vidMaxMBStr), 64); convErr == nil {
+			out.VideoMaxSizeMB = f
+		}
 	}
 
 	clean := normalizePaywallSettings(out)
@@ -2148,14 +2158,23 @@ func (ps *PostgresStore) UpdatePaywallSettings(settings model.PaywallSettings) (
 	if clean.Enabled {
 		enabledVal = "true"
 	}
+	vidEnabledVal := "true"
+	if clean.VideoFolderEnabled != nil && !*clean.VideoFolderEnabled {
+		vidEnabledVal = "false"
+	}
+	vidMaxStr := strconv.FormatFloat(clean.VideoMaxSizeMB, 'f', 1, 64)
 
 	if _, err := ps.db.Exec(`
 		INSERT INTO settings (key, value, updated_at)
-		VALUES ('free_article_limit', $1, NOW()), ('enable_paywall', $2, NOW())
+		VALUES
+			('free_article_limit', $1, NOW()),
+			('enable_paywall', $2, NOW()),
+			('video_folder_enabled', $3, NOW()),
+			('video_max_size_mb', $4, NOW())
 		ON CONFLICT (key) DO UPDATE SET
 			value = EXCLUDED.value,
 			updated_at = NOW()
-	`, strconv.Itoa(clean.FreeLimit), enabledVal); err != nil {
+	`, strconv.Itoa(clean.FreeLimit), enabledVal, vidEnabledVal, vidMaxStr); err != nil {
 		return nil, err
 	}
 	return &clean, nil

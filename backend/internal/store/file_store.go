@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -315,10 +316,16 @@ func NormalizeAdRotationMode(mode string) string {
 	}
 }
 
+func boolPtr(v bool) *bool {
+	return &v
+}
+
 func defaultPaywallSettings() model.PaywallSettings {
 	return model.PaywallSettings{
-		Enabled:   true,
-		FreeLimit: 10,
+		Enabled:            true,
+		FreeLimit:          10,
+		VideoFolderEnabled: boolPtr(true),
+		VideoMaxSizeMB:     1.3,
 	}
 }
 
@@ -330,6 +337,22 @@ func normalizePaywallSettings(input model.PaywallSettings) model.PaywallSettings
 	if out.FreeLimit > 1000 {
 		out.FreeLimit = 1000
 	}
+	if out.VideoFolderEnabled == nil {
+		out.VideoFolderEnabled = boolPtr(true)
+	} else {
+		v := *out.VideoFolderEnabled
+		out.VideoFolderEnabled = &v
+	}
+	if out.VideoMaxSizeMB <= 0 {
+		out.VideoMaxSizeMB = 1.3
+	}
+	if out.VideoMaxSizeMB < 0.1 {
+		out.VideoMaxSizeMB = 0.1
+	}
+	if out.VideoMaxSizeMB > 20 {
+		out.VideoMaxSizeMB = 20
+	}
+	out.VideoMaxSizeMB = math.Round(out.VideoMaxSizeMB*10) / 10
 	return out
 }
 

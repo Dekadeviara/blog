@@ -600,6 +600,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setPaywallSettings({
           enabled: Boolean(paywallJson.enabled ?? paywallJson.data?.enabled ?? true),
           freeLimit: Number(paywallJson.freeLimit ?? paywallJson.data?.freeLimit ?? 10),
+          videoFolderEnabled: Boolean(
+            paywallJson.videoFolderEnabled ?? paywallJson.data?.videoFolderEnabled ?? true
+          ),
+          videoMaxSizeMB: Number(
+            paywallJson.videoMaxSizeMB ?? paywallJson.data?.videoMaxSizeMB ?? 1.3
+          ),
         });
       }
       setCategories(

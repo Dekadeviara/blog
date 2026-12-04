@@ -111,6 +111,8 @@ export interface AdminSeriesGroup {
 export interface PaywallSettings {
   enabled: boolean;
   freeLimit: number;
+  videoFolderEnabled?: boolean;
+  videoMaxSizeMB?: number;
 }
 
 export interface SponsorAd {

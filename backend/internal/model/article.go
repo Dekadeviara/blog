@@ -195,8 +195,10 @@ type HeroBannerSettings struct {
 }
 
 type PaywallSettings struct {
-	Enabled   bool `json:"enabled"`
-	FreeLimit int  `json:"freeLimit"`
+	Enabled            bool    `json:"enabled"`
+	FreeLimit          int     `json:"freeLimit"`
+	VideoFolderEnabled *bool   `json:"videoFolderEnabled,omitempty"`
+	VideoMaxSizeMB     float64 `json:"videoMaxSizeMB,omitempty"`
 }
 
 type SponsorAd struct {

@@ -704,4 +704,72 @@ func TestProductVideoURLPersistenceAndSanitization(t *testing.T) {
 	}
 }
 
+func TestVideoUploadPolicyAdminConfigurable(t *testing.T) {
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Getwd failed: %v", err)
+	}
+	tmpWD := t.TempDir()
+	if err := os.Chdir(tmpWD); err != nil {
+		t.Fatalf("Chdir failed: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	h, st := newTestHandler(t)
+	pwHash, _ := auth.HashPassword("StrongPass1!")
+	sa, _ := st.CreateUser(model.User{
+		Name:         "SA Video",
+		Email:        "sa-video@example.com",
+		PasswordHash: pwHash,
+		Role:         "super_admin",
+		Status:       "active",
+	})
+	saJWT, _ := auth.SignToken(sa.ID, sa.Email, sa.Name, sa.Role)
+
+	// Default policy: enabled=true, max=1.3 MB
+	defCfg, err := st.GetPaywallSettings()
+	if err != nil || defCfg.VideoFolderEnabled == nil || !*defCfg.VideoFolderEnabled || defCfg.VideoMaxSizeMB != 1.3 {
+		t.Fatalf("unexpected default video upload policy: %+v err=%v", defCfg, err)
+	}
+
+	// Admin lowers limit to 0.2 MB and keeps enabled=true
+	upBody := `{"enabled":true,"freeLimit":10,"videoFolderEnabled":true,"videoMaxSizeMB":0.2}`
+	upReq := httptest.NewRequest(http.MethodPost, "/api/admin/settings/paywall", strings.NewReader(upBody))
+	upReq.Header.Set("Authorization", "Bearer "+saJWT)
+	upRR := httptest.NewRecorder()
+	h.AdminUpdatePaywallSettings(upRR, upReq)
+	if upRR.Code != http.StatusOK {
+		t.Fatalf("expected 200 updating video upload policy, got %d (%s)", upRR.Code, upRR.Body.String())
+	}
+
+	// Upload ~300 KB MP4 -> must fail 400 under 0.2 MB cap
+	bigMP4 := make([]byte, 300*1024)
+	copy(bigMP4[4:8], "ftyp")
+	overReq := newUploadMultipartRequest(t, "file", "clip.mp4", bigMP4, saJWT)
+	overRR := httptest.NewRecorder()
+	h.UploadVideo(overRR, overReq)
+	if overRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 exceeding 0.2 MB video cap, got %d (%s)", overRR.Code, overRR.Body.String())
+	}
+
+	// Admin disables folder video upload completely -> must return 403
+	disBody := `{"enabled":true,"freeLimit":10,"videoFolderEnabled":false,"videoMaxSizeMB":1.3}`
+	disReq := httptest.NewRequest(http.MethodPost, "/api/admin/settings/paywall", strings.NewReader(disBody))
+	disReq.Header.Set("Authorization", "Bearer "+saJWT)
+	disRR := httptest.NewRecorder()
+	h.AdminUpdatePaywallSettings(disRR, disReq)
+	if disRR.Code != http.StatusOK {
+		t.Fatalf("expected 200 disabling video upload, got %d", disRR.Code)
+	}
+
+	smallMP4 := make([]byte, 1024)
+	copy(smallMP4[4:8], "ftyp")
+	blkReq := newUploadMultipartRequest(t, "file", "tiny.mp4", smallMP4, saJWT)
+	blkRR := httptest.NewRecorder()
+	h.UploadVideo(blkRR, blkReq)
+	if blkRR.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when folder video upload disabled, got %d (%s)", blkRR.Code, blkRR.Body.String())
+	}
+}
+
 

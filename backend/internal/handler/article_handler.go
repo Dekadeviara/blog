@@ -9,6 +9,7 @@ import (
 	"html"
 	"io"
 	"log"
+	"math"
 	"math/big"
 	"net/http"
 	"net/url"
@@ -2189,9 +2190,27 @@ func (h *APIHandler) UploadVideo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, 20<<20) // Max 20 MB
-	if err := r.ParseMultipartForm(20 << 20); err != nil {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Ukuran video terlalu besar (maksimal 20 MB)."})
+	policy, _ := h.store.GetPaywallSettings()
+	if policy != nil && policy.VideoFolderEnabled != nil && !*policy.VideoFolderEnabled {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{
+			"error": "Upload video dari folder dinonaktifkan oleh Admin. Silakan tempel link YouTube atau Google Drive.",
+		})
+		return
+	}
+	maxMB := 1.3
+	if policy != nil && policy.VideoMaxSizeMB > 0 {
+		maxMB = policy.VideoMaxSizeMB
+	}
+	maxBytes := int64(math.Round(maxMB * 1024 * 1024))
+	if maxBytes < 100*1024 {
+		maxBytes = 100 * 1024
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+128*1024)
+	if err := r.ParseMultipartForm(maxBytes + 128*1024); err != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": fmt.Sprintf("Ukuran video melebihi batas %.1f MB yang diatur Admin. Gunakan link YouTube atau Google Drive.", maxMB),
+		})
 		return
 	}
 
@@ -2202,9 +2221,15 @@ func (h *APIHandler) UploadVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	data, err := io.ReadAll(io.LimitReader(file, 20<<20))
+	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
 	if err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Gagal membaca file video"})
+		return
+	}
+	if int64(len(data)) > maxBytes {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": fmt.Sprintf("Ukuran video (%.2f MB) melebihi batas %.1f MB yang diatur Admin. Gunakan link YouTube atau Google Drive.", float64(len(data))/(1024*1024), maxMB),
+		})
 		return
 	}
 

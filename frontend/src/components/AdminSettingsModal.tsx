@@ -21,6 +21,12 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
   const [freeLimit, setFreeLimit] = useState<string>(
     String(initialSettings?.freeLimit ?? 10)
   );
+  const [videoFolderEnabled, setVideoFolderEnabled] = useState(
+    initialSettings?.videoFolderEnabled ?? true
+  );
+  const [videoMaxSizeMB, setVideoMaxSizeMB] = useState<string>(
+    String(initialSettings?.videoMaxSizeMB ?? 1.3)
+  );
   const [googleLoginEnabled, setGoogleLoginEnabled] = useState(false);
   const [googleClientId, setGoogleClientId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -43,13 +49,29 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
             if (cancelled) return;
             const nextEnabled = Boolean(json.enabled ?? json.data?.enabled ?? true);
             const nextLimit = Number(json.freeLimit ?? json.data?.freeLimit ?? 10);
+            const nextVideoFolder = Boolean(
+              json.videoFolderEnabled ?? json.data?.videoFolderEnabled ?? true
+            );
+            const nextVideoMaxMB = Number(
+              json.videoMaxSizeMB ?? json.data?.videoMaxSizeMB ?? 1.3
+            );
             setEnabled(nextEnabled);
             setFreeLimit(String(Number.isFinite(nextLimit) ? Math.max(0, nextLimit) : 10));
+            setVideoFolderEnabled(nextVideoFolder);
+            setVideoMaxSizeMB(
+              String(
+                Number.isFinite(nextVideoMaxMB) && nextVideoMaxMB > 0
+                  ? Math.round(nextVideoMaxMB * 10) / 10
+                  : 1.3
+              )
+            );
           })
           .catch(() => {
             if (cancelled || !initialSettings) return;
             setEnabled(initialSettings.enabled);
             setFreeLimit(String(initialSettings.freeLimit));
+            setVideoFolderEnabled(initialSettings.videoFolderEnabled ?? true);
+            setVideoMaxSizeMB(String(initialSettings.videoMaxSizeMB ?? 1.3));
           }),
         fetch('/api/settings/public')
           .then((res) => (res.ok ? res.json() : null))
@@ -76,6 +98,10 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
     setError('');
     setSuccessMsg('');
     const parsedLimit = Math.max(0, Math.min(1000, Math.floor(Number(freeLimit) || 0)));
+    const rawVideoMB = Number(String(videoMaxSizeMB).replace(',', '.'));
+    const parsedVideoMaxMB = Number.isFinite(rawVideoMB) && rawVideoMB > 0
+      ? Math.round(Math.max(0.1, Math.min(20, rawVideoMB)) * 10) / 10
+      : 1.3;
 
     try {
       const [paywallRes, googleRes] = await Promise.all([
@@ -88,6 +114,8 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
           body: JSON.stringify({
             enabled,
             freeLimit: parsedLimit,
+            videoFolderEnabled,
+            videoMaxSizeMB: parsedVideoMaxMB,
           }),
         }),
         fetch('/api/admin/settings/google', {
@@ -113,6 +141,11 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
       const saved: PaywallSettings = {
         enabled: json.enabled ?? json.data?.enabled ?? enabled,
         freeLimit: Number(json.freeLimit ?? json.data?.freeLimit ?? parsedLimit),
+        videoFolderEnabled:
+          json.videoFolderEnabled ?? json.data?.videoFolderEnabled ?? videoFolderEnabled,
+        videoMaxSizeMB: Number(
+          json.videoMaxSizeMB ?? json.data?.videoMaxSizeMB ?? parsedVideoMaxMB
+        ),
       };
       setEnabled(saved.enabled);
       setFreeLimit(String(saved.freeLimit));
@@ -312,6 +345,76 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
                 <code className="bg-[#F2F4F7] px-1.5 py-0.5 rounded text-[10px]">http://localhost:3000</code>.
               </p>
             </div>
+          </div>
+
+          {/* Video Produk Upload Policy Section */}
+          <div className="pt-3 border-t border-[#EAECF0] space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-[#101828]">
+                  Upload Video Produk (Dari Folder)
+                </p>
+                <p className="text-xs text-[#667085] mt-0.5">
+                  Atur apakah penulis boleh upload file video lokal dan batas ukuran maksimalnya. Link YouTube/Drive tetap bebas ukuran.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={videoFolderEnabled}
+                onClick={() => setVideoFolderEnabled((v) => !v)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                  videoFolderEnabled ? 'bg-[#0044ff]' : 'bg-[#D0D5DD]'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                    videoFolderEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {videoFolderEnabled && (
+              <div className="p-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="text-xs font-semibold text-[#344054]">
+                    Maksimal Ukuran File Video (MB)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0.1}
+                      max={20}
+                      step={0.1}
+                      value={videoMaxSizeMB}
+                      onChange={(e) => setVideoMaxSizeMB(e.target.value)}
+                      className="w-20 px-2.5 py-1.5 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#101828] text-right focus:outline-none focus:border-[#0044ff]"
+                    />
+                    <span className="text-xs font-medium text-[#667085]">MB</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[0.5, 1.3, 3, 10].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setVideoMaxSizeMB(String(preset))}
+                      className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition ${
+                        Number(videoMaxSizeMB) === preset
+                          ? 'bg-[#0044ff] text-white border-[#0044ff]'
+                          : 'bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]'
+                      }`}
+                    >
+                      {preset} MB
+                    </button>
+                  ))}
+                  <span className="text-[11px] text-[#667085] ml-auto">
+                    Disarankan 1.3 MB untuk Vercel
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#EAECF0]">

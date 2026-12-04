@@ -829,22 +829,25 @@ func (h *APIHandler) GetPaywallSettings(w http.ResponseWriter, r *http.Request) 
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	vidFolderEnabled := settings.VideoFolderEnabled == nil || *settings.VideoFolderEnabled
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
-		"success":   true,
-		"enabled":   settings.Enabled,
-		"freeLimit": settings.FreeLimit,
-		"data":      settings,
+		"success":            true,
+		"enabled":            settings.Enabled,
+		"freeLimit":          settings.FreeLimit,
+		"videoFolderEnabled": vidFolderEnabled,
+		"videoMaxSizeMB":     settings.VideoMaxSizeMB,
+		"data":               settings,
 	})
 }
 
 func (h *APIHandler) AdminUpdatePaywallSettings(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.requireAdmin(w, r)
+	user, ok := h.requirePermission(w, r, "settings:manage")
 	if !ok || user == nil {
 		return
 	}
 	var payload model.PaywallSettings
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format pengaturan paywall tidak valid"})
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format pengaturan tidak valid"})
 		return
 	}
 	updated, err := h.store.UpdatePaywallSettings(payload)
@@ -852,11 +855,14 @@ func (h *APIHandler) AdminUpdatePaywallSettings(w http.ResponseWriter, r *http.R
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	vidFolderEnabled := updated.VideoFolderEnabled == nil || *updated.VideoFolderEnabled
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
-		"success":   true,
-		"enabled":   updated.Enabled,
-		"freeLimit": updated.FreeLimit,
-		"data":      updated,
+		"success":            true,
+		"enabled":            updated.Enabled,
+		"freeLimit":          updated.FreeLimit,
+		"videoFolderEnabled": vidFolderEnabled,
+		"videoMaxSizeMB":     updated.VideoMaxSizeMB,
+		"data":               updated,
 	})
 }
 
