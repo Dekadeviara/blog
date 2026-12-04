@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { Article, AdBanner, AdPlacement, User } from '../types';
-import { useSiteCMS } from '../context/SiteCMSContext';
+import { resolveBrandFaviconURL, useSiteCMS } from '../context/SiteCMSContext';
 import { ArticleComments } from './ArticleComments';
 import { AdBannerSlot, pickAdForSlot } from './AdSlots';
 import { InArticleAd } from './InArticleAd';
@@ -165,6 +165,8 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
       ldEl.type = 'application/ld+json';
       document.head.appendChild(ldEl);
     }
+    const siteOrigin = 'https://www.sardeka.my.id';
+    const publisherLogo = resolveBrandFaviconURL(cms.brand.faviconUrl, siteOrigin);
     ldEl.textContent = JSON.stringify({
       '@context': 'https://schema.org',
       '@type': seo.schemaType || 'BlogPosting',
@@ -177,6 +179,15 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
         '@type': 'Person',
         name: article.author?.name || 'Redaksi',
       },
+      publisher: {
+        '@type': 'Organization',
+        name: cms.brand.siteName || 'ADT Blog',
+        url: `${siteOrigin}/`,
+        logo: {
+          '@type': 'ImageObject',
+          url: publisherLogo,
+        },
+      },
       mainEntityOfPage: canonical,
     });
 
@@ -184,7 +195,7 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
       const script = document.getElementById(ldId);
       if (script) script.remove();
     };
-  }, [article]);
+  }, [article, cms.brand.faviconUrl, cms.brand.siteName]);
 
   // Allocate at most one distinct ad per AdBannerSlot on the page (never repeating InArticleAd/SidebarAd)
   const allocatedSlotAds = useMemo(() => {

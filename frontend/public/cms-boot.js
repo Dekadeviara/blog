@@ -8,19 +8,25 @@
     if (typeof cms.brand.faviconUrl === 'string' && cms.brand.faviconUrl.trim()) {
       var fav = cms.brand.faviconUrl.trim();
       var lower = fav.toLowerCase();
-      if (
-        (lower.startsWith('https://') ||
-          lower.startsWith('http://') ||
-          (lower.startsWith('/') && !lower.startsWith('//')) ||
-          lower.startsWith('data:image/png;base64,') ||
-          lower.startsWith('data:image/jpeg;base64,') ||
-          lower.startsWith('data:image/webp;base64,'))
-      ) {
-        var icons = document.querySelectorAll(
-          'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
-        );
-        for (var i = 0; i < icons.length; i++) {
-          icons[i].setAttribute('href', fav);
+      var isDefault =
+        fav === '/favicon.png' ||
+        fav.indexOf('/favicon.png?') === 0 ||
+        fav === '/favicon.ico' ||
+        fav.indexOf('/favicon.ico?') === 0;
+      if (!isDefault) {
+        var resolvedFav = lower.indexOf('data:') === 0 ? '/api/brand/favicon?v=6' : fav;
+        var resolvedLower = resolvedFav.toLowerCase();
+        if (
+          resolvedLower.indexOf('https://') === 0 ||
+          resolvedLower.indexOf('http://') === 0 ||
+          (resolvedFav.charAt(0) === '/' && resolvedFav.indexOf('//') !== 0)
+        ) {
+          var icons = document.querySelectorAll(
+            'link[rel="icon"]:not([href*=".ico"]), link[rel="apple-touch-icon"]'
+          );
+          for (var i = 0; i < icons.length; i++) {
+            icons[i].setAttribute('href', resolvedFav);
+          }
         }
       }
     }

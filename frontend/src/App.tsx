@@ -3,7 +3,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Article, Category, User, AdBanner, HeroBannerSettings, SeriesPartSummary } from './types';
 import { hasPermission } from './types';
 import type { SiteCMSConfig } from './types';
-import { DEFAULT_SITE_CMS, SiteCMSProvider } from './context/SiteCMSContext';
+import {
+  DEFAULT_SITE_CMS,
+  SiteCMSProvider,
+  isDefaultBrandFaviconURL,
+  resolveBrandFaviconURL,
+} from './context/SiteCMSContext';
 import { Navbar } from './components/Navbar';
 import { CategoryFilter, type ArticleSortOption } from './components/CategoryFilter';
 import { ArticleCard } from './components/ArticleCard';
@@ -133,26 +138,29 @@ export default function App() {
     document.documentElement.style.setProperty('--brand-accent-hover', accentHover);
   }, [siteCMS.brand.accentColor, siteCMS.brand.accentHoverColor]);
 
-  // Dynamic Favicon synced with CMS (updates all icon & apple-touch-icon links)
+  // Dynamic Favicon synced with CMS (keeps stable HTTP URLs for search crawlers)
   useEffect(() => {
-    const iconUrl = (siteCMS.brand.faviconUrl || '').trim();
-    if (!iconUrl) return;
+    const rawIcon = (siteCMS.brand.faviconUrl || '').trim();
+    if (isDefaultBrandFaviconURL(rawIcon)) return;
+    const targetHref = isCmsPreview && rawIcon.startsWith('data:')
+      ? rawIcon
+      : resolveBrandFaviconURL(rawIcon);
     const iconLinks = document.querySelectorAll<HTMLLinkElement>(
-      'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]'
+      'link[rel="icon"]:not([href*=".ico"]), link[rel="apple-touch-icon"]'
     );
     if (iconLinks.length === 0) {
       const link = document.createElement('link');
       link.rel = 'icon';
-      link.href = iconUrl;
+      link.href = targetHref;
       document.head.appendChild(link);
       return;
     }
     iconLinks.forEach((link) => {
-      if (link.href !== iconUrl) {
-        link.href = iconUrl;
+      if (link.getAttribute('href') !== targetHref) {
+        link.setAttribute('href', targetHref);
       }
     });
-  }, [siteCMS.brand.faviconUrl]);
+  }, [siteCMS.brand.faviconUrl, isCmsPreview]);
 
   return (
     <SiteCMSProvider value={siteCMS}>
@@ -844,17 +852,7 @@ function AppContent({
     upsertMeta('property', 'og:title', pageTitle);
     upsertMeta('property', 'og:description', pageDesc);
     upsertMeta('property', 'og:url', canonicalUrl);
-    const rawFavicon = (siteCMS.brand.faviconUrl || '').trim();
-    const ogSocialImage =
-      !rawFavicon || rawFavicon === '/favicon.png' || rawFavicon.startsWith('/favicon.png?')
-        ? `${siteOrigin}/favicon.png?v=6`
-        : rawFavicon.startsWith('data:')
-          ? `${siteOrigin}/api/brand/favicon`
-          : rawFavicon.startsWith('/')
-            ? `${siteOrigin}${rawFavicon}`
-            : /^https?:\/\//i.test(rawFavicon)
-              ? rawFavicon
-              : `${siteOrigin}/favicon.png?v=6`;
+    const ogSocialImage = resolveBrandFaviconURL(siteCMS.brand.faviconUrl, siteOrigin);
     upsertMeta('property', 'og:image', ogSocialImage);
     upsertMeta('name', 'twitter:image', ogSocialImage);
 
@@ -887,6 +885,15 @@ function AppContent({
         alternateName: 'sardeka.my.id',
         description: pageDesc,
         url: `${siteOrigin}/`,
+        publisher: {
+          '@type': 'Organization',
+          name: siteCMS.brand.siteName,
+          url: `${siteOrigin}/`,
+          logo: {
+            '@type': 'ImageObject',
+            url: ogSocialImage,
+          },
+        },
       });
     } else {
       document.getElementById(siteJsonLdId)?.remove();

@@ -88,7 +88,7 @@ func requestOrigin(r *http.Request) string {
 	return fmt.Sprintf("%s://%s", proto, host)
 }
 
-func (h *APIHandler) buildEffectiveSEO(a *model.Article, siteName, origin string) map[string]interface{} {
+func (h *APIHandler) buildEffectiveSEO(a *model.Article, siteName, logoURL, origin string) map[string]interface{} {
 	selfURL := fmt.Sprintf("%s/%s/", origin, strings.Trim(a.Slug, "/"))
 	seo := model.PostSEO{SchemaType: "BlogPosting"}
 	if a.SEO != nil {
@@ -150,6 +150,11 @@ func (h *APIHandler) buildEffectiveSEO(a *model.Article, siteName, origin string
 		"publisher": map[string]interface{}{
 			"@type": "Organization",
 			"name":  siteName,
+			"url":   origin + "/",
+			"logo": map[string]interface{}{
+				"@type": "ImageObject",
+				"url":   logoURL,
+			},
 		},
 		"datePublished":    a.PublishedAt.UTC().Format(time.RFC3339),
 		"mainEntityOfPage": canonical,
@@ -467,13 +472,10 @@ func (h *APIHandler) ResolveArticleSEOOrRedirect(w http.ResponseWriter, r *http.
 	}
 	origin := requestOrigin(r)
 	cmsCfg, _ := h.store.GetSiteCMS()
-	siteName := "ADT Blog"
-	if cmsCfg != nil && strings.TrimSpace(cmsCfg.Brand.SiteName) != "" {
-		siteName = cmsCfg.Brand.SiteName
-	}
+	siteName, logoURL := resolveSiteBrandSEO(cmsCfg, origin)
 
 	if art, err := h.store.GetArticleBySlug(slug); err == nil && art != nil && art.Status == "published" {
-		meta := h.buildEffectiveSEO(art, siteName, origin)
+		meta := h.buildEffectiveSEO(art, siteName, logoURL, origin)
 		h.writeJSON(w, http.StatusOK, map[string]interface{}{
 			"status": 200,
 			"seo":    meta,
@@ -536,10 +538,7 @@ func (h *APIHandler) ServeSSRArticleMeta(w http.ResponseWriter, r *http.Request)
 	}
 	origin := requestOrigin(r)
 	cmsCfg, _ := h.store.GetSiteCMS()
-	siteName := "ADT Blog"
-	if cmsCfg != nil && strings.TrimSpace(cmsCfg.Brand.SiteName) != "" {
-		siteName = cmsCfg.Brand.SiteName
-	}
+	siteName, logoURL := resolveSiteBrandSEO(cmsCfg, origin)
 
 	art, err := h.store.GetArticleBySlug(slug)
 	if err != nil || art == nil || art.Status != "published" {
@@ -554,7 +553,7 @@ func (h *APIHandler) ServeSSRArticleMeta(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	meta := h.buildEffectiveSEO(art, siteName, origin)
+	meta := h.buildEffectiveSEO(art, siteName, logoURL, origin)
 	jsonLDB, _ := json.Marshal(meta["jsonLd"])
 	titleEsc := html.EscapeString(fmt.Sprint(meta["title"]))
 	descEsc := html.EscapeString(fmt.Sprint(meta["description"]))
@@ -568,6 +567,10 @@ func (h *APIHandler) ServeSSRArticleMeta(w http.ResponseWriter, r *http.Request)
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
+  <link rel="icon" href="/favicon.ico?v=6" />
+  <link rel="shortcut icon" href="/favicon.ico?v=6" />
+  <link rel="icon" type="image/png" sizes="384x384" href="/favicon.png?v=6" />
+  <link rel="apple-touch-icon" href="/favicon.png?v=6" />
   <title>%s</title>
   <meta name="description" content="%s" />
   <meta name="robots" content="%s" />

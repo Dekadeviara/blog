@@ -136,8 +136,13 @@ func TestScheduledPublishingAndSitemapAndRedirects(t *testing.T) {
 	robotsReq.Host = "www.sardeka.my.id"
 	robotsRec := httptest.NewRecorder()
 	h.ServeRobotsTxt(robotsRec, robotsReq)
-	if robotsRec.Code != http.StatusOK || !strings.Contains(robotsRec.Body.String(), "Sitemap: https://www.sardeka.my.id/sitemap.xml") {
-		t.Fatalf("unexpected robots.txt: %d %s", robotsRec.Code, robotsRec.Body.String())
+	robotsBody := robotsRec.Body.String()
+	if robotsRec.Code != http.StatusOK ||
+		!strings.Contains(robotsBody, "Sitemap: https://www.sardeka.my.id/sitemap.xml") ||
+		!strings.Contains(robotsBody, "Allow: /api/brand/favicon") ||
+		!strings.Contains(robotsBody, "Allow: /api/articles") ||
+		!strings.Contains(robotsBody, "Disallow: /api/") {
+		t.Fatalf("unexpected robots.txt: %d %s", robotsRec.Code, robotsBody)
 	}
 
 	// Spoofed Host / X-Forwarded-Host / X-Forwarded-Proto must never poison sitemap URLs

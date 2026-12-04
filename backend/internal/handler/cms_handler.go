@@ -63,29 +63,55 @@ func (h *APIHandler) ServeBrandFavicon(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, fav, http.StatusFound)
 }
 
+func resolvePublicFaviconURL(cfg *model.SiteCMSConfig) string {
+	fav := "/favicon.png?v=6"
+	if cfg == nil {
+		return fav
+	}
+	f := strings.TrimSpace(cfg.Brand.FaviconURL)
+	if f == "" || f == "/favicon.png" || strings.HasPrefix(f, "/favicon.png?") || f == "/favicon.ico" || strings.HasPrefix(f, "/favicon.ico?") {
+		return fav
+	}
+	lower := strings.ToLower(f)
+	if strings.HasPrefix(lower, "data:") || strings.HasPrefix(lower, "/api/brand/favicon") {
+		return "/api/brand/favicon?v=6"
+	}
+	if (strings.HasPrefix(f, "/") && !strings.HasPrefix(f, "//")) ||
+		strings.HasPrefix(lower, "https://") ||
+		strings.HasPrefix(lower, "http://") {
+		return f
+	}
+	return fav
+}
+
+func resolveSiteBrandSEO(cfg *model.SiteCMSConfig, origin string) (siteName, logoURL string) {
+	siteName = "ADT Blog"
+	if cfg != nil && strings.TrimSpace(cfg.Brand.SiteName) != "" {
+		siteName = strings.TrimSpace(cfg.Brand.SiteName)
+	}
+	logoPath := resolvePublicFaviconURL(cfg)
+	if strings.HasPrefix(logoPath, "/") {
+		logoURL = strings.TrimRight(origin, "/") + logoPath
+	} else {
+		logoURL = logoPath
+	}
+	return siteName, logoURL
+}
+
 func (h *APIHandler) ServeWebManifest(w http.ResponseWriter, r *http.Request) {
 	siteName := "ADT Blog"
 	description := "Publikasi, wawasan bisnis, dan inovasi teknologi"
-	fav := "/favicon.png?v=6"
-
-	if cfg, err := h.store.GetSiteCMS(); err == nil && cfg != nil {
+	var cfg *model.SiteCMSConfig
+	if loaded, err := h.store.GetSiteCMS(); err == nil && loaded != nil {
+		cfg = loaded
 		if n := strings.TrimSpace(cfg.Brand.SiteName); n != "" {
 			siteName = n
 		}
 		if d := strings.TrimSpace(cfg.Footer.Description); d != "" {
 			description = d
 		}
-		if f := strings.TrimSpace(cfg.Brand.FaviconURL); f != "" &&
-			f != "/favicon.png" && !strings.HasPrefix(f, "/favicon.png?") {
-			if strings.HasPrefix(strings.ToLower(f), "data:") {
-				fav = "/api/brand/favicon?v=6"
-			} else if (strings.HasPrefix(f, "/") && !strings.HasPrefix(f, "//")) ||
-				strings.HasPrefix(strings.ToLower(f), "https://") ||
-				strings.HasPrefix(strings.ToLower(f), "http://") {
-				fav = f
-			}
-		}
 	}
+	fav := resolvePublicFaviconURL(cfg)
 
 	iconType := "image/png"
 	iconSizes := "384x384"

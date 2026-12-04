@@ -609,7 +609,7 @@ func (h *APIHandler) ServeSitemapPostsXML(w http.ResponseWriter, r *http.Request
 func (h *APIHandler) ServeRobotsTxt(w http.ResponseWriter, r *http.Request) {
 	origin := requestOrigin(r)
 	body := fmt.Sprintf(
-		"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /super-admin\nDisallow: /dashboard\nDisallow: /api/\n\nSitemap: %s/sitemap.xml\n",
+		"User-agent: *\nAllow: /\nAllow: /api/articles\nAllow: /api/categories\nAllow: /api/cms\nAllow: /api/brand/favicon\nAllow: /api/manifest.webmanifest\nAllow: /api/hero-settings\nAllow: /api/seo/resolve\nAllow: /api/uploads/\nAllow: /api/profiles/\nAllow: /api/reels\nAllow: /api/tags\nAllow: /api/ads/active\nAllow: /api/ads/creatives/\nDisallow: /admin\nDisallow: /super-admin\nDisallow: /dashboard\nDisallow: /api/\n\nSitemap: %s/sitemap.xml\n",
 		strings.TrimRight(origin, "/"),
 	)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

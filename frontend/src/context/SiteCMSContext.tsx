@@ -187,3 +187,35 @@ export const SiteCMSProvider: React.FC<{
 export function useSiteCMS(): SiteCMSConfig {
   return useContext(SiteCMSContext);
 }
+
+const DEFAULT_FAVICON_PATH = '/favicon.png?v=6';
+
+export function isDefaultBrandFaviconURL(rawFavicon?: string): boolean {
+  const fav = (rawFavicon || '').trim();
+  return (
+    !fav ||
+    fav === '/favicon.png' ||
+    fav.startsWith('/favicon.png?') ||
+    fav === '/favicon.ico' ||
+    fav.startsWith('/favicon.ico?')
+  );
+}
+
+export function resolveBrandFaviconURL(rawFavicon?: string, origin = ''): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const fav = (rawFavicon || '').trim();
+  if (isDefaultBrandFaviconURL(fav)) {
+    return `${cleanOrigin}${DEFAULT_FAVICON_PATH}`;
+  }
+  const lower = fav.toLowerCase();
+  if (lower.startsWith('data:') || lower.startsWith('/api/brand/favicon')) {
+    return `${cleanOrigin}/api/brand/favicon?v=6`;
+  }
+  if (fav.startsWith('/') && !fav.startsWith('//')) {
+    return `${cleanOrigin}${fav}`;
+  }
+  if (/^https?:\/\//i.test(fav)) {
+    return fav;
+  }
+  return `${cleanOrigin}${DEFAULT_FAVICON_PATH}`;
+}
