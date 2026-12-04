@@ -817,11 +817,11 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
       <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
         <div className="px-4 sm:px-5 py-3 border-b border-[#EAECF0] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white flex items-center justify-center shadow-xs">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#F97316] to-[var(--brand-accent)] text-white flex items-center justify-center shadow-xs">
               <Bot className="w-4 h-4" />
             </div>
             <span className="text-sm font-extrabold tracking-tight text-[#101828]">
-              DagangRank <span className="text-[#EA580C]">AI</span>
+              DagangRank <span className="text-[var(--brand-accent)]">AI</span>
             </span>
           </div>
 
@@ -870,7 +870,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                   </span>
                 )}
                 {t.id === 'upload' && parsedJsonPreview.items.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-blue-50 text-[#EA580C]">
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-blue-50 text-[var(--brand-accent)]">
                     {parsedJsonPreview.items.length}
                   </span>
                 )}
@@ -912,7 +912,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
               <button
                 type="button"
                 onClick={() => setActiveTab('keywords')}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Riset Baru
@@ -950,7 +950,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
-                className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
               >
                 Kelola / Lihat Token →
               </button>
@@ -968,7 +968,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
               <button
                 type="button"
                 onClick={() => setActiveTab('funnel')}
-                className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
               >
                 Susun Funnel →
               </button>
@@ -986,7 +986,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
               <button
                 type="button"
                 onClick={() => setActiveTab('history')}
-                className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
               >
                 Riwayat Import →
               </button>
@@ -1054,7 +1054,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                     <button
                       type="button"
                       onClick={() => setActiveTab(step.tab)}
-                      className="text-left text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                      className="text-left text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
                     >
                       Buka →
                     </button>
@@ -1162,7 +1162,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
       {activeTab === 'site' && (
         <div className="space-y-5">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-accent)]">
               LANGKAH 1 DARI 5
             </div>
             <h2 className="text-xl font-extrabold tracking-tight text-[#101828] mt-0.5">
@@ -1196,7 +1196,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                   }))
                 }
                 placeholder="https://www.sardeka.my.id/"
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-white border border-[#EAECF0] focus:border-[#EA580C] rounded-xl outline-none"
+                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-white border border-[#EAECF0] focus:border-[var(--brand-accent)] rounded-xl outline-none"
               />
             </div>
 
@@ -1293,7 +1293,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                     'Data Perusahaan otomatis disusun dari data CMS & disimpan.'
                   );
                 }}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${aiRunningTask === 'analyze_site' ? 'animate-spin' : ''}`} />
                 {aiRunningTask === 'analyze_site' ? 'Menganalisa via AI...' : 'Analisa Otomatis'}
@@ -1362,7 +1362,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                       siteProfile: { ...prev.siteProfile, siteName: e.target.value },
                     }))
                   }
-                  className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                  className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                 />
               </div>
               <div className="space-y-1">
@@ -1378,7 +1378,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                       siteProfile: { ...prev.siteProfile, niche: e.target.value },
                     }))
                   }
-                  className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                  className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                 />
               </div>
               <div className="space-y-1">
@@ -1394,7 +1394,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                       siteProfile: { ...prev.siteProfile, toneOfVoice: e.target.value },
                     }))
                   }
-                  className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                  className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                 />
               </div>
             </div>
@@ -1413,7 +1413,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                   }))
                 }
                 placeholder={`# DATA PROFIL PERUSAHAAN (SEO & CONTENT GUIDELINE)\n\n### 1. Nama Perusahaan / Brand\n...\n\n### 2. Bidang Usaha\n...\n\n### 3. Layanan & Produk Utama\n...`}
-                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
               />
             </div>
 
@@ -1421,7 +1421,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
               <button
                 type="submit"
                 disabled={saving}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
                 {saving ? 'Menyimpan...' : 'Simpan Data Perusahaan'}
@@ -1430,7 +1430,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
               <button
                 type="button"
                 onClick={() => setActiveTab('keywords')}
-                className="text-xs font-semibold text-[#EA580C] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-[var(--brand-accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 Lanjut ke 2. Kata Kunci <ArrowRight className="w-3.5 h-3.5" />
               </button>
@@ -1443,7 +1443,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
       {activeTab === 'keywords' && (
         <div className="space-y-5">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-accent)]">
               LANGKAH 2 DARI 5
             </div>
             <h2 className="text-xl font-extrabold tracking-tight text-[#101828] mt-0.5">
@@ -1479,7 +1479,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                     type="text"
                     value={keywordCategory}
                     onChange={(e) => setKeywordCategory(e.target.value)}
-                    className="w-40 px-2.5 py-1 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-lg outline-none"
+                    className="w-40 px-2.5 py-1 text-xs bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-lg outline-none"
                   />
                 </div>
               </div>
@@ -1488,7 +1488,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                 value={bulkKeywordsInput}
                 onChange={(e) => setBulkKeywordsInput(e.target.value)}
                 placeholder={"cara jualan otomatis di whatsapp\ntips optimasi seo blog 2026\nstrategi konten umkm\nrekomendasi software kasir umkm"}
-                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
               />
             </div>
 
@@ -1497,7 +1497,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                 type="button"
                 disabled={saving || !bulkKeywordsInput.trim()}
                 onClick={handleAddKeywords}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <span>Simpan Kata Kunci & Lanjut ke Langkah 3: Susun</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1507,7 +1507,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                 <button
                   type="button"
                   onClick={() => setActiveTab('funnel')}
-                  className="text-xs font-semibold text-[#EA580C] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[var(--brand-accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   Lihat {config.keywords.length} kata kunci tersimpan di Susun Funnel →
                 </button>
@@ -1533,7 +1533,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                           </span>
                         )}
                         {kw.funnel && (
-                          <span className="ml-1.5 px-2 py-0.5 rounded-full bg-orange-50 text-[#EA580C] text-[11px] font-semibold">
+                          <span className="ml-1.5 px-2 py-0.5 rounded-full bg-orange-50 text-[var(--brand-accent)] text-[11px] font-semibold">
                             {kw.funnel}
                           </span>
                         )}
@@ -1576,7 +1576,7 @@ ${config.siteProfile.callToAction || `Kunjungi ${url} untuk informasi dan pandua
                 value={researchTopic}
                 onChange={(e) => setResearchTopic(e.target.value)}
                 placeholder={`contoh: ${config.siteProfile.niche || 'service AC rumah di Bandung'}`}
-                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-white border border-[#EAECF0] focus:border-[#EA580C] rounded-xl outline-none"
+                className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-white border border-[#EAECF0] focus:border-[var(--brand-accent)] rounded-xl outline-none"
               />
             </div>
 
@@ -1684,7 +1684,7 @@ Format output sebagai tabel markdown:
                   setResearchResultText(md);
                   onNotify?.('Hasil riset template disiapkan (isi API Key & Endpoint di Pengaturan untuk riset live AI).');
                 }}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${aiRunningTask === 'research_keywords' ? 'animate-spin' : ''}`} />
                 {aiRunningTask === 'research_keywords' ? 'Meriset via API...' : 'Riset Otomatis via API'}
@@ -1723,7 +1723,7 @@ Format output sebagai tabel markdown:
                 value={researchResultText}
                 onChange={(e) => setResearchResultText(e.target.value)}
                 placeholder="Hasil riset AI (tabel markdown TOFU / MOFU / BOFU) akan muncul di sini atau tempel hasil dari AI eksternal..."
-                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
               />
             </div>
 
@@ -1770,7 +1770,7 @@ Format output sebagai tabel markdown:
       {activeTab === 'funnel' && (
         <div className="space-y-5">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-accent)]">
               LANGKAH 3 DARI 5
             </div>
             <h2 className="text-xl font-extrabold tracking-tight text-[#101828] mt-0.5">
@@ -1829,7 +1829,7 @@ Format output sebagai tabel markdown:
                     'Kata kunci otomatis diklasifikasikan (BOFU → MOFU → TOFU) & disimpan.'
                   );
                 }}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className={`w-3.5 h-3.5 ${aiRunningTask === 'classify_funnel' ? 'animate-spin' : ''}`} />
                 {aiRunningTask === 'classify_funnel' ? 'Menyusun via AI...' : 'Susun Otomatis'}
@@ -1846,7 +1846,7 @@ Format output sebagai tabel markdown:
                 value={finalFunnelLine}
                 onChange={(e) => setFinalFunnelLine(e.target.value)}
                 placeholder="Biaya pembuatan website Bandung (BOFU), Vendor software house Indonesia (BOFU), Cara memilih software kasir (MOFU)"
-                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
               />
             </div>
 
@@ -1900,7 +1900,7 @@ Format output sebagai tabel markdown:
               <button
                 type="button"
                 onClick={() => setActiveTab('prompt')}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Lanjut ke Langkah 4: Eksekusi Artikel</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1942,7 +1942,7 @@ Format output sebagai tabel markdown:
                         value={kw.title || ''}
                         onChange={(e) => handleUpdateKeywordField(kw.id, { title: e.target.value })}
                         placeholder="Saran judul artikel (opsional)..."
-                        className="min-h-[34px] px-3 py-1 text-xs border border-[#EAECF0] rounded-lg bg-white outline-none focus:border-[#EA580C]"
+                        className="min-h-[34px] px-3 py-1 text-xs border border-[#EAECF0] rounded-lg bg-white outline-none focus:border-[var(--brand-accent)]"
                       />
                     </div>
                   ))}
@@ -1982,7 +1982,7 @@ Format output sebagai tabel markdown:
                   <button
                     type="button"
                     onClick={() => setActiveTab('prompt')}
-                    className="font-semibold text-[#EA580C] underline cursor-pointer"
+                    className="font-semibold text-[var(--brand-accent)] underline cursor-pointer"
                   >
                     langkah 4: Prompt Artikel
                   </button>
@@ -2001,7 +2001,7 @@ Format output sebagai tabel markdown:
                     'prompt3'
                   )
                 }
-                className="min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {copiedField === 'prompt3' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedField === 'prompt3' ? 'Tersalin' : 'Salin Prompt'}
@@ -2041,7 +2041,7 @@ Format output sebagai tabel markdown:
         return (
           <div className="space-y-5">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-accent)]">
                 LANGKAH 4 DARI 5
               </div>
               <h2 className="text-xl font-extrabold tracking-tight text-[#101828] mt-0.5">
@@ -2066,14 +2066,14 @@ Format output sebagai tabel markdown:
                   value={finalFunnelLine}
                   onChange={(e) => setFinalFunnelLine(e.target.value)}
                   placeholder="Biaya pembuatan website Bandung (BOFU), Vendor software house Indonesia (BOFU)"
-                  className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                  className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                 />
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#101828] text-white text-[10px] font-bold">
                     BOFU
                   </span>
                   <span className="font-bold text-[#101828]">{bofuCountLine}</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-100 text-[#EA580C] text-[10px] font-bold">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-100 text-[var(--brand-accent)] text-[10px] font-bold">
                     MOFU
                   </span>
                   <span className="font-bold text-[#101828]">{mofuCountLine}</span>
@@ -2153,7 +2153,7 @@ Format output sebagai tabel markdown:
                           setPromptStatusMode(opt.id);
                           setImportMode(opt.id);
                         }}
-                        className="text-[#EA580C] accent-[#EA580C]"
+                        className="text-[var(--brand-accent)] accent-[var(--brand-accent)]"
                       />
                       <span className="font-medium">{opt.label}</span>
                     </label>
@@ -2185,7 +2185,7 @@ Format output sebagai tabel markdown:
                         onClick={() => setBatchSize(preset)}
                         className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
                           batchSize === preset
-                            ? 'border-[#EA580C] text-[#EA580C] bg-orange-50'
+                            ? 'border-[var(--brand-accent)] text-[var(--brand-accent)] bg-orange-50'
                             : 'border-[#EAECF0] text-[#344054] bg-white hover:bg-[#F9FAFB]'
                         }`}
                       >
@@ -2207,7 +2207,7 @@ Format output sebagai tabel markdown:
                         name="aiFileFormat"
                         checked={aiFileFormat === 'batch'}
                         onChange={() => setAiFileFormat('batch')}
-                        className="mt-0.5 accent-[#EA580C]"
+                        className="mt-0.5 accent-[var(--brand-accent)]"
                       />
                       <div>
                         <div className="font-semibold text-[#101828]">
@@ -2224,7 +2224,7 @@ Format output sebagai tabel markdown:
                         name="aiFileFormat"
                         checked={aiFileFormat === 'single'}
                         onChange={() => setAiFileFormat('single')}
-                        className="mt-0.5 accent-[#EA580C]"
+                        className="mt-0.5 accent-[var(--brand-accent)]"
                       />
                       <div>
                         <div className="font-semibold text-[#101828]">1 file per artikel</div>
@@ -2307,7 +2307,7 @@ Format output sebagai tabel markdown:
                         `Draf JSON untuk ${starterJson.length} kata kunci disiapkan. Periksa lalu impor!`
                       );
                     }}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
                     <Sparkles className={`w-3.5 h-3.5 ${aiRunningTask === 'generate_articles' ? 'animate-spin' : ''}`} />
                     {aiRunningTask === 'generate_articles'
@@ -2329,7 +2329,7 @@ Format output sebagai tabel markdown:
                     <button
                       type="button"
                       onClick={() => void handleCopy(effectivePrompt, 'prompt')}
-                      className="px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-[11px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-[11px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       {copiedField === 'prompt' ? (
                         <Check className="w-3.5 h-3.5" />
@@ -2383,7 +2383,7 @@ Format output sebagai tabel markdown:
         return (
           <div className="space-y-5">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#EA580C]">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--brand-accent)]">
                 LANGKAH 5 DARI 5
               </div>
               <h2 className="text-xl font-extrabold tracking-tight text-[#101828] mt-0.5">
@@ -2400,7 +2400,7 @@ Format output sebagai tabel markdown:
                 <button
                   type="button"
                   onClick={() => setShowRawJsonPaste((v) => !v)}
-                  className="text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
                 >
                   {showRawJsonPaste ? 'Sembunyikan Editor JSON' : 'Atau Tempel Teks JSON Manual'}
                 </button>
@@ -2421,7 +2421,7 @@ Format output sebagai tabel markdown:
                   }}
                   className={`block cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
                     isDraggingJson
-                      ? 'border-[#EA580C] bg-orange-50/50'
+                      ? 'border-[var(--brand-accent)] bg-orange-50/50'
                       : 'border-[#EAECF0] bg-[#F9FAFB] hover:border-slate-300'
                   }`}
                 >
@@ -2439,7 +2439,7 @@ Format output sebagai tabel markdown:
                     <Upload className="w-5 h-5 text-[#667085]" />
                     <div className="text-xs font-semibold text-[#101828]">
                       Seret file JSON ke sini, atau{' '}
-                      <span className="text-[#EA580C] underline">pilih file</span>
+                      <span className="text-[var(--brand-accent)] underline">pilih file</span>
                     </div>
                     <p className="text-[11px] text-[#667085]">
                       Satu file bisa berisi banyak artikel (format batch) atau satu artikel. Bisa memilih banyak file sekaligus (maksimal 20 file).
@@ -2463,7 +2463,7 @@ Format output sebagai tabel markdown:
                     value={rawJsonInput}
                     onChange={(e) => setRawJsonInput(e.target.value)}
                     placeholder='[{"title": "Judul Artikel", "content": "<p>Isi artikel...</p>", "category": "Business Growth"}]'
-                    className="w-full p-3.5 text-xs font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                    className="w-full p-3.5 text-xs font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                   />
                 </div>
               )}
@@ -2505,7 +2505,7 @@ Format output sebagai tabel markdown:
                         name="uploadStatusMode"
                         checked={importMode === opt.id}
                         onChange={() => setImportMode(opt.id)}
-                        className="accent-[#EA580C]"
+                        className="accent-[var(--brand-accent)]"
                       />
                       <span className="font-medium">{opt.label}</span>
                     </label>
@@ -2521,7 +2521,7 @@ Format output sebagai tabel markdown:
                   type="checkbox"
                   checked={overwriteDrafts}
                   onChange={(e) => setOverwriteDrafts(e.target.checked)}
-                  className="rounded border-slate-300 accent-[#EA580C]"
+                  className="rounded border-slate-300 accent-[var(--brand-accent)]"
                 />
                 <span>
                   Timpa draft yang sudah ada dengan judul/slug yang sama (artikel yang sudah terbit tidak pernah ditimpa)
@@ -2534,7 +2534,7 @@ Format output sebagai tabel markdown:
                     type="button"
                     disabled={parsedJsonPreview.items.length === 0}
                     onClick={() => setActiveTab('queue')}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
                     <CalendarClock className="w-4 h-4" />
                     Atur Jadwal di Antrean Otomatis ({parsedJsonPreview.items.length})
@@ -2544,7 +2544,7 @@ Format output sebagai tabel markdown:
                     type="button"
                     disabled={importing || parsedJsonPreview.items.length === 0}
                     onClick={() => void handleImportSubmit(importMode)}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
                     <Upload className="w-4 h-4" />
                     {importing
@@ -2663,7 +2663,7 @@ Format output sebagai tabel markdown:
                   type="button"
                   disabled={logs.length === 0}
                   onClick={handleExportLogsCSV}
-                  className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                  className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download Excel
@@ -2712,7 +2712,7 @@ Format output sebagai tabel markdown:
                   type="button"
                   disabled={importing}
                   onClick={() => void handleImportSubmit('scheduled')}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <CalendarClock className="w-4 h-4" />
                   {importing
@@ -2788,7 +2788,7 @@ Format output sebagai tabel markdown:
                             Menunggu Jadwal
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-semibold text-[#EA580C]">{item.title}</td>
+                        <td className="py-3 px-4 font-semibold text-[var(--brand-accent)]">{item.title}</td>
                         <td className="py-3 px-3 text-[#667085]">Belum dijadwalkan</td>
                         <td className="py-3 px-4 text-[#667085]">Siap masuk antrean</td>
                       </tr>
@@ -2800,7 +2800,7 @@ Format output sebagai tabel markdown:
                           <button
                             type="button"
                             onClick={() => setActiveTab('upload')}
-                            className="font-semibold text-[#EA580C] underline cursor-pointer"
+                            className="font-semibold text-[var(--brand-accent)] underline cursor-pointer"
                           >
                             Upload JSON
                           </button>
@@ -2960,7 +2960,7 @@ Format output sebagai tabel markdown:
                     value={imgKeyword}
                     onChange={(e) => setImgKeyword(e.target.value)}
                     placeholder="Contoh: Buat gambar teknisi sedang membersihkan filter AC dengan teliti di rumah modern, pencahayaan alami terang, gaya foto realistis editorial, tanpa teks tanpa watermark"
-                    className="w-full p-3.5 text-xs bg-white border border-[#EAECF0] focus:border-[#EA580C] rounded-xl outline-none"
+                    className="w-full p-3.5 text-xs bg-white border border-[#EAECF0] focus:border-[var(--brand-accent)] rounded-xl outline-none"
                   />
                   <p className="text-[11px] text-[#667085]">
                     Tips: Anda bisa menyalin instruksi gambar dari brief artikel lalu menempelkannya (paste) di sini.
@@ -2987,7 +2987,7 @@ Format output sebagai tabel markdown:
                       <button
                         type="button"
                         onClick={() => setActiveTab('settings')}
-                        className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
                       >
                         Pakai key lain / Kelola di Pengaturan
                       </button>
@@ -3097,7 +3097,7 @@ Format output sebagai tabel markdown:
 
                       onNotify?.('Prompt gambar siap disalin di panel Hasil.');
                     }}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
                     <ImageIcon className={`w-4 h-4 ${aiRunningTask === 'generate_image' ? 'animate-pulse' : ''}`} />
                     {aiRunningTask === 'generate_image' ? 'Membuat Gambar...' : 'Generate Gambar Sekarang'}
@@ -3210,7 +3210,7 @@ Format output sebagai tabel markdown:
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#EA580C] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[var(--brand-accent)] flex items-center justify-center shrink-0">
                   <Bot className="w-5 h-5" />
                 </div>
                 <div>
@@ -3244,7 +3244,7 @@ Format output sebagai tabel markdown:
                         setConfig((prev) => ({ ...prev, dagangBotApiKey: e.target.value }))
                       }
                       placeholder="Tempel API Key dari dashboard DagangRank..."
-                      className="w-full min-h-[42px] pl-3.5 pr-10 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                      className="w-full min-h-[42px] pl-3.5 pr-10 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                     />
                     <button
                       type="button"
@@ -3282,7 +3282,7 @@ Format output sebagai tabel markdown:
                     setConfig((prev) => ({ ...prev, dagangBotEndpointUrl: e.target.value }))
                   }
                   placeholder="https://api.dagangbot.com/..."
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                 />
               </div>
             </div>
@@ -3299,7 +3299,7 @@ Format output sebagai tabel markdown:
                     setConfig((prev) => ({ ...prev, defaultAuthorName: e.target.value }))
                   }
                   placeholder="DagangRank AI"
-                  className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#EA580C] focus:bg-white rounded-xl outline-none"
+                  className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                 />
               </div>
 
@@ -3334,7 +3334,7 @@ Format output sebagai tabel markdown:
                       defaultStatus: e.target.checked ? prev.defaultStatus : 'draft',
                     }))
                   }
-                  className="rounded border-slate-300 text-[#EA580C]"
+                  className="rounded border-slate-300 text-[var(--brand-accent)]"
                 />
                 <span>Izinkan Auto-Publish</span>
               </label>
@@ -3364,7 +3364,7 @@ Format output sebagai tabel markdown:
                 <button
                   type="submit"
                   disabled={saving}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Save className="w-4 h-4" />
                   {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
@@ -3442,7 +3442,7 @@ Format output sebagai tabel markdown:
                 type="button"
                 disabled={generating}
                 onClick={() => void handleGenerateToken()}
-                className="min-h-[42px] px-4 rounded-xl bg-[#EA580C] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="min-h-[42px] px-4 rounded-xl bg-[var(--brand-accent)] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
                 {config.blogApiToken ? 'Regenerate Token' : 'Generate Token Baru'}

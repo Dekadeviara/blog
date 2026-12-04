@@ -740,7 +740,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                   href={profile.website}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-[#EA580C] font-semibold hover:underline"
+                  className="flex items-center gap-2 text-[var(--brand-accent)] font-semibold hover:underline"
                 >
                   <Link2 className="w-4 h-4" />
                   <span className="truncate">{profile.website.replace(/^https?:\/\//, '')}</span>
@@ -844,7 +844,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                     required
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[#EA580C]"
+                    className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                   />
                 </div>
                 <div>
@@ -858,7 +858,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                       )
                     }
                     placeholder="mis. sardekawriter"
-                    className="w-full px-3 py-2 text-sm font-mono border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[#EA580C]"
+                    className="w-full px-3 py-2 text-sm font-mono border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                   />
                 </div>
               </div>
@@ -870,7 +870,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                   value={editLocation}
                   onChange={(e) => setEditLocation(e.target.value)}
                   placeholder="mis. Indramayu, Jawa Barat"
-                  className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[#EA580C]"
+                  className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                 />
               </div>
 
@@ -881,7 +881,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                   value={editBio}
                   onChange={(e) => setEditBio(e.target.value)}
                   placeholder="Ceritakan minat atau topik yang Anda tulis..."
-                  className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[#EA580C]"
+                  className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                 />
               </div>
 
@@ -892,7 +892,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                   value={editWebsite}
                   onChange={(e) => setEditWebsite(e.target.value)}
                   placeholder="https://linktr.ee/username"
-                  className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[#EA580C]"
+                  className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                 />
               </div>
 

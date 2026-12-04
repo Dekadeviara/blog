@@ -145,7 +145,7 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
       <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#EA580C] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 text-[var(--brand-accent)] flex items-center justify-center">
               <PlugZap className="w-4 h-4" />
             </div>
             <div>
@@ -160,7 +160,7 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
             onClick={() =>
               void runAction('test', '/api/admin/seo/gsc/test', 'Koneksi Google Search Console berhasil diverifikasi.')
             }
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${busyAction === 'test' ? 'animate-spin' : ''}`} />
             {busyAction === 'test' ? 'Menguji...' : 'Uji Koneksi'}
@@ -250,7 +250,7 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
               href="/sitemap.xml"
               target="_blank"
               rel="noreferrer"
-              className="mt-1 inline-flex items-center gap-1 font-mono font-bold text-[#EA580C] hover:underline truncate max-w-full"
+              className="mt-1 inline-flex items-center gap-1 font-mono font-bold text-[var(--brand-accent)] hover:underline truncate max-w-full"
             >
               /sitemap.xml
               <ExternalLink className="w-3 h-3 shrink-0" />
@@ -325,7 +325,7 @@ export const AdminGSCPanel: React.FC<AdminGSCPanelProps> = ({ token }) => {
               onClick={() =>
                 void runAction('submit', '/api/admin/seo/gsc/submit', 'Sitemap berhasil dikirim ke Google Search Console.')
               }
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
               {busyAction === 'submit' ? 'Mengirim...' : 'Kirim ke Google'}

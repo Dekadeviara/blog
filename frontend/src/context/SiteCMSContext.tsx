@@ -11,6 +11,8 @@ export const DEFAULT_SITE_CMS: SiteCMSConfig = {
     sidebarTitle: 'ADT Blog',
     titleSuffix: '— ADT Blog',
     copyrightText: 'Copyright © 2026 ADT Blog. All rights reserved.',
+    accentColor: '#EA580C',
+    accentHoverColor: '#C2410C',
   },
   navbar: {
     homeLabel: 'Beranda',

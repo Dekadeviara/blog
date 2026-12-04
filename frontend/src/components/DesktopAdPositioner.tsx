@@ -922,7 +922,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                               <span className="text-[8px] font-bold text-[#101828] truncate">
                                 {value.title || 'Banner Atas Artikel'}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded bg-[#EA580C] hover:bg-[#C2410C] text-white text-[7px] font-semibold shrink-0">
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[7px] font-semibold shrink-0">
                                 {value.ctaText || 'Buka'}
                               </span>
                             </div>
@@ -955,7 +955,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                               <div className="text-[9px] font-bold text-[#101828] truncate">
                                 {value.title || 'Judul promo iklan Anda'}
                               </div>
-                              <div className="w-full py-0.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[8px] font-semibold text-center">
+                              <div className="w-full py-0.5 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[8px] font-semibold text-center">
                                 {value.ctaText || 'Kunjungi Mitra'}
                               </div>
                             </div>
@@ -980,7 +980,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                               <span className="text-[8px] font-bold text-[#101828] truncate">
                                 {value.title || 'Banner Bawah Artikel'}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded bg-[#EA580C] hover:bg-[#C2410C] text-white text-[7px] font-semibold shrink-0">
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[7px] font-semibold shrink-0">
                                 {value.ctaText || 'Buka'}
                               </span>
                             </div>
@@ -1012,7 +1012,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                                   <span className="text-[8px] font-bold text-[#101828] truncate">
                                     {value.title || 'Iklan Sidebar'}
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded bg-[#EA580C] hover:bg-[#C2410C] text-white text-[7px] font-semibold shrink-0">
+                                  <span className="px-1.5 py-0.5 rounded bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[7px] font-semibold shrink-0">
                                     {value.ctaText || 'Buka'}
                                   </span>
                                 </div>
@@ -1040,7 +1040,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                         <div className="flex-1" />
 
                         {hasSticky && (
-                          <div className="rounded-md bg-[#EA580C] hover:bg-[#C2410C] text-white px-2 py-1 flex items-center justify-between gap-1 shrink-0">
+                          <div className="rounded-md bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white px-2 py-1 flex items-center justify-between gap-1 shrink-0">
                             <span className="text-[8px] font-semibold truncate">
                               {value.title || 'Banner Sticky Bawah'}
                             </span>
@@ -1085,7 +1085,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                           <span className="text-[8px] font-bold text-[#101828] truncate flex-1 px-1">
                             [Atas Artikel] {value.title || 'Banner Atas Artikel'}
                           </span>
-                          <span className="mr-1.5 px-1.5 py-0.5 rounded bg-[#EA580C] hover:bg-[#C2410C] text-white text-[7px] font-semibold shrink-0">
+                          <span className="mr-1.5 px-1.5 py-0.5 rounded bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[7px] font-semibold shrink-0">
                             {value.ctaText || 'Buka'}
                           </span>
                         </div>
@@ -1123,7 +1123,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                               <span className="text-[8px] font-mono text-[#98A2B3] truncate">
                                 {(value.targetUrl || 'https://mitra.id').replace(/^https?:\/\//, '')}
                               </span>
-                              <span className="px-2 py-0.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[8px] font-semibold shrink-0">
+                              <span className="px-2 py-0.5 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[8px] font-semibold shrink-0">
                                 {value.ctaText || 'Kunjungi Mitra'}
                               </span>
                             </div>
@@ -1149,7 +1149,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                           <span className="text-[8px] font-bold text-[#101828] truncate flex-1 px-1">
                             [Bawah Artikel] {value.title || 'Banner Bawah Artikel'}
                           </span>
-                          <span className="mr-1.5 px-1.5 py-0.5 rounded bg-[#EA580C] hover:bg-[#C2410C] text-white text-[7px] font-semibold shrink-0">
+                          <span className="mr-1.5 px-1.5 py-0.5 rounded bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[7px] font-semibold shrink-0">
                             {value.ctaText || 'Buka'}
                           </span>
                         </div>
@@ -1189,7 +1189,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
                             <div className="text-[9px] font-bold text-[#101828] truncate">
                               {value.title || 'Judul promo iklan Anda'}
                             </div>
-                            <div className="w-full py-0.5 rounded bg-[#EA580C] hover:bg-[#C2410C] text-white text-[8px] font-semibold text-center">
+                            <div className="w-full py-0.5 rounded bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[8px] font-semibold text-center">
                               {value.ctaText || 'Kunjungi Mitra'}
                             </div>
                           </div>
@@ -1223,7 +1223,7 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
 
                   {/* Optional Bottom Sticky Bar Preview */}
                   {hasSticky && (
-                    <div className="h-[9%] w-full rounded-lg border-2 border-[#0C111D] bg-[#EA580C] hover:bg-[#C2410C] text-white px-2.5 flex items-center justify-between gap-2 shrink-0">
+                    <div className="h-[9%] w-full rounded-lg border-2 border-[#0C111D] bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white px-2.5 flex items-center justify-between gap-2 shrink-0">
                       <span className="text-[9px] font-semibold truncate">
                         {value.title || 'Banner Sticky Bawah Layar'}
                       </span>

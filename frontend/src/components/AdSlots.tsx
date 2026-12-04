@@ -602,7 +602,7 @@ export const DesktopFloatingAd: React.FC<DesktopFloatingAdProps> = ({ ads }) => 
           setClosed(true);
         }}
         aria-label="Tutup iklan pojok"
-        className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-[#0C111D]/80 hover:bg-[#EA580C] hover:bg-[#C2410C] text-white flex items-center justify-center cursor-pointer"
+        className="absolute top-2 right-2 z-10 w-7 h-7 rounded-full bg-[#0C111D]/80 hover:bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white flex items-center justify-center cursor-pointer"
       >
         <X className="w-3.5 h-3.5" />
       </button>

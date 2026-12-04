@@ -341,7 +341,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             type="button"
             disabled={saving}
             onClick={() => void handleSave()}
-            className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
+            className="min-h-[36px] px-4 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saving ? 'Menyimpan...' : 'Simpan CMS'}</span>
@@ -359,7 +359,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
               onClick={() => setActiveTab(t.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === t.id
-                  ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
+                  ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
                   : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
               }`}
             >
@@ -373,7 +373,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             type="button"
             onClick={() => setMobilePane('editor')}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-              mobilePane === 'editor' ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white' : 'text-[#475467]'
+              mobilePane === 'editor' ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white' : 'text-[#475467]'
             }`}
           >
             <PanelLeft className="w-3.5 h-3.5" />
@@ -383,7 +383,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             type="button"
             onClick={() => setMobilePane('preview')}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
-              mobilePane === 'preview' ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white' : 'text-[#475467]'
+              mobilePane === 'preview' ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white' : 'text-[#475467]'
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
@@ -553,6 +553,143 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                       onChange={(e) => void handleUploadAsset('favicon', e.target.files?.[0])}
                     />
                   </label>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-[#EAECF0] space-y-3">
+                <div>
+                  <label className={labelCls}>Warna Tombol &amp; Aksen Utama (Semua Role)</label>
+                  <p className="text-[11px] text-[#667085]">
+                    Mengubah warna tombol utama, tab aktif, dan aksen interaktif di seluruh halaman publik, pembaca, penulis, hingga admin.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: 'Oren DagangRank', accent: '#EA580C', hover: '#C2410C' },
+                    { label: 'Hitam Klasik', accent: '#0C111D', hover: '#1D2939' },
+                    { label: 'Biru Modern', accent: '#0044FF', hover: '#0036CC' },
+                    { label: 'Hijau Emerald', accent: '#059669', hover: '#047857' },
+                    { label: 'Merah Crimson', accent: '#DC2626', hover: '#B91C1C' },
+                  ].map((preset) => {
+                    const active =
+                      (draft.brand.accentColor || '#EA580C').toUpperCase() === preset.accent;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() =>
+                          setDraft((p) => ({
+                            ...p,
+                            brand: {
+                              ...p.brand,
+                              accentColor: preset.accent,
+                              accentHoverColor: preset.hover,
+                            },
+                          }))
+                        }
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[#101828] bg-[#F2F4F7] text-[#101828]'
+                            : 'border-[#D0D5DD] bg-white text-[#475467] hover:bg-[#F9FAFB]'
+                        }`}
+                      >
+                        <span
+                          className="w-3 h-3 rounded-full border border-black/10 shrink-0"
+                          style={{ backgroundColor: preset.accent }}
+                        />
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#344054] mb-1">
+                      Warna Utama
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={
+                          /^#[0-9a-fA-F]{6}$/.test(draft.brand.accentColor || '')
+                            ? draft.brand.accentColor
+                            : '#EA580C'
+                        }
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            brand: { ...p.brand, accentColor: e.target.value.toUpperCase() },
+                          }))
+                        }
+                        className="w-9 h-9 rounded-lg border border-[#D0D5DD] bg-white p-0.5 cursor-pointer shrink-0"
+                      />
+                      <input
+                        type="text"
+                        value={draft.brand.accentColor ?? '#EA580C'}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            brand: { ...p.brand, accentColor: e.target.value },
+                          }))
+                        }
+                        placeholder="#EA580C"
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[#344054] mb-1">
+                      Warna Hover
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={
+                          /^#[0-9a-fA-F]{6}$/.test(draft.brand.accentHoverColor || '')
+                            ? draft.brand.accentHoverColor
+                            : '#C2410C'
+                        }
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            brand: {
+                              ...p.brand,
+                              accentHoverColor: e.target.value.toUpperCase(),
+                            },
+                          }))
+                        }
+                        className="w-9 h-9 rounded-lg border border-[#D0D5DD] bg-white p-0.5 cursor-pointer shrink-0"
+                      />
+                      <input
+                        type="text"
+                        value={draft.brand.accentHoverColor ?? '#C2410C'}
+                        onChange={(e) =>
+                          setDraft((p) => ({
+                            ...p,
+                            brand: { ...p.brand, accentHoverColor: e.target.value },
+                          }))
+                        }
+                        placeholder="#C2410C"
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] flex items-center justify-between gap-3">
+                  <span className="text-[11px] text-[#475467]">Pratinjau tombol aktif:</span>
+                  <span
+                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white shadow-xs"
+                    style={{
+                      backgroundColor: /^#[0-9a-fA-F]{6}$/.test(draft.brand.accentColor || '')
+                        ? draft.brand.accentColor
+                        : '#EA580C',
+                    }}
+                  >
+                    Terbitkan Artikel
+                  </span>
                 </div>
               </div>
             </div>
@@ -1068,7 +1205,7 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             <button
               type="button"
               onClick={() => setFullscreenPreview(false)}
-              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
               <span>Tutup</span>

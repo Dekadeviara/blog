@@ -79,7 +79,7 @@ export const SeriesNavigation: React.FC<SeriesNavigationProps> = ({
                 }}
                 className={`text-left px-3 py-2 rounded-xl text-xs transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   isActive
-                    ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold'
+                    ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white font-semibold'
                     : 'bg-white hover:bg-[#F2F4F7] text-[#101828]'
                 }`}
               >

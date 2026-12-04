@@ -364,7 +364,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
                 aria-checked={videoFolderEnabled}
                 onClick={() => setVideoFolderEnabled((v) => !v)}
                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                  videoFolderEnabled ? 'bg-[#EA580C]' : 'bg-[#D0D5DD]'
+                  videoFolderEnabled ? 'bg-[var(--brand-accent)]' : 'bg-[#D0D5DD]'
                 }`}
               >
                 <span
@@ -389,7 +389,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
                       step={0.1}
                       value={videoMaxSizeMB}
                       onChange={(e) => setVideoMaxSizeMB(e.target.value)}
-                      className="w-20 px-2.5 py-1.5 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#101828] text-right focus:outline-none focus:border-[#EA580C]"
+                      className="w-20 px-2.5 py-1.5 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#101828] text-right focus:outline-none focus:border-[var(--brand-accent)]"
                     />
                     <span className="text-xs font-medium text-[#667085]">MB</span>
                   </div>
@@ -402,7 +402,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
                       onClick={() => setVideoMaxSizeMB(String(preset))}
                       className={`px-2 py-0.5 rounded-md text-[11px] font-medium border transition ${
                         Number(videoMaxSizeMB) === preset
-                          ? 'bg-[#EA580C] text-white border-[#EA580C]'
+                          ? 'bg-[var(--brand-accent)] text-white border-[var(--brand-accent)]'
                           : 'bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F2F4F7]'
                       }`}
                     >
@@ -428,7 +428,7 @@ export const AdminSettingsModal: React.FC<AdminSettingsModalProps> = ({
             <button
               type="submit"
               disabled={saving || loading}
-              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</span>

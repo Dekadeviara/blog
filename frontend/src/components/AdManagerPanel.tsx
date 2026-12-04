@@ -943,7 +943,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="min-h-[44px] px-6 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
+                className="min-h-[44px] px-6 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
               >
                 {submitting
                   ? 'Menyimpan...'
@@ -965,7 +965,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
           onClick={() => setPanelView('campaigns')}
           className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
             panelView === 'campaigns'
-              ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
+              ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
               : 'text-[#475467] hover:bg-[#F9FAFB]'
           }`}
         >
@@ -976,7 +976,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
           onClick={() => setPanelView('legacy')}
           className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
             panelView === 'legacy'
-              ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
+              ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
               : 'text-[#475467] hover:bg-[#F9FAFB]'
           }`}
         >
@@ -1097,7 +1097,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
             <button
               type="button"
               onClick={openCreateForm}
-              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Tambah Iklan Manual</span>
@@ -1122,7 +1122,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                 onClick={() => setSourceFilter(chip.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                   sourceFilter === chip.id
-                    ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white border-[#0C111D]'
+                    ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white border-[#0C111D]'
                     : 'bg-white text-[#475467] border-[#D0D5DD] hover:bg-[#F9FAFB]'
                 }`}
               >
@@ -1183,7 +1183,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
               <button
                 type="button"
                 onClick={openCreateForm}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
               >
                 + Buat Iklan Pertama
               </button>
@@ -1354,7 +1354,7 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                                 paymentStatus: 'paid',
                               })
                             }
-                            className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>Setujui &amp; Aktifkan</span>

@@ -573,7 +573,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate(getUserHomePath(currentUser))}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-white bg-[#EA580C] hover:bg-[#C2410C] px-3.5 lg:px-4 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-white bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] px-3.5 lg:px-4 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
                   >
                     <LayoutDashboard className="w-3.5 h-3.5" />
                     <span>{currentUser.role === 'super_admin' ? 'Super Admin' : 'Admin Panel'}</span>
@@ -582,7 +582,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('/dashboard')}
-                    className="inline-flex items-center gap-1.5 text-xs lg:text-sm font-semibold text-white bg-[#EA580C] hover:bg-[#C2410C] px-3.5 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 text-xs lg:text-sm font-semibold text-white bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] px-3.5 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
                   >
                     <LayoutDashboard className="w-3.5 h-3.5" />
                     <span>Dashboard</span>
@@ -983,7 +983,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('/register')}
-                  className="text-[15px] font-semibold text-white bg-[#EA580C] hover:bg-[#C2410C] px-5 py-2.5 rounded-full transition-all duration-150 shadow-xs hover:shadow-sm cursor-pointer active:scale-95 whitespace-nowrap"
+                  className="text-[15px] font-semibold text-white bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] px-5 py-2.5 rounded-full transition-all duration-150 shadow-xs hover:shadow-sm cursor-pointer active:scale-95 whitespace-nowrap"
                 >
                   Daftar
                 </button>

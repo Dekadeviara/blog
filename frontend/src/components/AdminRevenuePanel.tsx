@@ -670,7 +670,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
           onClick={() => setSubTab('ledger')}
           className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
             subTab === 'ledger'
-              ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
+              ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
               : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
           }`}
         >
@@ -682,7 +682,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
           onClick={() => setSubTab('plans')}
           className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
             subTab === 'plans'
-              ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
+              ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
               : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
           }`}
         >
@@ -694,7 +694,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
           onClick={() => setSubTab('ad_packages')}
           className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
             subTab === 'ad_packages'
-              ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
+              ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
               : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
           }`}
         >
@@ -706,7 +706,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
           onClick={() => setSubTab('revenue_share')}
           className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
             subTab === 'revenue_share'
-              ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
+              ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
               : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
           }`}
         >
@@ -751,7 +751,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
               <button
                 type="submit"
                 disabled={savingAdPkgs}
-                className="min-h-[38px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{savingAdPkgs ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
@@ -1035,7 +1035,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
               <button
                 type="submit"
                 disabled={savingPlans}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{savingPlans ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
@@ -1451,7 +1451,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
                         onClick={() => setSourceFilter(src.id)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                           sourceFilter === src.id
-                            ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white shadow-2xs'
+                            ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white shadow-2xs'
                             : 'text-[#475467] hover:text-[#101828]'
                         }`}
                       >
@@ -1633,7 +1633,7 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => handleConfirmPaid(tx)}
-                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   <span>{busy ? '...' : 'Konfirmasi Lunas'}</span>

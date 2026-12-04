@@ -129,7 +129,7 @@ export const SetPasswordModal: React.FC<SetPasswordModalProps> = ({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{saving ? 'Menyimpan...' : 'Simpan Password'}</span>

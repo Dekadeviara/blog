@@ -631,6 +631,8 @@ export interface SiteCMSBrand {
   sidebarTitle: string;
   titleSuffix: string;
   copyrightText: string;
+  accentColor?: string;
+  accentHoverColor?: string;
 }
 
 export interface SiteCMSNavbar {

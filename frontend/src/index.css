@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+:root {
+  --brand-accent: #EA580C;
+  --brand-accent-hover: #C2410C;
+}
+
 @layer base {
   html, body {
     overflow-x: clip;

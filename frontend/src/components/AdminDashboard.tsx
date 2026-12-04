@@ -101,7 +101,7 @@ interface AdminDashboardProps {
 type AdminTab = 'overview' | 'revenue' | 'users' | 'articles' | 'series' | 'moderation' | 'categories' | 'write' | 'ads' | 'subscribers' | 'cms' | 'seo' | 'dagangbot' | 'rbac';
 
 const ROLE_STYLES: Record<UserRole, string> = {
-  super_admin: 'bg-[#EA580C] hover:bg-[#C2410C] text-white border-[#0C111D]',
+  super_admin: 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white border-[#0C111D]',
   admin: 'bg-slate-800 text-white border-slate-800',
   penulis: 'bg-slate-100 text-[#101828] border-[#D0D5DD]',
   pembaca: 'bg-white text-[#475467] border-[#EAECF0]',
@@ -1090,7 +1090,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('/login')}
-              className="min-h-[44px] flex-1 px-4 py-2.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold hover:bg-[#1D2939] cursor-pointer"
+              className="min-h-[44px] flex-1 px-4 py-2.5 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-sm font-semibold hover:bg-[#1D2939] cursor-pointer"
             >
               Login Admin
             </button>
@@ -1793,7 +1793,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           : undefined
                       }
                       className={`w-full min-h-[42px] flex items-center justify-between px-2.5 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer ${isActive
-                        ? 'bg-[#EA580C] text-white shadow-xs'
+                        ? 'bg-[var(--brand-accent)] text-white shadow-xs'
                         : 'text-[#475467] hover:text-[#101828] hover:bg-[#F2F4F7]'
                         }`}
                     >
@@ -1996,7 +1996,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={openCreateUserModal}
-                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tambah Akun</span>
@@ -2007,7 +2007,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={openCreateArticleEditor}
-                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tulis Artikel</span>
@@ -2018,7 +2018,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => openCreateSeriesPartEditor()}
-                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="min-h-[40px] hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Buat Chapter Series</span>
@@ -2069,7 +2069,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="w-7 h-7 rounded-full object-cover ring-1 ring-black/5 shrink-0"
                 />
               ) : (
-                <span className="w-7 h-7 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-bold flex items-center justify-center shrink-0">
                   {currentUser.name.charAt(0).toUpperCase()}
                 </span>
               )}
@@ -3081,7 +3081,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             type="button"
                             onClick={openCreateArticleEditor}
-                            className="min-h-[42px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                            className="min-h-[42px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
                           >
                             <PenSquare className="w-3.5 h-3.5" />
                             <span>Tulis Artikel</span>
@@ -3149,7 +3149,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={openCreateUserModal}
-                      className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold transition-colors cursor-pointer shrink-0"
+                      className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-sm font-semibold transition-colors cursor-pointer shrink-0"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Tambah Akun</span>
@@ -3547,7 +3547,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             type="button"
                             disabled={heroSettingsSaving}
                             onClick={saveHeroSettings}
-                            className="min-h-[40px] px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0"
+                            className="min-h-[40px] px-5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60 shrink-0"
                           >
                             {heroSettingsSaving ? 'Menyimpan...' : 'Simpan Pengaturan Banner'}
                           </button>
@@ -3726,7 +3726,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             type="button"
                             onClick={openCreateArticleEditor}
-                            className="sm:hidden min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold transition-colors cursor-pointer shrink-0"
+                            className="sm:hidden min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-sm font-semibold transition-colors cursor-pointer shrink-0"
                           >
                             <Plus className="w-4 h-4" />
                             <span>Tulis Artikel</span>
@@ -3742,7 +3742,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             articleCategoryFilter !== 'all' ||
                             articlePeriodFilter !== 'all' ||
                             articleAccessFilter !== 'all') && (
-                            <span className="text-[#EA580C] font-medium">
+                            <span className="text-[var(--brand-accent)] font-medium">
                               (filter aktif
                               {articleCategoryFilter !== 'all' ? ` • Kategori: ${articleCategoryFilter}` : ''}
                               {articlePeriodFilter !== 'all' ? ` • Periode` : ''}
@@ -4136,7 +4136,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <button
                         type="submit"
                         disabled={tagSubmitting || !newTagName.trim()}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
                         {tagSubmitting ? 'Menambah...' : 'Tambah Tag'}
                       </button>
@@ -4531,7 +4531,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <button
                           type="submit"
                           disabled={categorySubmitting}
-                          className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                          className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
                         >
                           <Plus className="w-4 h-4" />
                           <span>{categorySubmitting ? 'Menambah...' : 'Tambah'}</span>
@@ -4627,7 +4627,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <button
                         type="submit"
                         disabled={tagSubmitting || !newTagName.trim()}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
                         {tagSubmitting ? 'Menambah...' : 'Tambah Tag'}
                       </button>
@@ -4744,7 +4744,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => openCreateSeriesPartEditor()}
-                      className="sm:hidden min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer"
+                      className="sm:hidden min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-sm font-semibold cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Buat Chapter Series</span>
@@ -4765,7 +4765,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => openCreateSeriesPartEditor()}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
                       >
                         <Plus className="w-4 h-4" />
                         <span>Buat Series Pertama</span>
@@ -4795,7 +4795,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <div className="p-4 sm:p-5 border-b border-[#EAECF0] bg-[#FCFCFD] space-y-3">
                                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                                   <div className="flex items-start gap-3 min-w-0 flex-1">
-                                    <span className="w-8 h-8 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white flex items-center justify-center shrink-0 mt-0.5">
+                                    <span className="w-8 h-8 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white flex items-center justify-center shrink-0 mt-0.5">
                                       <BookOpen className="w-4 h-4" />
                                     </span>
                                     <div className="min-w-0 space-y-1">
@@ -4872,7 +4872,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       type="button"
                                       disabled={isSaving}
                                       onClick={() => handleSeriesBulkFreeUpTo(group, freeLimitVal)}
-                                      className="min-h-[30px] px-3 py-1 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                                      className="min-h-[30px] px-3 py-1 rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                                     >
                                       {isSaving ? 'Menyimpan...' : 'Terapkan'}
                                     </button>
@@ -4926,7 +4926,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                           handleToggleSeriesPartPaid(group, part.id, !part.isPaid)
                                         }
                                         className={`min-h-[34px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${part.isPaid
-                                          ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white border-[#0C111D] hover:bg-[#1D2939]'
+                                          ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white border-[#0C111D] hover:bg-[#1D2939]'
                                           : 'bg-white text-[#344054] border-[#D0D5DD] hover:text-[#101828] hover:bg-[#F9FAFB]'
                                           }`}
                                         title={
@@ -5107,7 +5107,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="button"
                       onClick={() => changeAdsSubTab('list')}
                       className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${adsSubTab === 'list'
-                        ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
+                        ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
                         : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
                         }`}
                     >
@@ -5127,7 +5127,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       type="button"
                       onClick={() => changeAdsSubTab('settings')}
                       className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${adsSubTab === 'settings'
-                        ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white'
+                        ? 'bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white'
                         : 'text-[#475467] hover:text-[#101828] hover:bg-[#F9FAFB]'
                         }`}
                     >
@@ -5234,7 +5234,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           type="button"
                           disabled={rbacSaving || !rbacDirty}
                           onClick={() => handleSaveRBAC(false)}
-                          className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>{rbacSaving ? 'Menyimpan...' : 'Simpan Matriks'}</span>
@@ -5307,7 +5307,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <button
                             type="submit"
                             disabled={rbacSaving}
-                            className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
+                            className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
                           >
                             <Plus className="w-4 h-4" />
                             <span>{rbacSaving ? 'Menyimpan...' : 'Buat & Simpan Role'}</span>
@@ -5626,7 +5626,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <button
                   type="submit"
                   disabled={userSubmitting}
-                  className="min-h-[44px] px-5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+                  className="min-h-[44px] px-5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
                 >
                   {userSubmitting ? 'Menyimpan...' : editingUser ? 'Simpan Perubahan' : 'Buat Akun'}
                 </button>

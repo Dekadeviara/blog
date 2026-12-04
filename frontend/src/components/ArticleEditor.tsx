@@ -710,7 +710,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               type="button"
               disabled={submitting}
               onClick={() => void submitArticle('publish')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] text-white text-xs font-semibold hover:bg-[#C2410C] shadow-xs disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] text-white text-xs font-semibold hover:bg-[var(--brand-accent-hover)] shadow-xs disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               {submitting
@@ -775,7 +775,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                     setSlug(slugifyText(e.target.value));
                   }}
                   placeholder="slug-artikel"
-                  className="flex-1 min-w-[160px] bg-white px-2.5 py-1 rounded-lg border border-slate-200 font-mono text-slate-800 focus:outline-none focus:border-[#EA580C]"
+                  className="flex-1 min-w-[160px] bg-white px-2.5 py-1 rounded-lg border border-slate-200 font-mono text-slate-800 focus:outline-none focus:border-[var(--brand-accent)]"
                 />
                 <span className="text-slate-400 font-mono">/</span>
                 {slugTouched && (
@@ -785,7 +785,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                       setSlugTouched(false);
                       setSlug(slugifyText(title));
                     }}
-                    className="text-[11px] font-semibold text-[#EA580C] hover:underline"
+                    className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline"
                   >
                     Ikuti Judul
                   </button>
@@ -906,7 +906,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             {isPrivileged && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                  <CalendarClock className="w-4 h-4 text-[#EA580C]" />
+                  <CalendarClock className="w-4 h-4 text-[var(--brand-accent)]" />
                   Jadwal Publikasi (WIB)
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -939,7 +939,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                       type="datetime-local"
                       value={scheduleWIB}
                       onChange={(e) => setScheduleWIB(e.target.value)}
-                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
+                      className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                     />
                     <p className="text-[11px] text-slate-500">
                       Waktu input dalam WIB (UTC+7), disimpan sebagai UTC di server.
@@ -969,7 +969,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                         setCategory('');
                       }
                     }}
-                    className="text-[11px] font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                    className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
                   >
                     {isCustomCategory ? 'Pilih dari daftar' : '+ Buat kategori baru'}
                   </button>
@@ -982,7 +982,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                       onChange={(e) => setCategory(e.target.value)}
                       placeholder="Ketik nama kategori baru, mis. Teknologi AI"
                       autoFocus
-                      className="w-full px-3.5 py-2 text-sm border border-[#EA580C] rounded-xl bg-white focus:outline-none"
+                      className="w-full px-3.5 py-2 text-sm border border-[var(--brand-accent)] rounded-xl bg-white focus:outline-none"
                     />
                     <p className="text-[11px] text-slate-500">
                       Kategori baru akan otomatis ditambahkan saat artikel disimpan.
@@ -999,7 +999,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                         setCategory(e.target.value);
                       }
                     }}
-                    className="w-full px-3.5 py-2 text-sm border border-[#EAECF0] rounded-xl bg-white focus:outline-none focus:border-[#EA580C]"
+                    className="w-full px-3.5 py-2 text-sm border border-[#EAECF0] rounded-xl bg-white focus:outline-none focus:border-[var(--brand-accent)]"
                   >
                     {categoryOptions.map((cat) => (
                       <option key={cat} value={cat}>
@@ -1020,7 +1020,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                   value={tagsInput}
                   onChange={(e) => setTagsInput(e.target.value)}
                   placeholder="Pisahkan dengan koma, mis. SEO, Go, React"
-                  className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
+                  className="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                 />
                 {availableTags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mt-2">
@@ -1029,7 +1029,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                         key={t.id}
                         type="button"
                         onClick={() => addQuickTag(t.name)}
-                        className="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[#EA580C]"
+                        className="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-[var(--brand-accent)]"
                       >
                         + {t.name}
                       </button>
@@ -1048,7 +1048,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowUrlInput((v) => !v)}
-                  className="text-[11px] font-semibold text-[#EA580C] hover:underline"
+                  className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline"
                 >
                   {showUrlInput ? 'Tutup URL' : 'Tempel URL'}
                 </button>
@@ -1081,7 +1081,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 className={`cursor-pointer rounded-xl border-2 border-dashed p-3 text-center transition-colors ${
                   isDraggingCover
-                    ? 'border-[#EA580C] bg-blue-50/60'
+                    ? 'border-[var(--brand-accent)] bg-blue-50/60'
                     : 'border-slate-200 hover:border-slate-300 bg-slate-50/50'
                 }`}
               >
@@ -1135,7 +1135,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                     setCoverImage(e.target.value);
                   }}
                   placeholder="https://..."
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                 />
               )}
 
@@ -1144,14 +1144,14 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 value={coverAlt}
                 onChange={(e) => setCoverAlt(e.target.value)}
                 placeholder="Alt text gambar sampul (SEO)"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
               />
               <input
                 type="text"
                 value={coverCaption}
                 onChange={(e) => setCoverCaption(e.target.value)}
                 placeholder="Caption gambar sampul (opsional)"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
               />
             </div>
 
@@ -1165,14 +1165,14 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 placeholder="Ringkasan singkat artikel untuk kartu beranda..."
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
               />
             </div>
 
             {/* Series & Paywall */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700">
-                <BookOpen className="w-4 h-4 text-[#EA580C]" />
+                <BookOpen className="w-4 h-4 text-[var(--brand-accent)]" />
                 Series &amp; Akses Premium
               </div>
               <input
@@ -1183,7 +1183,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                   if (!seriesSlug) setSeriesSlug(slugifyText(e.target.value));
                 }}
                 placeholder="Judul Series (opsional)"
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
+                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
               />
               {(seriesTitle || seriesSlug) && (
                 <div className="grid grid-cols-2 gap-2">
@@ -1209,7 +1209,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                   type="checkbox"
                   checked={isPaid}
                   onChange={(e) => setIsPaid(e.target.checked)}
-                  className="rounded border-slate-300 text-[#EA580C]"
+                  className="rounded border-slate-300 text-[var(--brand-accent)]"
                 />
                 <Lock className="w-3.5 h-3.5 text-amber-600" />
                 Khusus Member Premium (Berbayar)
@@ -1227,7 +1227,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                   value={keyPoints}
                   onChange={(e) => setKeyPoints(e.target.value)}
                   placeholder="Poin penting 1&#10;Poin penting 2"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[#EA580C]"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                 />
               </div>
             )}
@@ -1241,10 +1241,10 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                   className="w-full flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-700"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <History className="w-4 h-4 text-[#EA580C]" />
+                    <History className="w-4 h-4 text-[var(--brand-accent)]" />
                     Riwayat Revisi ({revisions.length})
                   </span>
-                  <span className="text-[11px] font-semibold text-[#EA580C]">
+                  <span className="text-[11px] font-semibold text-[var(--brand-accent)]">
                     {showRevisions ? 'Tutup' : 'Lihat'}
                   </span>
                 </button>
@@ -1269,7 +1269,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                             setSummary(rev.summary);
                             setContent(rev.content);
                           }}
-                          className="text-[11px] font-semibold text-[#EA580C] hover:underline"
+                          className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline"
                         >
                           Pulihkan ke editor
                         </button>
@@ -1288,7 +1288,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                     type="checkbox"
                     checked={agreedTerms}
                     onChange={(e) => setAgreedTerms(e.target.checked)}
-                    className="mt-0.5 rounded border-slate-300 text-[#EA580C]"
+                    className="mt-0.5 rounded border-slate-300 text-[var(--brand-accent)]"
                   />
                   <span>
                     Saya menyetujui{' '}
@@ -1296,7 +1296,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                       <button
                         type="button"
                         onClick={onOpenTerms}
-                        className="text-[#EA580C] font-semibold hover:underline"
+                        className="text-[var(--brand-accent)] font-semibold hover:underline"
                       >
                         Syarat &amp; Ketentuan Penulis
                       </button>

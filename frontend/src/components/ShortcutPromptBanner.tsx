@@ -245,7 +245,7 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleInstallClick()}
-                    className="px-3 py-1.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-semibold cursor-pointer transition-colors"
+                    className="px-3 py-1.5 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[11px] font-semibold cursor-pointer transition-colors"
                   >
                     Pasang Pintasan
                   </button>
@@ -253,7 +253,7 @@ export const ShortcutPromptBanner: React.FC<ShortcutPromptBannerProps> = ({
                   <button
                     type="button"
                     onClick={handleMarkDone}
-                    className="px-3 py-1.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-semibold cursor-pointer transition-colors"
+                    className="px-3 py-1.5 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[11px] font-semibold cursor-pointer transition-colors"
                   >
                     Oke, Mengerti
                   </button>

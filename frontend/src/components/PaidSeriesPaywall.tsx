@@ -73,7 +73,7 @@ export const PaidSeriesPaywall: React.FC<PaidSeriesPaywallProps> = ({
             <button
               type="button"
               onClick={onLoginClick}
-              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-sm font-semibold transition-colors cursor-pointer"
             >
               <LogIn className="w-4 h-4" />
               <span>Masuk Akun Member</span>
@@ -93,7 +93,7 @@ export const PaidSeriesPaywall: React.FC<PaidSeriesPaywallProps> = ({
               <button
                 type="button"
                 onClick={onUpgradeClick}
-                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 <Crown className="w-4 h-4 text-amber-400" />
                 <span>Upgrade ke Member Premium</span>

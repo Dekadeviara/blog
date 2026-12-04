@@ -384,14 +384,16 @@ type CreatorRevenueSummary struct {
 }
 
 type SiteCMSBrand struct {
-	SiteName      string `json:"siteName"`
-	SiteTagline   string `json:"siteTagline"`
-	LogoURL       string `json:"logoUrl"`
-	LogoMode      string `json:"logoMode"`
-	FaviconURL    string `json:"faviconUrl"`
-	SidebarTitle  string `json:"sidebarTitle"`
-	TitleSuffix   string `json:"titleSuffix"`
-	CopyrightText string `json:"copyrightText"`
+	SiteName         string `json:"siteName"`
+	SiteTagline      string `json:"siteTagline"`
+	LogoURL          string `json:"logoUrl"`
+	LogoMode         string `json:"logoMode"`
+	FaviconURL       string `json:"faviconUrl"`
+	SidebarTitle     string `json:"sidebarTitle"`
+	TitleSuffix      string `json:"titleSuffix"`
+	CopyrightText    string `json:"copyrightText"`
+	AccentColor      string `json:"accentColor"`
+	AccentHoverColor string `json:"accentHoverColor"`
 }
 
 type SiteCMSNavbar struct {

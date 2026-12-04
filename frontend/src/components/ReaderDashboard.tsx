@@ -383,7 +383,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('/login')}
-              className="min-h-[44px] flex-1 px-5 py-2.5 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold cursor-pointer"
+              className="min-h-[44px] flex-1 px-5 py-2.5 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-sm font-semibold cursor-pointer"
             >
               Masuk
             </button>
@@ -495,7 +495,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
           type="button"
           onClick={handleStartWrite}
           title={isCollapsed ? 'Tulis Artikel Baru' : undefined}
-          className="w-full min-h-[44px] flex items-center px-2.5 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors duration-200 cursor-pointer active:scale-[0.99]"
+          className="w-full min-h-[44px] flex items-center px-2.5 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors duration-200 cursor-pointer active:scale-[0.99]"
         >
           <span className="w-7 h-7 flex items-center justify-center shrink-0">
             <Plus className="w-[18px] h-[18px]" />
@@ -532,7 +532,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
               }
               className={`w-full min-h-[44px] flex items-center justify-between px-2.5 py-2 rounded-xl text-sm font-medium transition-colors duration-200 cursor-pointer ${
                 active
-                  ? 'bg-[#EA580C] text-white font-semibold shadow-xs'
+                  ? 'bg-[var(--brand-accent)] text-white font-semibold shadow-xs'
                   : 'text-[#475467] hover:bg-[#F2F4F7] hover:text-[#101828]'
               }`}
             >
@@ -782,7 +782,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                   className="w-6 h-6 rounded-full object-cover ring-1 ring-black/5 shrink-0"
                 />
               ) : (
-                <span className="w-6 h-6 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                   {currentUser.name.charAt(0).toUpperCase()}
                 </span>
               )}
@@ -794,7 +794,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
               <button
                 type="button"
                 onClick={handleStartWrite}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
               >
                 <PenSquare className="w-3.5 h-3.5" />
                 <span>Tulis Artikel</span>
@@ -890,7 +890,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                   <button
                     type="button"
                     onClick={handleStartWrite}
-                    className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold cursor-pointer"
+                    className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs sm:text-sm font-semibold cursor-pointer"
                   >
                     <PenSquare className="w-4 h-4" />
                     <span>Mulai Menulis</span>
@@ -990,7 +990,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                       <button
                         type="button"
                         onClick={handleStartWrite}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
                       >
                         + Tulis Artikel Pertamamu
                       </button>
@@ -1097,7 +1097,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                     <button
                       type="button"
                       onClick={() => selectTab('ads')}
-                      className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                      className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
                     >
                       Kelola Iklan Saya ({sponsorAds.length}) →
                     </button>
@@ -1169,7 +1169,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                     <button
                       type="button"
                       onClick={handleStartWrite}
-                      className="min-h-[44px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold whitespace-nowrap cursor-pointer shrink-0"
+                      className="min-h-[44px] sm:min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold whitespace-nowrap cursor-pointer shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Tulis Baru</span>
@@ -1202,7 +1202,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                     <button
                       type="button"
                       onClick={handleStartWrite}
-                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
                     >
                       + Tulis Artikel Sekarang
                     </button>
@@ -1491,7 +1491,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                             <button
                               type="button"
                               onClick={() => setReportToken(sp.secretToken)}
-                              className="min-h-[38px] sm:min-h-[34px] inline-flex items-center justify-center gap-1 px-3 py-1 rounded-xl sm:rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                              className="min-h-[38px] sm:min-h-[34px] inline-flex items-center justify-center gap-1 px-3 py-1 rounded-xl sm:rounded-lg bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer"
                             >
                               <BarChart3 className="w-3.5 h-3.5" />
                               <span>Buka Laporan</span>

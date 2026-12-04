@@ -69,7 +69,7 @@ export const ReadingQuotaBadge: React.FC<ReadingQuotaBadgeProps> = ({
             <button
               type="button"
               onClick={onRegister}
-              className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
             >
               <span>Daftar Gratis</span>
               <ArrowRight className="w-3 h-3" />

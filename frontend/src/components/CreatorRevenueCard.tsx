@@ -130,7 +130,7 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
             setNotice('');
             if (!amount) setAmount(String(summary.availableBalance));
           }}
-          className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
           title={
             summary.availableBalance < summary.settings.minWithdraw
               ? `Minimal saldo ${formatRp(summary.settings.minWithdraw)} untuk tarik dana`
@@ -292,7 +292,7 @@ export const CreatorRevenueCard: React.FC<CreatorRevenueCardProps> = ({ authToke
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-1.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="px-4 py-1.5 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
               {submitting ? 'Mengirim...' : 'Kirim Pengajuan'}
             </button>

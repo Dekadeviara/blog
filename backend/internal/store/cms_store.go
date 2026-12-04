@@ -11,14 +11,16 @@ import (
 func DefaultSiteCMSConfig() model.SiteCMSConfig {
 	return model.SiteCMSConfig{
 		Brand: model.SiteCMSBrand{
-			SiteName:      "ADT Blog",
-			SiteTagline:   "Publikasi & Inovasi",
-			LogoURL:       "/logo.png",
-			LogoMode:      "wide",
-			FaviconURL:    "/favicon.png",
-			SidebarTitle:  "ADT Blog",
-			TitleSuffix:   "— ADT Blog",
-			CopyrightText: "Copyright © 2026 ADT Blog. All rights reserved.",
+			SiteName:         "ADT Blog",
+			SiteTagline:      "Publikasi & Inovasi",
+			LogoURL:          "/logo.png",
+			LogoMode:         "wide",
+			FaviconURL:       "/favicon.png",
+			SidebarTitle:     "ADT Blog",
+			TitleSuffix:      "— ADT Blog",
+			CopyrightText:    "Copyright © 2026 ADT Blog. All rights reserved.",
+			AccentColor:      "#EA580C",
+			AccentHoverColor: "#C2410C",
 		},
 		Navbar: model.SiteCMSNavbar{
 			HomeLabel:      "Beranda",
@@ -275,6 +277,8 @@ func NormalizeSiteCMSConfig(in model.SiteCMSConfig) model.SiteCMSConfig {
 	out.Brand.SidebarTitle = firstNonEmpty(out.Brand.SidebarTitle, def.Brand.SidebarTitle)
 	out.Brand.TitleSuffix = firstNonEmpty(out.Brand.TitleSuffix, def.Brand.TitleSuffix)
 	out.Brand.CopyrightText = firstNonEmpty(out.Brand.CopyrightText, def.Brand.CopyrightText)
+	out.Brand.AccentColor = normalizeHexColor(out.Brand.AccentColor, def.Brand.AccentColor)
+	out.Brand.AccentHoverColor = normalizeHexColor(out.Brand.AccentHoverColor, def.Brand.AccentHoverColor)
 
 	out.Navbar.HomeLabel = firstNonEmpty(out.Navbar.HomeLabel, def.Navbar.HomeLabel)
 	out.Navbar.CategoryLabel = firstNonEmpty(out.Navbar.CategoryLabel, def.Navbar.CategoryLabel)
@@ -336,6 +340,21 @@ func NormalizeSiteCMSConfig(in model.SiteCMSConfig) model.SiteCMSConfig {
 	}
 
 	return out
+}
+
+func normalizeHexColor(raw, fallback string) string {
+	s := strings.TrimSpace(raw)
+	if len(s) != 7 || s[0] != '#' {
+		return fallback
+	}
+	for i := 1; i < len(s); i++ {
+		c := s[i]
+		isHex := (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+		if !isHex {
+			return fallback
+		}
+	}
+	return strings.ToUpper(s)
 }
 
 func (fs *FileStore) persistSiteCMS() error {
