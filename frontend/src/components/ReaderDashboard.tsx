@@ -420,20 +420,30 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
   const renderSidebarContent = (isMobileDrawer: boolean, isCollapsed = false) => (
     <div className="flex flex-col h-full">
       {/* Brand */}
-      <div className="h-[68px] px-3 border-b border-[#EAECF0] flex items-center justify-between gap-2 shrink-0">
+      <div
+        className={`h-[68px] border-b border-[#EAECF0] flex items-center justify-between gap-2 shrink-0 ${
+          !isCollapsed && cms.brand.logoMode === 'wide' ? 'px-2.5' : 'px-3'
+        }`}
+      >
         <button
           type="button"
           onClick={() => onNavigate('/')}
           title={isCollapsed ? `${cms.brand.sidebarTitle} — Kembali ke Beranda` : 'Kembali ke Beranda Blog'}
-          className="flex items-center px-2 min-w-0 text-left cursor-pointer group"
+          className={`flex items-center min-w-0 text-left cursor-pointer group ${
+            isCollapsed
+              ? 'flex-1 justify-center px-0'
+              : cms.brand.logoMode === 'wide'
+                ? 'flex-1 px-1'
+                : 'px-2'
+          }`}
         >
           <span
-            className={`flex items-center justify-center shrink-0 ${
+            className={`flex items-center shrink-0 ${
               isCollapsed
-                ? 'w-8 h-8'
+                ? 'w-9 h-9 justify-center'
                 : cms.brand.logoMode === 'wide'
-                  ? 'h-11 min-w-[32px]'
-                  : 'h-9 min-w-[32px]'
+                  ? 'h-14 w-full justify-start'
+                  : 'h-10 min-w-[36px] justify-center'
             }`}
           >
             <img
@@ -441,10 +451,10 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
               alt={cms.brand.siteName}
               className={
                 isCollapsed
-                  ? 'w-8 h-8 object-contain'
+                  ? 'w-9 h-9 object-contain'
                   : cms.brand.logoMode === 'wide'
-                    ? 'h-11 w-auto max-w-[196px] object-contain'
-                    : 'h-8 w-auto max-w-[120px] object-contain'
+                    ? 'h-14 w-auto max-w-full object-contain object-left'
+                    : 'h-9 w-auto max-w-[120px] object-contain'
               }
             />
           </span>
