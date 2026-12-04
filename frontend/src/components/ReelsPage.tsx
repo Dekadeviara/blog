@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import type { Article, Category, Reel, ReelComment, User } from '../types';
 import { hasPermission, isAdminRole } from '../types';
-import { resolveProductVideoUrl } from '../utils/videoEmbed';
+import { resolveProductVideoUrl, shouldResolveDirectVideoUrl } from '../utils/videoEmbed';
 import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
 
 interface ReelsPageProps {
@@ -72,12 +72,25 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [replyToComment, setReplyToComment] = useState<{ id: string; userName: string } | null>(null);
   const [deleteConfirmReel, setDeleteConfirmReel] = useState<Reel | null>(null);
   const [deletingReel, setDeletingReel] = useState(false);
+  const [resolvedDirectVideos, setResolvedDirectVideos] = useState<
+    Record<string, { status: 'loading' | 'video' | 'fallback'; videoUrl?: string }>
+  >({});
 
   const handleToggleSave = async (reelId: string) => {
     if (!authToken || !currentUser) {
       onRequireLogin();
       return;
     }
+    const currentReel = reels.find((r) => r.id === reelId);
+    if (!currentReel) return;
+    const prevSaved = Boolean(currentReel.savedByMe);
+    const optimisticSaved = !prevSaved;
+
+    setReels((prev) =>
+      prev.map((r) => (r.id === reelId ? { ...r, savedByMe: optimisticSaved } : r))
+    );
+    showToast(optimisticSaved ? 'Reels disimpan ke profil!' : 'Dihapus dari tersimpan');
+
     try {
       const res = await fetch(`/api/reels/${encodeURIComponent(reelId)}/save`, {
         method: 'POST',
@@ -85,6 +98,9 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        setReels((prev) =>
+          prev.map((r) => (r.id === reelId ? { ...r, savedByMe: prevSaved } : r))
+        );
         showToast(json?.error || 'Gagal menyimpan Reels');
         return;
       }
@@ -92,8 +108,10 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       setReels((prev) =>
         prev.map((r) => (r.id === reelId ? { ...r, savedByMe: nextSaved } : r))
       );
-      showToast(nextSaved ? 'Reels disimpan ke profil!' : 'Dihapus dari tersimpan');
     } catch {
+      setReels((prev) =>
+        prev.map((r) => (r.id === reelId ? { ...r, savedByMe: prevSaved } : r))
+      );
       showToast('Gagal menyimpan Reels');
     }
   };
@@ -187,6 +205,42 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   }, [activeReel?.id, commentsOpen]);
 
   useEffect(() => {
+    const candidates = [reels[activeIndex]?.videoUrl, reels[activeIndex + 1]?.videoUrl].filter(
+      (u): u is string => Boolean(u) && shouldResolveDirectVideoUrl(u)
+    );
+    if (candidates.length === 0) return;
+
+    candidates.forEach((rawUrl) => {
+      setResolvedDirectVideos((prev) => {
+        if (prev[rawUrl]) return prev;
+        void fetch(`/api/reels/resolve-video?url=${encodeURIComponent(rawUrl)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((json) => {
+            const data = json?.data;
+            if (data?.kind === 'video' && data?.videoUrl) {
+              setResolvedDirectVideos((curr) => ({
+                ...curr,
+                [rawUrl]: { status: 'video', videoUrl: data.videoUrl },
+              }));
+            } else {
+              setResolvedDirectVideos((curr) => ({
+                ...curr,
+                [rawUrl]: { status: 'fallback' },
+              }));
+            }
+          })
+          .catch(() => {
+            setResolvedDirectVideos((curr) => ({
+              ...curr,
+              [rawUrl]: { status: 'fallback' },
+            }));
+          });
+        return { ...prev, [rawUrl]: { status: 'loading' } };
+      });
+    });
+  }, [activeIndex, reels]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (createOpen) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -222,26 +276,48 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       onRequireLogin();
       return;
     }
+    const prevLiked = Boolean(reel.likedByMe);
+    const prevLikes = reel.likes;
+    const optimisticLiked = !prevLiked;
+    const optimisticLikes = optimisticLiked ? prevLikes + 1 : Math.max(0, prevLikes - 1);
+
+    setReels((prev) =>
+      prev.map((r) =>
+        r.id === reel.id ? { ...r, likedByMe: optimisticLiked, likes: optimisticLikes } : r
+      )
+    );
+
     try {
       const res = await fetch(`/api/reels/${encodeURIComponent(reel.id)}/like`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${authToken}` },
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) return;
+      if (!res.ok) {
+        setReels((prev) =>
+          prev.map((r) =>
+            r.id === reel.id ? { ...r, likedByMe: prevLiked, likes: prevLikes } : r
+          )
+        );
+        return;
+      }
       setReels((prev) =>
         prev.map((r) =>
           r.id === reel.id
             ? {
                 ...r,
-                likes: typeof json.data?.likes === 'number' ? json.data.likes : r.likes,
+                likes: typeof json.data?.likes === 'number' ? json.data.likes : optimisticLikes,
                 likedByMe: Boolean(json.data?.liked),
               }
             : r
         )
       );
     } catch {
-      // ignore
+      setReels((prev) =>
+        prev.map((r) =>
+          r.id === reel.id ? { ...r, likedByMe: prevLiked, likes: prevLikes } : r
+        )
+      );
     }
   };
 
@@ -251,20 +327,40 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       return;
     }
     if (reel.authorId === currentUser.id) return;
-    const method = reel.isFollowing ? 'DELETE' : 'POST';
+    const prevFollowing = Boolean(reel.isFollowing);
+    const optimisticFollowing = !prevFollowing;
+    const method = prevFollowing ? 'DELETE' : 'POST';
+
+    setReels((prev) =>
+      prev.map((r) =>
+        r.authorId === reel.authorId ? { ...r, isFollowing: optimisticFollowing } : r
+      )
+    );
+
     try {
       const res = await fetch(`/api/users/${encodeURIComponent(reel.authorId)}/follow`, {
         method,
         headers: { Authorization: `Bearer ${authToken}` },
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setReels((prev) =>
+          prev.map((r) =>
+            r.authorId === reel.authorId ? { ...r, isFollowing: prevFollowing } : r
+          )
+        );
+        return;
+      }
       const json = await res.json().catch(() => ({}));
       const nextFollow = Boolean(json.isFollowing);
       setReels((prev) =>
         prev.map((r) => (r.authorId === reel.authorId ? { ...r, isFollowing: nextFollow } : r))
       );
     } catch {
-      // ignore
+      setReels((prev) =>
+        prev.map((r) =>
+          r.authorId === reel.authorId ? { ...r, isFollowing: prevFollowing } : r
+        )
+      );
     }
   };
 
@@ -312,6 +408,19 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       onRequireLogin();
       return;
     }
+    const target = comments.find((c) => c.id === commentId);
+    if (!target) return;
+    const prevLiked = Boolean(target.likedByMe);
+    const prevLikes = target.likes || 0;
+    const optimisticLiked = !prevLiked;
+    const optimisticLikes = optimisticLiked ? prevLikes + 1 : Math.max(0, prevLikes - 1);
+
+    setComments((prev) =>
+      prev.map((c) =>
+        c.id === commentId ? { ...c, likedByMe: optimisticLiked, likes: optimisticLikes } : c
+      )
+    );
+
     try {
       const res = await fetch(
         `/api/reels/${encodeURIComponent(activeReel.id)}/comments/${encodeURIComponent(commentId)}/like`,
@@ -321,20 +430,31 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         }
       );
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) return;
+      if (!res.ok) {
+        setComments((prev) =>
+          prev.map((c) =>
+            c.id === commentId ? { ...c, likedByMe: prevLiked, likes: prevLikes } : c
+          )
+        );
+        return;
+      }
       setComments((prev) =>
         prev.map((c) =>
           c.id === commentId
             ? {
                 ...c,
-                likes: typeof json.data?.likes === 'number' ? json.data.likes : c.likes,
+                likes: typeof json.data?.likes === 'number' ? json.data.likes : optimisticLikes,
                 likedByMe: Boolean(json.data?.liked),
               }
             : c
         )
       );
     } catch {
-      // ignore
+      setComments((prev) =>
+        prev.map((c) =>
+          c.id === commentId ? { ...c, likedByMe: prevLiked, likes: prevLikes } : c
+        )
+      );
     }
   };
 
@@ -513,7 +633,21 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     }
   };
 
-  const resolvedVideo = activeReel ? resolveProductVideoUrl(activeReel.videoUrl) : null;
+  const baseResolvedVideo = activeReel ? resolveProductVideoUrl(activeReel.videoUrl) : null;
+  const directExtractState = activeReel ? resolvedDirectVideos[activeReel.videoUrl] : undefined;
+  const isResolvingDirectVideo =
+    !!activeReel &&
+    shouldResolveDirectVideoUrl(activeReel.videoUrl) &&
+    (!directExtractState || directExtractState.status === 'loading');
+  const resolvedVideo =
+    directExtractState?.status === 'video' && directExtractState.videoUrl
+      ? {
+          kind: 'video' as const,
+          providerLabel: baseResolvedVideo?.providerLabel || 'Video',
+          embedUrl: directExtractState.videoUrl,
+          sourceUrl: activeReel?.videoUrl || '',
+        }
+      : baseResolvedVideo;
   const canDeleteActive =
     !!activeReel &&
     !!currentUser &&
@@ -1047,7 +1181,12 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
               <div className="flex items-center justify-center gap-2.5 sm:gap-4 w-full lg:w-auto lg:h-full shrink-0">
               <div className="relative w-full max-w-[340px] sm:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] aspect-[9/16] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-[#EAECF0] shadow-xl flex items-center justify-center lg:justify-self-center">
-                {resolvedVideo?.kind === 'iframe' ? (
+                {isResolvingDirectVideo ? (
+                  <div className="flex flex-col items-center gap-2 text-white/75">
+                    <div className="w-7 h-7 rounded-full border-2 border-white/25 border-t-white animate-spin" />
+                    <span className="text-[11px] font-medium">Memuat video...</span>
+                  </div>
+                ) : resolvedVideo?.kind === 'iframe' ? (
                   <iframe
                     key={activeReel.id}
                     src={resolvedVideo.embedUrl}
@@ -1071,7 +1210,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   >
                     <video
                       ref={videoRef}
-                      key={activeReel.id}
+                      key={`${activeReel.id}:${resolvedVideo.embedUrl}`}
                       src={resolvedVideo.embedUrl}
                       autoPlay
                       loop
@@ -1079,6 +1218,14 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       playsInline
                       onPlay={() => setIsPlaying(true)}
                       onPause={() => setIsPlaying(false)}
+                      onError={() => {
+                        if (directExtractState?.status === 'video' && activeReel) {
+                          setResolvedDirectVideos((curr) => ({
+                            ...curr,
+                            [activeReel.videoUrl]: { status: 'fallback' },
+                          }));
+                        }
+                      }}
                       onLoadedMetadata={(e) => {
                         const dur = e.currentTarget.duration;
                         if (Number.isFinite(dur) && dur > 0) setVideoDuration(dur);
@@ -1178,7 +1325,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   aria-label="Suka"
                 >
                   <span
-                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 ${
+                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-150 group-hover:scale-110 active:scale-90 ${
                       activeReel.likedByMe
                         ? 'text-rose-600'
                         : 'text-[#101828] group-hover:bg-[#EAECF0]/70'

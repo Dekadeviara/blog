@@ -78,7 +78,12 @@ export function resolveProductVideoUrl(raw?: string | null): ResolvedProductVide
     const startSec = parseYouTubeStartSeconds(
       parsed.searchParams.get('t') || parsed.searchParams.get('start')
     );
-    const qs = new URLSearchParams({ rel: '0' });
+    const qs = new URLSearchParams({
+      rel: '0',
+      modestbranding: '1',
+      playsinline: '1',
+      iv_load_policy: '3',
+    });
     if (startSec > 0) qs.set('start', String(startSec));
     return {
       kind: 'iframe',
@@ -173,4 +178,37 @@ export function resolveProductVideoUrl(raw?: string | null): ResolvedProductVide
     embedUrl: parsed.toString(),
     sourceUrl: parsed.toString(),
   };
+}
+
+export function shouldResolveDirectVideoUrl(raw?: string | null): boolean {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || trimmed.startsWith('/api/uploads/') || trimmed.startsWith('data:')) {
+    return false;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return false;
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  if (/\.(mp4|webm|ogg|m4v)(\?.*)?$/i.test(parsed.pathname)) {
+    return false;
+  }
+  if (
+    host === 'youtube.com' ||
+    host === 'm.youtube.com' ||
+    host === 'youtu.be' ||
+    host === 'youtube-nocookie.com' ||
+    host === 'vimeo.com' ||
+    host === 'player.vimeo.com' ||
+    host === 'drive.google.com' ||
+    host === 'loom.com'
+  ) {
+    return false;
+  }
+  return true;
 }
