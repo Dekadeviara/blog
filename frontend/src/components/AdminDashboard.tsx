@@ -3295,6 +3295,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   </td>
                                   <td className="py-3.5 px-5 text-right">
                                     <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onNavigate(`/u/${encodeURIComponent(u.username || u.id)}`)
+                                        }
+                                        className="p-2 rounded-lg text-[#475467] hover:text-[var(--brand-accent)] hover:bg-[#F2F4F7] cursor-pointer"
+                                        title="Lihat Profil Publik akun ini"
+                                        aria-label={`Lihat profil publik ${u.name}`}
+                                      >
+                                        <ExternalLink className="w-4 h-4" />
+                                      </button>
                                       {canEditTarget && (
                                         <button
                                           type="button"
@@ -5515,6 +5526,91 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{userFormError}</span>
+              </div>
+            )}
+
+            {editingUser && (
+              <div className="mb-4 p-3.5 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img
+                      src={
+                        editingUser.avatar ||
+                        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
+                      }
+                      alt={editingUser.name}
+                      className="w-9 h-9 rounded-full object-cover ring-1 ring-black/5 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#101828] flex items-center gap-1 min-w-0">
+                        <span className="truncate">{editingUser.name}</span>
+                        <VerifiedAuthorBadge verified={editingUser.verified} size="sm" tooltipAlign="left" />
+                      </div>
+                      <div className="text-[11px] text-[#667085] truncate">
+                        @{editingUser.username || editingUser.id}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserModalOpen(false);
+                      onNavigate(`/u/${encodeURIComponent(editingUser.username || editingUser.id)}`);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#D0D5DD] bg-white hover:bg-[#F2F4F7] text-[11px] font-semibold text-[#101828] shrink-0 cursor-pointer"
+                  >
+                    <ExternalLink className="w-3 h-3 text-[var(--brand-accent)]" />
+                    <span>Profil Publik</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-2 border-t border-[#EAECF0] text-[11px]">
+                  <div>
+                    <span className="text-[#667085]">Domisili:</span>{' '}
+                    <span className="font-medium text-[#101828]">
+                      {editingUser.location || '—'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#667085]">Login:</span>{' '}
+                    <span className="font-medium text-[#101828]">
+                      {editingUser.hasPassword === false ? 'Google / SSO' : 'Password'}
+                    </span>
+                  </div>
+                  <div className="truncate">
+                    <span className="text-[#667085]">Website:</span>{' '}
+                    {editingUser.website ? (
+                      <a
+                        href={editingUser.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-[var(--brand-accent)] hover:underline"
+                      >
+                        {editingUser.website.replace(/^https?:\/\//, '')}
+                      </a>
+                    ) : (
+                      <span className="font-medium text-[#101828]">—</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="text-[#667085]">Login terakhir:</span>{' '}
+                    <span className="font-medium text-[#101828]">
+                      {editingUser.lastLoginAt
+                        ? new Date(editingUser.lastLoginAt).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })
+                        : '—'}
+                    </span>
+                  </div>
+                </div>
+
+                {editingUser.bio && (
+                  <p className="text-[11px] text-[#475467] pt-1.5 border-t border-[#EAECF0] line-clamp-2">
+                    {editingUser.bio}
+                  </p>
+                )}
               </div>
             )}
 
