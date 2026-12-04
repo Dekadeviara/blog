@@ -938,55 +938,6 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
           )
         )}
 
-        {/* Tab Content: Saved Reels (hanya terlihat oleh pemilik profil) */}
-        {activeTab === 'saved-reels' && profile.isSelf && (
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F4F7] text-xs font-medium text-[#475467]">
-              <Lock className="w-3.5 h-3.5 text-[#667085]" />
-              <span>Hanya Anda yang dapat melihat daftar Reels tersimpan ini.</span>
-            </div>
-            {savedReels.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F9FAFB] p-12 text-center space-y-2">
-                <p className="text-sm font-semibold text-[#101828]">Belum ada Reels tersimpan</p>
-                <p className="text-xs text-[#667085]">
-                  Klik tombol Simpan pada Reels yang ingin Anda tonton ulang nanti.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                {savedReels.map((reel) => (
-                  <button
-                    key={reel.id}
-                    type="button"
-                    onClick={() => onSelectReel?.(reel.id)}
-                    className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#0C111D] border border-[#EAECF0] text-left cursor-pointer shadow-xs hover:shadow-md transition-all"
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/85" />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-sm group-hover:bg-[var(--brand-accent)] text-white flex items-center justify-center transition-colors">
-                        <Play className="w-5 h-5 fill-current ml-0.5" />
-                      </span>
-                    </div>
-                    <div className="absolute inset-x-0 bottom-0 p-3 space-y-1 text-white">
-                      <div className="text-xs font-semibold line-clamp-2 leading-snug">
-                        {reel.caption || reel.title}
-                      </div>
-                      <div className="flex items-center gap-3 text-[11px] text-white/80">
-                        <span className="inline-flex items-center gap-1">
-                          <Heart className="w-3 h-3" /> {reel.likes}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Eye className="w-3 h-3" /> {reel.views}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Tab Content: About */}
         {activeTab === 'about' && (
           <div className="max-w-2xl rounded-2xl border border-[#EAECF0] bg-[#F9FAFB] p-6 space-y-4">
