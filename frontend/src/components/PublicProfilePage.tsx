@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Bookmark,
   Calendar,
   Check,
   Edit3,
@@ -8,6 +9,7 @@ import {
   Eye,
   Heart,
   Link2,
+  Lock,
   MapPin,
   Share2,
   Upload,
@@ -61,10 +63,11 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   const [profile, setProfile] = useState<PublicProfileData | null>(null);
   const [articles, setArticles] = useState<Article[]>([]);
   const [reels, setReels] = useState<Reel[]>([]);
+  const [savedReels, setSavedReels] = useState<Reel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'articles' | 'reels' | 'followers' | 'following' | 'about'>('articles');
+  const [activeTab, setActiveTab] = useState<'articles' | 'reels' | 'saved-reels' | 'followers' | 'following' | 'about'>('articles');
   const [articleSort, setArticleSort] = useState<'latest' | 'popular'>('latest');
   const [followersList, setFollowersList] = useState<FollowUserSummary[]>([]);
   const [followingList, setFollowingList] = useState<FollowUserSummary[]>([]);
@@ -143,10 +146,13 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   useEffect(() => {
     if (!profile?.id) {
       setReels([]);
+      setSavedReels([]);
       return;
     }
     let cancelled = false;
-    fetch(`/api/reels?authorId=${encodeURIComponent(profile.id)}`)
+    const headers: Record<string, string> = {};
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
+    fetch(`/api/reels?authorId=${encodeURIComponent(profile.id)}`, { headers })
       .then((r) => (r.ok ? r.json() : { data: [] }))
       .then((json) => {
         if (!cancelled) {
@@ -156,10 +162,27 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
       .catch(() => {
         if (!cancelled) setReels([]);
       });
+
+    if (profile.isSelf && authToken) {
+      fetch('/api/reels/saved', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      })
+        .then((r) => (r.ok ? r.json() : { data: [] }))
+        .then((json) => {
+          if (!cancelled) {
+            setSavedReels(Array.isArray(json.data) ? json.data : []);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setSavedReels([]);
+        });
+    } else {
+      setSavedReels([]);
+    }
     return () => {
       cancelled = true;
     };
-  }, [profile?.id]);
+  }, [profile?.id, profile?.isSelf, authToken]);
 
   useEffect(() => {
     if (!profile?.id || !profile.followable) return;
@@ -623,6 +646,21 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
               <span>Reels</span>
               <sup className="ml-0.5 text-[11px] font-bold text-[#667085]">{reels.length}</sup>
             </button>
+            {profile.isSelf && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('saved-reels')}
+                className={`pb-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                  activeTab === 'saved-reels'
+                    ? 'border-[#101828] text-[#101828]'
+                    : 'border-transparent text-[#667085] hover:text-[#101828]'
+                }`}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>Tersimpan</span>
+                <sup className="ml-0.5 text-[11px] font-bold text-[#667085]">{savedReels.length}</sup>
+              </button>
+            )}
           </div>
 
           {activeTab === 'articles' && articles.length > 1 && (
@@ -718,6 +756,55 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
           )
         )}
 
+        {/* Tab Content: Saved Reels (hanya terlihat oleh pemilik profil) */}
+        {activeTab === 'saved-reels' && profile.isSelf && (
+          <div className="space-y-4">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F4F7] text-xs font-medium text-[#475467]">
+              <Lock className="w-3.5 h-3.5 text-[#667085]" />
+              <span>Hanya Anda yang dapat melihat daftar Reels tersimpan ini.</span>
+            </div>
+            {savedReels.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F9FAFB] p-12 text-center space-y-2">
+                <p className="text-sm font-semibold text-[#101828]">Belum ada Reels tersimpan</p>
+                <p className="text-xs text-[#667085]">
+                  Klik tombol Simpan pada Reels yang ingin Anda tonton ulang nanti.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                {savedReels.map((reel) => (
+                  <button
+                    key={reel.id}
+                    type="button"
+                    onClick={() => onSelectReel?.(reel.id)}
+                    className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#0C111D] border border-[#EAECF0] text-left cursor-pointer shadow-xs hover:shadow-md transition-all"
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/85" />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-sm group-hover:bg-[var(--brand-accent)] text-white flex items-center justify-center transition-colors">
+                        <Play className="w-5 h-5 fill-current ml-0.5" />
+                      </span>
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 p-3 space-y-1 text-white">
+                      <div className="text-xs font-semibold line-clamp-2 leading-snug">
+                        {reel.caption || reel.title}
+                      </div>
+                      <div className="flex items-center gap-3 text-[11px] text-white/80">
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="w-3 h-3" /> {reel.likes}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="w-3 h-3" /> {reel.views}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Tab Content: Reels */}
         {activeTab === 'reels' && (
           reels.length === 0 ? (
@@ -737,6 +824,11 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                   className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#0C111D] border border-[#EAECF0] text-left cursor-pointer shadow-xs hover:shadow-md transition-all"
                 >
                   <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/85" />
+                  {reel.status && reel.status !== 'published' && (
+                    <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-amber-500/90 text-white text-[10px] font-bold">
+                      {reel.status === 'pending' ? 'Menunggu Review' : 'Ditolak'}
+                    </span>
+                  )}
                   <div className="absolute inset-0 flex items-center justify-center">
                     <span className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-sm group-hover:bg-[var(--brand-accent)] text-white flex items-center justify-center transition-colors">
                       <Play className="w-5 h-5 fill-current ml-0.5" />
@@ -757,6 +849,55 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
               ))}
             </div>
           )
+        )}
+
+        {/* Tab Content: Saved Reels (hanya terlihat oleh pemilik profil) */}
+        {activeTab === 'saved-reels' && profile.isSelf && (
+          <div className="space-y-4">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F4F7] text-xs font-medium text-[#475467]">
+              <Lock className="w-3.5 h-3.5 text-[#667085]" />
+              <span>Hanya Anda yang dapat melihat daftar Reels tersimpan ini.</span>
+            </div>
+            {savedReels.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F9FAFB] p-12 text-center space-y-2">
+                <p className="text-sm font-semibold text-[#101828]">Belum ada Reels tersimpan</p>
+                <p className="text-xs text-[#667085]">
+                  Klik tombol Simpan pada Reels yang ingin Anda tonton ulang nanti.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                {savedReels.map((reel) => (
+                  <button
+                    key={reel.id}
+                    type="button"
+                    onClick={() => onSelectReel?.(reel.id)}
+                    className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#0C111D] border border-[#EAECF0] text-left cursor-pointer shadow-xs hover:shadow-md transition-all"
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/85" />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-sm group-hover:bg-[var(--brand-accent)] text-white flex items-center justify-center transition-colors">
+                        <Play className="w-5 h-5 fill-current ml-0.5" />
+                      </span>
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 p-3 space-y-1 text-white">
+                      <div className="text-xs font-semibold line-clamp-2 leading-snug">
+                        {reel.caption || reel.title}
+                      </div>
+                      <div className="flex items-center gap-3 text-[11px] text-white/80">
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="w-3 h-3" /> {reel.likes}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="w-3 h-3" /> {reel.views}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Tab Content: Followers / Following */}
@@ -813,6 +954,55 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
               ))}
             </div>
           )
+        )}
+
+        {/* Tab Content: Saved Reels (hanya terlihat oleh pemilik profil) */}
+        {activeTab === 'saved-reels' && profile.isSelf && (
+          <div className="space-y-4">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F4F7] text-xs font-medium text-[#475467]">
+              <Lock className="w-3.5 h-3.5 text-[#667085]" />
+              <span>Hanya Anda yang dapat melihat daftar Reels tersimpan ini.</span>
+            </div>
+            {savedReels.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F9FAFB] p-12 text-center space-y-2">
+                <p className="text-sm font-semibold text-[#101828]">Belum ada Reels tersimpan</p>
+                <p className="text-xs text-[#667085]">
+                  Klik tombol Simpan pada Reels yang ingin Anda tonton ulang nanti.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                {savedReels.map((reel) => (
+                  <button
+                    key={reel.id}
+                    type="button"
+                    onClick={() => onSelectReel?.(reel.id)}
+                    className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#0C111D] border border-[#EAECF0] text-left cursor-pointer shadow-xs hover:shadow-md transition-all"
+                  >
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/85" />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-sm group-hover:bg-[var(--brand-accent)] text-white flex items-center justify-center transition-colors">
+                        <Play className="w-5 h-5 fill-current ml-0.5" />
+                      </span>
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 p-3 space-y-1 text-white">
+                      <div className="text-xs font-semibold line-clamp-2 leading-snug">
+                        {reel.caption || reel.title}
+                      </div>
+                      <div className="flex items-center gap-3 text-[11px] text-white/80">
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="w-3 h-3" /> {reel.likes}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="w-3 h-3" /> {reel.views}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Tab Content: About */}

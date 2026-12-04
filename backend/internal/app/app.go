@@ -334,12 +334,15 @@ func NewHandler(serveSPA bool) http.Handler {
 
 	// Reels / Short Video Endpoints
 	mux.HandleFunc("GET /api/reels", api.ListReels)
+	mux.HandleFunc("GET /api/reels/saved", api.ListSavedReels)
 	mux.HandleFunc("POST /api/reels", api.CreateReel)
 	mux.HandleFunc("DELETE /api/reels/{id}", api.DeleteReel)
 	mux.HandleFunc("POST /api/reels/{id}/view", api.IncrementReelView)
 	mux.HandleFunc("POST /api/reels/{id}/like", api.ToggleReelLike)
+	mux.HandleFunc("POST /api/reels/{id}/save", api.ToggleReelSave)
 	mux.HandleFunc("GET /api/reels/{id}/comments", api.ListReelComments)
 	mux.HandleFunc("POST /api/reels/{id}/comments", api.CreateReelComment)
+	mux.HandleFunc("POST /api/reels/{id}/comments/{commentId}/like", api.ToggleReelCommentLike)
 	mux.HandleFunc("DELETE /api/reels/{id}/comments/{commentId}", api.DeleteReelComment)
 	mux.HandleFunc("GET /api/admin/reels", api.AdminListReels)
 	mux.HandleFunc("PUT /api/admin/reels/{id}/review", api.AdminReviewReel)

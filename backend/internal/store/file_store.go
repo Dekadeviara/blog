@@ -171,9 +171,14 @@ type Store interface {
 	IncrementReelViews(id string) error
 	ToggleReelLike(reelID, userID string) (int, bool, error)
 	GetLikedReelIDs(userID string) (map[string]bool, error)
+	ToggleReelSave(reelID, userID string) (bool, error)
+	GetSavedReelIDs(userID string) (map[string]bool, error)
+	ListSavedReels(userID string) ([]model.Reel, error)
 	ListReelComments(reelID string) ([]model.ReelComment, error)
 	CreateReelComment(c model.ReelComment) (*model.ReelComment, error)
 	DeleteReelComment(reelID, commentID, requesterID string, isAdmin bool) error
+	ToggleReelCommentLike(reelID, commentID, userID string) (int, bool, error)
+	GetLikedReelCommentIDs(reelID, userID string) (map[string]bool, error)
 
 	GetUserByUsernameOrID(identifier string) (*model.User, error)
 	FollowUser(followerID, followingID string) error
@@ -316,7 +321,9 @@ type FileStore struct {
 	reelsPath             string
 	reels                 []model.Reel
 	reelLikes             map[string]map[string]bool
+	reelSaves             map[string]map[string]bool
 	reelComments          map[string][]model.ReelComment
+	reelCommentLikes      map[string]map[string]bool
 }
 
 func NormalizeAdRotationMode(mode string) string {
@@ -464,7 +471,9 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		reelsPath:             filepath.Join(filepath.Dir(storagePath), "reels.json"),
 		reels:                 []model.Reel{},
 		reelLikes:             make(map[string]map[string]bool),
+		reelSaves:             make(map[string]map[string]bool),
 		reelComments:          make(map[string][]model.ReelComment),
+		reelCommentLikes:      make(map[string]map[string]bool),
 	}
 
 	if _, err := os.Stat(storagePath); os.IsNotExist(err) {

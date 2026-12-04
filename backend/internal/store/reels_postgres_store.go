@@ -132,6 +132,8 @@ func (ps *PostgresStore) UpdateReelStatus(id, status, reviewNote string) (*model
 
 func (ps *PostgresStore) DeleteReel(id string) error {
 	_, _ = ps.db.Exec(`DELETE FROM reel_likes WHERE reel_id = $1`, id)
+	_, _ = ps.db.Exec(`DELETE FROM reel_saves WHERE reel_id = $1`, id)
+	_, _ = ps.db.Exec(`DELETE FROM reel_comment_likes WHERE comment_id IN (SELECT id FROM reel_comments WHERE reel_id = $1)`, id)
 	_, _ = ps.db.Exec(`DELETE FROM reel_comments WHERE reel_id = $1`, id)
 	res, err := ps.db.Exec(`DELETE FROM reels WHERE id = $1`, id)
 	if err != nil {
@@ -185,12 +187,90 @@ func (ps *PostgresStore) GetLikedReelIDs(userID string) (map[string]bool, error)
 	return out, nil
 }
 
+func (ps *PostgresStore) ToggleReelSave(reelID, userID string) (bool, error) {
+	if _, err := ps.GetReelByID(reelID); err != nil {
+		return false, err
+	}
+	var exists int
+	err := ps.db.QueryRow(`SELECT 1 FROM reel_saves WHERE reel_id = $1 AND user_id = $2`, reelID, userID).Scan(&exists)
+	saved := false
+	if err == nil {
+		_, _ = ps.db.Exec(`DELETE FROM reel_saves WHERE reel_id = $1 AND user_id = $2`, reelID, userID)
+	} else {
+		_, _ = ps.db.Exec(`INSERT INTO reel_saves (reel_id, user_id, created_at) VALUES ($1, $2, NOW()) ON CONFLICT DO NOTHING`, reelID, userID)
+		saved = true
+	}
+	return saved, nil
+}
+
+func (ps *PostgresStore) GetSavedReelIDs(userID string) (map[string]bool, error) {
+	out := make(map[string]bool)
+	if strings.TrimSpace(userID) == "" {
+		return out, nil
+	}
+	rows, err := ps.db.Query(`SELECT reel_id FROM reel_saves WHERE user_id = $1`, userID)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var rid string
+		if err := rows.Scan(&rid); err == nil {
+			out[rid] = true
+		}
+	}
+	return out, nil
+}
+
+func (ps *PostgresStore) ListSavedReels(userID string) ([]model.Reel, error) {
+	if strings.TrimSpace(userID) == "" {
+		return []model.Reel{}, nil
+	}
+	q := `
+		SELECT
+			r.id, r.title, r.caption, r.video_url, r.thumbnail_url, r.category, r.article_slug,
+			r.author_id, r.author_name, r.author_username, r.author_avatar,
+			r.status, r.review_note, r.views,
+			COALESCE((SELECT COUNT(*) FROM reel_likes rl WHERE rl.reel_id = r.id), 0),
+			COALESCE((SELECT COUNT(*) FROM reel_comments rc WHERE rc.reel_id = r.id), 0),
+			r.created_at
+		FROM reel_saves rs
+		JOIN reels r ON r.id = rs.reel_id
+		WHERE rs.user_id = $1
+		  AND (LOWER(r.status) = 'published' OR r.author_id = $1)
+		ORDER BY rs.created_at DESC
+	`
+	rows, err := ps.db.Query(q, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.Reel
+	for rows.Next() {
+		var r model.Reel
+		if err := rows.Scan(
+			&r.ID, &r.Title, &r.Caption, &r.VideoURL, &r.ThumbnailURL, &r.Category, &r.ArticleSlug,
+			&r.AuthorID, &r.AuthorName, &r.AuthorUsername, &r.AuthorAvatar,
+			&r.Status, &r.ReviewNote, &r.Views, &r.Likes, &r.CommentsCount, &r.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		r.SavedByMe = true
+		out = append(out, r)
+	}
+	return out, nil
+}
+
 func (ps *PostgresStore) ListReelComments(reelID string) ([]model.ReelComment, error) {
 	rows, err := ps.db.Query(`
-		SELECT id, reel_id, user_id, user_name, user_avatar, content, created_at
-		FROM reel_comments
-		WHERE reel_id = $1
-		ORDER BY created_at ASC
+		SELECT
+			rc.id, rc.reel_id, rc.parent_id, rc.user_id, rc.user_name, rc.user_avatar, rc.content,
+			COALESCE((SELECT COUNT(*) FROM reel_comment_likes rcl WHERE rcl.comment_id = rc.id), 0),
+			rc.created_at
+		FROM reel_comments rc
+		WHERE rc.reel_id = $1
+		ORDER BY rc.created_at ASC
 	`, reelID)
 	if err != nil {
 		return nil, err
@@ -200,7 +280,7 @@ func (ps *PostgresStore) ListReelComments(reelID string) ([]model.ReelComment, e
 	var out []model.ReelComment
 	for rows.Next() {
 		var c model.ReelComment
-		if err := rows.Scan(&c.ID, &c.ReelID, &c.UserID, &c.UserName, &c.UserAvatar, &c.Content, &c.CreatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.ReelID, &c.ParentID, &c.UserID, &c.UserName, &c.UserAvatar, &c.Content, &c.Likes, &c.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -219,9 +299,9 @@ func (ps *PostgresStore) CreateReelComment(c model.ReelComment) (*model.ReelComm
 		c.CreatedAt = time.Now().UTC()
 	}
 	_, err := ps.db.Exec(`
-		INSERT INTO reel_comments (id, reel_id, user_id, user_name, user_avatar, content, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`, c.ID, c.ReelID, c.UserID, c.UserName, c.UserAvatar, c.Content, c.CreatedAt)
+		INSERT INTO reel_comments (id, reel_id, parent_id, user_id, user_name, user_avatar, content, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	`, c.ID, c.ReelID, c.ParentID, c.UserID, c.UserName, c.UserAvatar, c.Content, c.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -240,6 +320,53 @@ func (ps *PostgresStore) DeleteReelComment(reelID, commentID, requesterID string
 	if !isAdmin && ownerID != requesterID {
 		return errors.New("tidak memiliki izin menghapus komentar ini")
 	}
-	_, err = ps.db.Exec(`DELETE FROM reel_comments WHERE id = $1 AND reel_id = $2`, commentID, reelID)
+	_, _ = ps.db.Exec(`DELETE FROM reel_comment_likes WHERE comment_id IN (SELECT id FROM reel_comments WHERE id = $1 OR parent_id = $1)`, commentID)
+	_, err = ps.db.Exec(`DELETE FROM reel_comments WHERE reel_id = $2 AND (id = $1 OR parent_id = $1)`, commentID, reelID)
 	return err
+}
+
+func (ps *PostgresStore) ToggleReelCommentLike(reelID, commentID, userID string) (int, bool, error) {
+	var existsComment int
+	if err := ps.db.QueryRow(`SELECT 1 FROM reel_comments WHERE id = $1 AND reel_id = $2`, commentID, reelID).Scan(&existsComment); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, false, errors.New("komentar tidak ditemukan")
+		}
+		return 0, false, err
+	}
+	var exists int
+	err := ps.db.QueryRow(`SELECT 1 FROM reel_comment_likes WHERE comment_id = $1 AND user_id = $2`, commentID, userID).Scan(&exists)
+	liked := false
+	if err == nil {
+		_, _ = ps.db.Exec(`DELETE FROM reel_comment_likes WHERE comment_id = $1 AND user_id = $2`, commentID, userID)
+	} else {
+		_, _ = ps.db.Exec(`INSERT INTO reel_comment_likes (comment_id, user_id, created_at) VALUES ($1, $2, NOW()) ON CONFLICT DO NOTHING`, commentID, userID)
+		liked = true
+	}
+	var count int
+	_ = ps.db.QueryRow(`SELECT COUNT(*) FROM reel_comment_likes WHERE comment_id = $1`, commentID).Scan(&count)
+	return count, liked, nil
+}
+
+func (ps *PostgresStore) GetLikedReelCommentIDs(reelID, userID string) (map[string]bool, error) {
+	out := make(map[string]bool)
+	if strings.TrimSpace(userID) == "" {
+		return out, nil
+	}
+	rows, err := ps.db.Query(`
+		SELECT rcl.comment_id
+		FROM reel_comment_likes rcl
+		JOIN reel_comments rc ON rc.id = rcl.comment_id
+		WHERE rc.reel_id = $1 AND rcl.user_id = $2
+	`, reelID, userID)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid string
+		if err := rows.Scan(&cid); err == nil {
+			out[cid] = true
+		}
+	}
+	return out, nil
 }

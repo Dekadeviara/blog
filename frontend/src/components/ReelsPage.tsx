@@ -64,33 +64,36 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const commentInputRef = useRef<HTMLInputElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
-  const savedStorageKey = `sardeka_saved_reels_${currentUser?.id || 'guest'}`;
-  const [savedReelIds, setSavedReelIds] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(`sardeka_saved_reels_${currentUser?.id || 'guest'}`);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
+  const [replyToComment, setReplyToComment] = useState<{ id: string; userName: string } | null>(null);
 
-  const handleToggleSave = (reelId: string) => {
-    setSavedReelIds((prev) => {
-      const exists = prev.includes(reelId);
-      const next = exists ? prev.filter((id) => id !== reelId) : [reelId, ...prev];
-      try {
-        localStorage.setItem(savedStorageKey, JSON.stringify(next));
-      } catch {
-        // ignore storage quota errors
+  const handleToggleSave = async (reelId: string) => {
+    if (!authToken || !currentUser) {
+      onRequireLogin();
+      return;
+    }
+    try {
+      const res = await fetch(`/api/reels/${encodeURIComponent(reelId)}/save`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json?.error || 'Gagal menyimpan Reels');
+        return;
       }
-      showToast(exists ? 'Dihapus dari tersimpan' : 'Reels disimpan!');
-      return next;
-    });
+      const nextSaved = Boolean(json.data?.saved);
+      setReels((prev) =>
+        prev.map((r) => (r.id === reelId ? { ...r, savedByMe: nextSaved } : r))
+      );
+      showToast(nextSaved ? 'Reels disimpan ke profil!' : 'Dihapus dari tersimpan');
+    } catch {
+      showToast('Gagal menyimpan Reels');
+    }
   };
   const [comments, setComments] = useState<ReelComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
@@ -166,6 +169,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     setVideoProgress(0);
     setVideoDuration(0);
     setIsPlaying(true);
+    setReplyToComment(null);
     if (!activeReel) return;
     if (!viewedIdsRef.current.has(activeReel.id)) {
       viewedIdsRef.current.add(activeReel.id);
@@ -196,7 +200,9 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const fetchComments = async (reelId: string) => {
     setCommentsLoading(true);
     try {
-      const res = await fetch(`/api/reels/${encodeURIComponent(reelId)}/comments`);
+      const headers: Record<string, string> = {};
+      if (authToken) headers.Authorization = `Bearer ${authToken}`;
+      const res = await fetch(`/api/reels/${encodeURIComponent(reelId)}/comments`, { headers });
       const json = await res.json().catch(() => ({}));
       setComments(Array.isArray(json.data) ? json.data : []);
     } catch {
@@ -274,12 +280,16 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
         },
-        body: JSON.stringify({ content: text }),
+        body: JSON.stringify({
+          content: text,
+          parentId: replyToComment?.id || '',
+        }),
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.data) {
         setComments((prev) => [...prev, json.data]);
         setCommentInput('');
+        setReplyToComment(null);
         setReels((prev) =>
           prev.map((r) =>
             r.id === activeReel.id ? { ...r, commentsCount: r.commentsCount + 1 } : r
@@ -288,6 +298,38 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       }
     } finally {
       setCommentSending(false);
+    }
+  };
+
+  const handleToggleCommentLike = async (commentId: string) => {
+    if (!activeReel) return;
+    if (!authToken || !currentUser) {
+      onRequireLogin();
+      return;
+    }
+    try {
+      const res = await fetch(
+        `/api/reels/${encodeURIComponent(activeReel.id)}/comments/${encodeURIComponent(commentId)}/like`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${authToken}` },
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return;
+      setComments((prev) =>
+        prev.map((c) =>
+          c.id === commentId
+            ? {
+                ...c,
+                likes: typeof json.data?.likes === 'number' ? json.data.likes : c.likes,
+                likedByMe: Boolean(json.data?.liked),
+              }
+            : c
+        )
+      );
+    } catch {
+      // ignore
     }
   };
 
@@ -301,7 +343,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       }
     );
     if (res.ok) {
-      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      setComments((prev) => prev.filter((c) => c.id !== commentId && c.parentId !== commentId));
       setReels((prev) =>
         prev.map((r) =>
           r.id === activeReel.id ? { ...r, commentsCount: Math.max(0, r.commentsCount - 1) } : r
@@ -432,12 +474,28 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const compactLogo = brand?.faviconUrl || brand?.logoUrl || '/favicon.png';
   const fullLogo = brand?.logoUrl || '/logo.png';
 
-  const handleShareActive = () => {
+  const handleShareActive = async () => {
     const url = activeReel
       ? `${window.location.origin}/reels/${activeReel.id}`
       : `${window.location.origin}/reels`;
-    void navigator.clipboard?.writeText(url);
-    showToast('Link Reels disalin!');
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: activeReel?.title || siteName,
+          text: activeReel?.caption || activeReel?.title || `Tonton Reels di ${siteName}`,
+          url,
+        });
+        return;
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(url);
+      showToast('Link Reels disalin!');
+    } catch {
+      showToast(url);
+    }
   };
 
   const searchResults = searchQuery.trim()
@@ -758,7 +816,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       )}
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 w-full px-3 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-5 lg:gap-6 lg:h-screen lg:overflow-hidden">
+      <main
+        className={`flex-1 min-w-0 w-full px-3 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center lg:h-screen lg:overflow-hidden transition-all duration-300 ease-out ${
+          commentsOpen ? 'gap-5 lg:gap-6' : 'gap-0'
+        }`}
+      >
         {loading ? (
           <div className="w-full max-w-[360px] aspect-[9/16] rounded-3xl bg-[#EAECF0] animate-pulse flex items-center justify-center text-xs font-medium text-[#667085]">
             Memuat Reels...
@@ -783,16 +845,16 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
           </div>
         ) : (
           <>
-            {/* Center Stage: Bottom-Left Caption (when comments closed) + 9:16 Video (dead-center) + Side Action Rail */}
-            <div
-              className={`flex-1 min-w-0 w-full lg:h-full flex flex-col items-center justify-center gap-3 sm:gap-5 ${
-                !commentsOpen
-                  ? 'lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center'
-                  : 'lg:flex-row'
-              }`}
-            >
-              {!commentsOpen && (
-                <div className="hidden lg:flex flex-col justify-end self-end justify-self-end max-w-[270px] w-full pb-4 space-y-2">
+            {/* Center Stage: Bottom-Left Caption (when comments closed) + 9:16 Video + Side Action Rail */}
+            <div className="flex-1 min-w-0 w-full lg:h-full flex flex-col lg:flex-row items-center justify-center gap-3 sm:gap-5 transition-all duration-300 ease-out">
+              <div
+                className={`hidden lg:flex flex-col justify-end self-end pb-4 space-y-2 transition-all duration-300 ease-out overflow-hidden ${
+                  !commentsOpen
+                    ? 'flex-1 items-end opacity-100'
+                    : 'flex-[0_0_0px] w-0 opacity-0 pointer-events-none'
+                }`}
+              >
+                <div className="max-w-[270px] w-full space-y-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <button
                       type="button"
@@ -850,13 +912,9 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     )}
                   </div>
                 </div>
-              )}
+              </div>
 
-              <div
-                className={`flex items-center justify-center gap-2.5 sm:gap-4 w-full ${
-                  !commentsOpen ? 'lg:contents' : 'lg:w-auto lg:h-full'
-                }`}
-              >
+              <div className="flex items-center justify-center gap-2.5 sm:gap-4 w-full lg:w-auto lg:h-full shrink-0">
               <div className="relative w-full max-w-[340px] sm:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] aspect-[9/16] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-[#EAECF0] shadow-xl flex items-center justify-center lg:justify-self-center">
                 {resolvedVideo?.kind === 'iframe' ? (
                   <iframe
@@ -1028,17 +1086,17 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 >
                   <span
                     className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 ${
-                      savedReelIds.includes(activeReel.id)
+                      activeReel.savedByMe
                         ? 'text-amber-500'
                         : 'text-[#101828] group-hover:bg-[#EAECF0]/70'
                     }`}
                   >
                     <Bookmark
-                      className={`w-6 h-6 ${savedReelIds.includes(activeReel.id) ? 'fill-current' : ''}`}
+                      className={`w-6 h-6 ${activeReel.savedByMe ? 'fill-current' : ''}`}
                     />
                   </span>
                   <span className="text-[11px] font-semibold text-[#344054]">
-                    {savedReelIds.includes(activeReel.id) ? 'Tersimpan' : 'Simpan'}
+                    {activeReel.savedByMe ? 'Tersimpan' : 'Simpan'}
                   </span>
                 </button>
 
@@ -1082,6 +1140,12 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 </button>
               </div>
               </div>
+
+              <div
+                className={`hidden lg:block transition-all duration-300 ease-out ${
+                  !commentsOpen ? 'flex-1' : 'flex-[0_0_0px] w-0'
+                }`}
+              />
 
               {/* Mobile/Tablet Creator + Caption below video when comments closed */}
               {!commentsOpen && (
@@ -1163,9 +1227,15 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </button>
             </div>
 
-            {/* Right Column: Slide-in Comments & Caption Drawer (hanya muncul saat Komen dibuka) */}
-            {commentsOpen && (
-              <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 rounded-2xl border border-[#EAECF0] bg-white shadow-xs flex flex-col overflow-hidden max-h-[560px] lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)]">
+            {/* Right Column: Slide-in Comments & Caption Drawer (animated) */}
+            <aside
+              aria-hidden={!commentsOpen}
+              className={`shrink-0 rounded-2xl border bg-white shadow-xs flex flex-col overflow-hidden transition-all duration-300 ease-out ${
+                commentsOpen
+                  ? 'w-full lg:w-[360px] xl:w-[390px] max-h-[560px] lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] opacity-100 translate-x-0 border-[#EAECF0] pointer-events-auto'
+                  : 'w-0 lg:w-0 max-h-0 lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] opacity-0 translate-x-6 border-transparent pointer-events-none'
+              }`}
+            >
                 <div className="px-4 py-3 border-b border-[#EAECF0] flex items-center justify-between gap-2 bg-[#F9FAFB]">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-bold text-[#101828]">
@@ -1240,64 +1310,137 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                         Belum ada komentar. Jadilah yang pertama!
                       </p>
                     ) : (
-                      comments.map((c) => {
-                        const canDel =
-                          !!currentUser &&
-                          (c.userId === currentUser.id || isAdminRole(currentUser.role));
-                        return (
-                          <div key={c.id} className="flex items-start gap-2.5 text-xs">
-                            <img
-                              src={
-                                c.userAvatar ||
-                                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
-                              }
-                              alt={c.userName}
-                              className="w-7 h-7 rounded-full object-cover shrink-0 border border-[#EAECF0]"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold text-[#101828] flex items-center gap-1 truncate">
-                                  <span className="truncate">{c.userName}</span>
-                                  <VerifiedAuthorBadge verified={c.userVerified} size="sm" />
-                                </span>
-                                {canDel && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteComment(c.id)}
-                                    className="text-[#98A2B3] hover:text-rose-600 cursor-pointer"
-                                    title="Hapus komentar"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                )}
+                      comments
+                        .filter((c) => !c.parentId)
+                        .map((c) => {
+                          const replies = comments.filter((r) => r.parentId === c.id);
+                          const renderCommentItem = (item: ReelComment, isReply = false) => {
+                            const canDel =
+                              !!currentUser &&
+                              (item.userId === currentUser.id || isAdminRole(currentUser.role));
+                            return (
+                              <div key={item.id} className="flex items-start gap-2.5 text-xs">
+                                <img
+                                  src={
+                                    item.userAvatar ||
+                                    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
+                                  }
+                                  alt={item.userName}
+                                  className={`${
+                                    isReply ? 'w-6 h-6' : 'w-7 h-7'
+                                  } rounded-full object-cover shrink-0 border border-[#EAECF0]`}
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-semibold text-[#101828] flex items-center gap-1 truncate">
+                                      <span className="truncate">{item.userName}</span>
+                                      <VerifiedAuthorBadge verified={item.userVerified} size="sm" />
+                                    </span>
+                                    {canDel && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteComment(item.id)}
+                                        className="text-[#98A2B3] hover:text-rose-600 cursor-pointer shrink-0"
+                                        title="Hapus komentar"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                  <p className="text-[#344054] mt-0.5 break-words">{item.content}</p>
+                                  <div className="flex items-center gap-3 mt-1.5 text-[11px] text-[#667085]">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleCommentLike(item.id)}
+                                      className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                                        item.likedByMe
+                                          ? 'text-rose-600 font-semibold'
+                                          : 'hover:text-[#101828]'
+                                      }`}
+                                    >
+                                      <Heart
+                                        className={`w-3 h-3 ${item.likedByMe ? 'fill-current' : ''}`}
+                                      />
+                                      <span className="tabular-nums">{item.likes || 0}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (!authToken || !currentUser) {
+                                          onRequireLogin();
+                                          return;
+                                        }
+                                        setReplyToComment({
+                                          id: item.parentId || item.id,
+                                          userName: item.userName,
+                                        });
+                                        setTimeout(() => commentInputRef.current?.focus(), 50);
+                                      }}
+                                      className="font-semibold hover:text-[#101828] cursor-pointer"
+                                    >
+                                      Balas
+                                    </button>
+                                  </div>
+                                </div>
                               </div>
-                              <p className="text-[#344054] mt-0.5 break-words">{c.content}</p>
+                            );
+                          };
+
+                          return (
+                            <div key={c.id} className="space-y-2.5">
+                              {renderCommentItem(c, false)}
+                              {replies.length > 0 && (
+                                <div className="pl-8 space-y-2.5 border-l border-[#EAECF0] ml-3.5">
+                                  {replies.map((reply) => renderCommentItem(reply, true))}
+                                </div>
+                              )}
                             </div>
-                          </div>
-                        );
-                      })
+                          );
+                        })
                     )}
                   </div>
                   {currentUser ? (
                     <form
                       onSubmit={handleSendComment}
-                      className="p-3 border-t border-[#EAECF0] bg-[#F9FAFB] flex items-center gap-2"
+                      className="p-3 border-t border-[#EAECF0] bg-[#F9FAFB] space-y-2"
                     >
-                      <input
-                        type="text"
-                        value={commentInput}
-                        onChange={(e) => setCommentInput(e.target.value)}
-                        placeholder="Tulis komentar..."
-                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-white border border-[#D0D5DD] text-xs text-[#101828] placeholder:text-[#98A2B3] outline-none focus:border-[var(--brand-accent)]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={commentSending || !commentInput.trim()}
-                        className="min-w-[38px] min-h-[38px] rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] disabled:opacity-40 flex items-center justify-center cursor-pointer"
-                        aria-label="Kirim komentar"
-                      >
-                        <Send className="w-4 h-4 text-white" />
-                      </button>
+                      {replyToComment && (
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-[#EAECF0]/70 text-[11px] text-[#344054]">
+                          <span className="truncate">
+                            Membalas <span className="font-semibold">@{replyToComment.userName}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setReplyToComment(null)}
+                            className="text-[#667085] hover:text-[#101828] cursor-pointer"
+                            aria-label="Batal balas"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2">
+                        <input
+                          ref={commentInputRef}
+                          type="text"
+                          value={commentInput}
+                          onChange={(e) => setCommentInput(e.target.value)}
+                          placeholder={
+                            replyToComment
+                              ? `Balas @${replyToComment.userName}...`
+                              : 'Tulis komentar...'
+                          }
+                          className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-white border border-[#D0D5DD] text-xs text-[#101828] placeholder:text-[#98A2B3] outline-none focus:border-[var(--brand-accent)]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={commentSending || !commentInput.trim()}
+                          className="min-w-[38px] min-h-[38px] rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                          aria-label="Kirim komentar"
+                        >
+                          <Send className="w-4 h-4 text-white" />
+                        </button>
+                      </div>
                     </form>
                   ) : (
                     <div className="p-3 border-t border-[#EAECF0] bg-[#F9FAFB]">
@@ -1313,7 +1456,6 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   )}
                 </>
               </aside>
-            )}
           </>
         )}
       </main>

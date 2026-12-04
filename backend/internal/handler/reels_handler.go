@@ -20,8 +20,10 @@ func (h *APIHandler) hydrateReelsForViewer(reels []model.Reel, viewer *model.Use
 	}
 
 	var likedMap map[string]bool
+	var savedMap map[string]bool
 	if viewer != nil {
 		likedMap, _ = h.store.GetLikedReelIDs(viewer.ID)
+		savedMap, _ = h.store.GetSavedReelIDs(viewer.ID)
 	}
 
 	for i := range reels {
@@ -39,6 +41,9 @@ func (h *APIHandler) hydrateReelsForViewer(reels []model.Reel, viewer *model.Use
 			if likedMap != nil && likedMap[reels[i].ID] {
 				reels[i].LikedByMe = true
 			}
+			if savedMap != nil && savedMap[reels[i].ID] {
+				reels[i].SavedByMe = true
+			}
 			if reels[i].AuthorID != "" && reels[i].AuthorID != viewer.ID {
 				reels[i].IsFollowing = h.store.IsFollowing(viewer.ID, reels[i].AuthorID)
 			}
@@ -51,7 +56,11 @@ func (h *APIHandler) ListReels(w http.ResponseWriter, r *http.Request) {
 	authorID := strings.TrimSpace(r.URL.Query().Get("authorId"))
 	category := strings.TrimSpace(r.URL.Query().Get("category"))
 
-	reels, err := h.store.ListReels("published", authorID, category)
+	statusFilter := "published"
+	if authorID != "" && viewer != nil && viewer.ID == authorID {
+		statusFilter = ""
+	}
+	reels, err := h.store.ListReels(statusFilter, authorID, category)
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat daftar Reels"})
 		return
@@ -227,7 +236,49 @@ func (h *APIHandler) ToggleReelLike(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *APIHandler) ToggleReelSave(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": "Silakan masuk untuk menyimpan Reels: " + msg})
+		return
+	}
+	id := r.PathValue("id")
+	saved, err := h.store.ToggleReelSave(id, user.ID)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"saved": saved,
+		},
+	})
+}
+
+func (h *APIHandler) ListSavedReels(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": "Silakan masuk untuk melihat Reels tersimpan: " + msg})
+		return
+	}
+	reels, err := h.store.ListSavedReels(user.ID)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat Reels tersimpan"})
+		return
+	}
+	if reels == nil {
+		reels = []model.Reel{}
+	}
+	h.hydrateReelsForViewer(reels, user)
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    reels,
+	})
+}
+
 func (h *APIHandler) ListReelComments(w http.ResponseWriter, r *http.Request) {
+	viewer, _, _ := h.extractUser(r)
 	id := r.PathValue("id")
 	comments, err := h.store.ListReelComments(id)
 	if err != nil {
@@ -242,6 +293,10 @@ func (h *APIHandler) ListReelComments(w http.ResponseWriter, r *http.Request) {
 	for _, u := range users {
 		userByID[u.ID] = u
 	}
+	var likedCommentMap map[string]bool
+	if viewer != nil {
+		likedCommentMap, _ = h.store.GetLikedReelCommentIDs(id, viewer.ID)
+	}
 	for i := range comments {
 		if u, ok := userByID[comments[i].UserID]; ok {
 			comments[i].UserName = u.Name
@@ -249,6 +304,9 @@ func (h *APIHandler) ListReelComments(w http.ResponseWriter, r *http.Request) {
 				comments[i].UserAvatar = u.Avatar
 			}
 			comments[i].UserVerified = isUserVerified(&u, 0)
+		}
+		if likedCommentMap != nil && likedCommentMap[comments[i].ID] {
+			comments[i].LikedByMe = true
 		}
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -270,7 +328,8 @@ func (h *APIHandler) CreateReelComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Content string `json:"content"`
+		Content  string `json:"content"`
+		ParentID string `json:"parentId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format komentar tidak valid"})
@@ -284,8 +343,28 @@ func (h *APIHandler) CreateReelComment(w http.ResponseWriter, r *http.Request) {
 	if len(content) > 600 {
 		content = content[:600]
 	}
+	parentID := strings.TrimSpace(req.ParentID)
+	var parentAuthorID string
+	if parentID != "" {
+		existing, _ := h.store.ListReelComments(id)
+		foundParent := false
+		for _, item := range existing {
+			if item.ID == parentID {
+				foundParent = true
+				parentAuthorID = item.UserID
+				if item.ParentID != "" {
+					parentID = item.ParentID
+				}
+				break
+			}
+		}
+		if !foundParent {
+			parentID = ""
+		}
+	}
 	created, err := h.store.CreateReelComment(model.ReelComment{
 		ReelID:       id,
+		ParentID:     parentID,
 		UserID:       user.ID,
 		UserName:     user.Name,
 		UserAvatar:   user.Avatar,
@@ -296,7 +375,15 @@ func (h *APIHandler) CreateReelComment(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal mengirim komentar"})
 		return
 	}
-	if reel.AuthorID != "" && reel.AuthorID != user.ID {
+	if parentAuthorID != "" && parentAuthorID != user.ID {
+		h.notifyUserAsync(
+			parentAuthorID,
+			"comment",
+			fmt.Sprintf("%s membalas komentar Anda", user.Name),
+			content,
+			fmt.Sprintf("/reels/%s", reel.ID),
+		)
+	} else if reel.AuthorID != "" && reel.AuthorID != user.ID {
 		h.notifyUserAsync(
 			reel.AuthorID,
 			"comment",
@@ -308,6 +395,28 @@ func (h *APIHandler) CreateReelComment(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,
 		"data":    created,
+	})
+}
+
+func (h *APIHandler) ToggleReelCommentLike(w http.ResponseWriter, r *http.Request) {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": "Silakan masuk untuk menyukai komentar: " + msg})
+		return
+	}
+	reelID := r.PathValue("id")
+	commentID := r.PathValue("commentId")
+	likes, liked, err := h.store.ToggleReelCommentLike(reelID, commentID, user.ID)
+	if err != nil {
+		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"likes": likes,
+			"liked": liked,
+		},
 	})
 }
 

@@ -745,6 +745,7 @@ export interface Reel {
   views: number;
   likes: number;
   likedByMe?: boolean;
+  savedByMe?: boolean;
   commentsCount: number;
   createdAt: string;
 }
@@ -752,11 +753,14 @@ export interface Reel {
 export interface ReelComment {
   id: string;
   reelId: string;
+  parentId?: string;
   userId: string;
   userName: string;
   userAvatar: string;
   userVerified?: boolean;
   content: string;
+  likes?: number;
+  likedByMe?: boolean;
   createdAt: string;
 }
 

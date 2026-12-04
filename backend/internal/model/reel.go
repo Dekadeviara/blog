@@ -21,6 +21,7 @@ type Reel struct {
 	Views          int       `json:"views"`
 	Likes          int       `json:"likes"`
 	LikedByMe      bool      `json:"likedByMe,omitempty"`
+	SavedByMe      bool      `json:"savedByMe,omitempty"`
 	CommentsCount  int       `json:"commentsCount"`
 	CreatedAt      time.Time `json:"createdAt"`
 }
@@ -28,10 +29,13 @@ type Reel struct {
 type ReelComment struct {
 	ID           string    `json:"id"`
 	ReelID       string    `json:"reelId"`
+	ParentID     string    `json:"parentId,omitempty"`
 	UserID       string    `json:"userId"`
 	UserName     string    `json:"userName"`
 	UserAvatar   string    `json:"userAvatar"`
 	UserVerified bool      `json:"userVerified,omitempty"`
 	Content      string    `json:"content"`
+	Likes        int       `json:"likes"`
+	LikedByMe    bool      `json:"likedByMe,omitempty"`
 	CreatedAt    time.Time `json:"createdAt"`
 }

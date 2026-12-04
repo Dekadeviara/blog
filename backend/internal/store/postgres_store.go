@@ -395,16 +395,31 @@ func (ps *PostgresStore) migrate() error {
 		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 		PRIMARY KEY (reel_id, user_id)
 	);
+	CREATE TABLE IF NOT EXISTS reel_saves (
+		reel_id VARCHAR(64) NOT NULL,
+		user_id VARCHAR(64) NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+		PRIMARY KEY (reel_id, user_id)
+	);
+	CREATE INDEX IF NOT EXISTS idx_reel_saves_user ON reel_saves(user_id, created_at DESC);
 	CREATE TABLE IF NOT EXISTS reel_comments (
 		id VARCHAR(64) PRIMARY KEY,
 		reel_id VARCHAR(64) NOT NULL,
+		parent_id VARCHAR(64) NOT NULL DEFAULT '',
 		user_id VARCHAR(64) NOT NULL,
 		user_name VARCHAR(150) NOT NULL DEFAULT '',
 		user_avatar TEXT NOT NULL DEFAULT '',
 		content TEXT NOT NULL,
 		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 	);
+	ALTER TABLE reel_comments ADD COLUMN IF NOT EXISTS parent_id VARCHAR(64) NOT NULL DEFAULT '';
 	CREATE INDEX IF NOT EXISTS idx_reel_comments_reel ON reel_comments(reel_id, created_at ASC);
+	CREATE TABLE IF NOT EXISTS reel_comment_likes (
+		comment_id VARCHAR(64) NOT NULL,
+		user_id VARCHAR(64) NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+		PRIMARY KEY (comment_id, user_id)
+	);
 	CREATE TABLE IF NOT EXISTS membership_orders (
 		id VARCHAR(64) PRIMARY KEY,
 		user_id VARCHAR(64) NOT NULL,
