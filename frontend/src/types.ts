@@ -163,17 +163,47 @@ export interface Category {
   count: number;
 }
 
-export type UserRole = 'super_admin' | 'admin' | 'penulis' | 'pembaca';
+export const BUILTIN_ROLES = ['super_admin', 'admin', 'penulis', 'pembaca'] as const;
 
-export const ROLE_LABELS: Record<UserRole, string> = {
+export type UserRole = (typeof BUILTIN_ROLES)[number] | (string & {});
+
+export const ROLE_LABELS: Record<string, string> = {
   super_admin: 'Super Admin',
   admin: 'Admin',
   penulis: 'Penulis',
   pembaca: 'Pembaca',
 };
 
+export function formatRoleLabel(role?: string | null): string {
+  const key = (role || '').trim();
+  if (!key) return 'Pembaca';
+  if (ROLE_LABELS[key]) return ROLE_LABELS[key];
+  return key
+    .split(/[_\-\s]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
 export function isAdminRole(role?: string | null): boolean {
   return role === 'admin' || role === 'super_admin';
+}
+
+const ADMIN_PANEL_PERMISSIONS = [
+  'articles:manage',
+  'categories:manage',
+  'subscribers:manage',
+  'users:manage',
+  'ads:manage',
+  'settings:manage',
+  'rbac:manage',
+] as const;
+
+export function hasAdminPanelAccess(user: User | null | undefined): boolean {
+  if (!user) return false;
+  if (isAdminRole(user.role)) return true;
+  if (!Array.isArray(user.permissions)) return false;
+  return ADMIN_PANEL_PERMISSIONS.some((perm) => user.permissions!.includes(perm));
 }
 
 export function getRoleHomePath(role?: string | null): string {
@@ -188,6 +218,13 @@ export function getRoleHomePath(role?: string | null): string {
     default:
       return '/';
   }
+}
+
+export function getUserHomePath(user: User | null | undefined): string {
+  if (!user) return '/';
+  if (user.role === 'super_admin') return '/super-admin';
+  if (hasAdminPanelAccess(user)) return '/admin';
+  return '/dashboard';
 }
 
 export function hasPermission(user: User | null | undefined, permission: string): boolean {

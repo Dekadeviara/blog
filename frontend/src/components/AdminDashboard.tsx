@@ -22,7 +22,13 @@ import type {
   TagItem,
   MediaAsset,
 } from '../types';
-import { ROLE_LABELS, isAdminRole, hasPermission } from '../types';
+import {
+  BUILTIN_ROLES,
+  formatRoleLabel,
+  hasAdminPanelAccess,
+  isAdminRole,
+  hasPermission,
+} from '../types';
 import { seoStatusLabel } from '../utils/seoAnalyzer';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import { AdminCMSPanel } from './AdminCMSPanel';
@@ -310,6 +316,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [rbacMatrix, setRbacMatrix] = useState<RolePermissionsMap | null>(null);
   const [rbacDirty, setRbacDirty] = useState(false);
   const [rbacSaving, setRbacSaving] = useState(false);
+  const [showAddRoleForm, setShowAddRoleForm] = useState(false);
+  const [newRoleName, setNewRoleName] = useState('');
+  const [newRoleCloneFrom, setNewRoleCloneFrom] = useState('');
+  const [newRoleError, setNewRoleError] = useState('');
 
   const canManageUsers = hasPermission(currentUser, 'users:manage');
   const canManageArticles = hasPermission(currentUser, 'articles:manage');
@@ -317,6 +327,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const canManageCategories = hasPermission(currentUser, 'categories:manage');
   const canManageSubscribers = hasPermission(currentUser, 'subscribers:manage');
   const canManageAds = hasPermission(currentUser, 'ads:manage');
+  const canManageSettings = hasPermission(currentUser, 'settings:manage');
   const canEditRBAC = hasPermission(currentUser, 'rbac:manage');
 
   const [loading, setLoading] = useState(true);
@@ -488,7 +499,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           ? fetchRetry('/api/admin/articles', { headers: authHeader })
           : fetchRetry('/api/articles'),
         fetchRetry('/api/categories'),
-        fetchRetry('/api/admin/rbac', { headers: authHeader, cache: 'no-store' }),
+        isAdminRole(currentUser?.role) || canEditRBAC || canManageUsers
+          ? fetchRetry('/api/admin/rbac', { headers: authHeader, cache: 'no-store' })
+          : Promise.resolve(null),
         canManageUsers ? fetchRetry('/api/admin/users', { headers: authHeader, cache: 'no-store' }) : Promise.resolve(null),
         canManageSubscribers
           ? fetchRetry('/api/admin/subscribers', { headers: authHeader })
@@ -513,17 +526,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           : Promise.resolve(null),
       ]);
 
-      if (rbacRes.status === 401 || rbacRes.status === 403) {
-        const errBody = await rbacRes.json().catch(() => ({}));
-        const reason = typeof errBody?.error === 'string' && errBody.error ? ` (${errBody.error})` : '';
-        throw new Error(
-          rbacRes.status === 403
-            ? `Akses ditolak${reason}. Pastikan login menggunakan akun Admin atau Super Admin.`
-            : `Sesi admin tidak valid atau sudah berakhir${reason}. Silakan login ulang.`
-        );
-      }
-      if (!rbacRes.ok) {
-        throw new Error('Server sedang sibuk memuat data panel. Silakan klik Coba Lagi.');
+      if (rbacRes) {
+        if (rbacRes.status === 401 || rbacRes.status === 403) {
+          const errBody = await rbacRes.json().catch(() => ({}));
+          const reason = typeof errBody?.error === 'string' && errBody.error ? ` (${errBody.error})` : '';
+          throw new Error(
+            rbacRes.status === 403
+              ? `Akses ditolak${reason}. Pastikan login menggunakan akun Admin atau Super Admin.`
+              : `Sesi admin tidak valid atau sudah berakhir${reason}. Silakan login ulang.`
+          );
+        }
+        if (!rbacRes.ok) {
+          throw new Error('Server sedang sibuk memuat data panel. Silakan klik Coba Lagi.');
+        }
       }
 
       const [
@@ -592,7 +607,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           (c) => c.id !== 'all' && c.name.toLowerCase() !== 'view all'
         )
       );
-      if (rbacRes.ok && rbacJson.data) {
+      if (rbacRes && rbacRes.ok && rbacJson?.data) {
         setRbacDefinitions(rbacJson.data.definitions || []);
         setRbacMatrix(rbacJson.data.matrix || null);
         setRbacDirty(false);
@@ -681,7 +696,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   );
 
   useEffect(() => {
-    if (isAdminRole(currentUser?.role) && token) {
+    if (hasAdminPanelAccess(currentUser) && token) {
       loadDashboardData();
     } else {
       setLoading(false);
@@ -819,15 +834,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     [users]
   );
 
+  const rbacRoles = useMemo(() => {
+    const builtins = [...BUILTIN_ROLES] as string[];
+    if (!rbacMatrix) return builtins;
+    const custom = Object.keys(rbacMatrix)
+      .filter((r) => !builtins.includes(r))
+      .sort();
+    return [...builtins, ...custom];
+  }, [rbacMatrix]);
+
   const roleCounts = useMemo(() => {
-    const counts: Record<UserRole, number> = {
+    const counts: Record<string, number> = {
       super_admin: 0,
       admin: 0,
       penulis: 0,
       pembaca: 0,
     };
     users.forEach((u) => {
-      if (u.role in counts) counts[u.role] += 1;
+      counts[u.role] = (counts[u.role] || 0) + 1;
     });
     return counts;
   }, [users]);
@@ -1037,8 +1061,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ? 'ads'
         : 'review';
 
-  // Access guard if not admin or super_admin
-  if (!currentUser || !isAdminRole(currentUser.role)) {
+  // Access guard if user lacks admin panel access
+  if (!currentUser || !hasAdminPanelAccess(currentUser)) {
     return (
       <div className="min-h-screen bg-[#F9FAFB] flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-3xl border border-[#EAECF0] shadow-lg p-6 sm:p-8 text-center space-y-4">
@@ -1479,14 +1503,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setRbacDirty(true);
   };
 
-  const handleSaveRBAC = async (resetDefault = false) => {
-    if (!canEditRBAC) return;
+  const saveRBACMatrix = async (
+    nextMatrix: RolePermissionsMap | null,
+    resetDefault = false,
+    successMessage?: string
+  ) => {
+    if (!canEditRBAC) return false;
     setRbacSaving(true);
     try {
       const res = await fetch('/api/admin/rbac', {
         method: 'PUT',
         headers: authHeaders(),
-        body: JSON.stringify(resetDefault ? { resetDefault: true } : { matrix: rbacMatrix }),
+        body: JSON.stringify(resetDefault ? { resetDefault: true } : { matrix: nextMatrix }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Gagal menyimpan aturan RBAC');
@@ -1494,14 +1522,68 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setRbacMatrix(json.data.matrix || null);
       setRbacDirty(false);
       showToast(
-        resetDefault ? 'Hak akses RBAC dikembalikan ke default.' : 'Matriks RBAC berhasil disimpan.'
+        successMessage ||
+          (resetDefault ? 'Hak akses RBAC dikembalikan ke default.' : 'Matriks RBAC berhasil disimpan.')
       );
       onPermissionsChanged?.();
+      return true;
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Gagal menyimpan RBAC');
+      return false;
     } finally {
       setRbacSaving(false);
     }
+  };
+
+  const handleSaveRBAC = async (resetDefault = false) => {
+    await saveRBACMatrix(rbacMatrix, resetDefault);
+  };
+
+  const handleAddCustomRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEditRBAC || !rbacMatrix) return;
+    const slug = newRoleName
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, '_')
+      .replace(/[^a-z0-9_]/g, '');
+    if (!/^[a-z][a-z0-9_]{1,31}$/.test(slug)) {
+      setNewRoleError('Nama role minimal 2 karakter, diawali huruf (contoh: editor_berita).');
+      return;
+    }
+    if (
+      ['super_admin', 'superadmin', 'admin', 'penulis', 'author', 'pembaca', 'member'].includes(slug) ||
+      rbacMatrix[slug]
+    ) {
+      setNewRoleError(`Role "${slug}" sudah ada atau termasuk role sistem.`);
+      return;
+    }
+    setNewRoleError('');
+    const clonedPerms = newRoleCloneFrom && rbacMatrix[newRoleCloneFrom]
+      ? [...rbacMatrix[newRoleCloneFrom]]
+      : [];
+    const nextMatrix: RolePermissionsMap = {
+      ...rbacMatrix,
+      [slug]: clonedPerms,
+    };
+    const ok = await saveRBACMatrix(
+      nextMatrix,
+      false,
+      `Role "${formatRoleLabel(slug)}" berhasil ditambahkan.`
+    );
+    if (ok) {
+      setNewRoleName('');
+      setNewRoleCloneFrom('');
+      setShowAddRoleForm(false);
+    }
+  };
+
+  const handleDeleteCustomRole = async (roleKey: string) => {
+    if (!canEditRBAC || !rbacMatrix) return;
+    if ((BUILTIN_ROLES as readonly string[]).includes(roleKey)) return;
+    const nextMatrix: RolePermissionsMap = { ...rbacMatrix };
+    delete nextMatrix[roleKey];
+    await saveRBACMatrix(nextMatrix, false, `Role "${formatRoleLabel(roleKey)}" berhasil dihapus.`);
   };
 
   // Subscriber Actions
@@ -1588,10 +1670,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       items: [
         ...(canManageUsers ? [{ id: 'users' as const, label: 'Manajemen Akun', icon: Users }] : []),
         ...(canManageSubscribers ? [{ id: 'subscribers' as const, label: 'Newsletter', icon: Mail }] : []),
-        { id: 'cms' as const, label: 'CMS & Tampilan', icon: Palette },
-        { id: 'seo' as const, label: 'SEO & Sitemap GSC', icon: Search },
-        { id: 'dagangbot' as const, label: 'DagangRank AI', icon: Bot },
-        { id: 'rbac' as const, label: 'Hak Akses (RBAC)', icon: ShieldCheck },
+        ...(canManageSettings ? [{ id: 'cms' as const, label: 'CMS & Tampilan', icon: Palette }] : []),
+        ...(canManageSettings ? [{ id: 'seo' as const, label: 'SEO & Sitemap GSC', icon: Search }] : []),
+        ...(canManageArticles ? [{ id: 'dagangbot' as const, label: 'DagangRank AI', icon: Bot }] : []),
+        ...(canEditRBAC || isAdminRole(currentUser.role)
+          ? [{ id: 'rbac' as const, label: 'Hak Akses (RBAC)', icon: ShieldCheck }]
+          : []),
       ],
     },
   ];
@@ -1648,7 +1732,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {cms.brand.sidebarTitle}
               </div>
               <div className="text-[11px] text-[#667085] truncate">
-                Panel {ROLE_LABELS[currentUser.role] || currentUser.role}
+                Panel {formatRoleLabel(currentUser.role)}
               </div>
             </div>
           )}
@@ -2895,7 +2979,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
 
                       <div className="p-4 border-b border-[#EAECF0] grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {(['super_admin', 'admin', 'penulis', 'pembaca'] as const).map((role) => (
+                        {rbacRoles.map((role) => (
                           <button
                             key={role}
                             type="button"
@@ -2905,11 +2989,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             }}
                             className="flex items-center justify-between px-3 py-2 rounded-xl border border-[#EAECF0] hover:border-[#101828] bg-[#F9FAFB] text-left transition-colors cursor-pointer"
                           >
-                            <span className="text-xs font-medium text-[#475467]">
-                              {ROLE_LABELS[role]}
+                            <span className="text-xs font-medium text-[#475467] truncate">
+                              {formatRoleLabel(role)}
                             </span>
                             <span className="text-xs font-bold text-[#101828]">
-                              {roleCounts[role]}
+                              {roleCounts[role] || 0}
                             </span>
                           </button>
                         ))}
@@ -2943,7 +3027,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${ROLE_STYLES[u.role] || ROLE_STYLES.pembaca
                                 }`}
                             >
-                              {ROLE_LABELS[u.role] || u.role}
+                              {formatRoleLabel(u.role)}
                             </span>
                           </div>
                         ))}
@@ -3025,10 +3109,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         className="min-h-[42px] px-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
                       >
                         <option value="all">Semua Role</option>
-                        <option value="super_admin">Super Admin</option>
-                        <option value="admin">Admin</option>
-                        <option value="penulis">Penulis</option>
-                        <option value="pembaca">Pembaca</option>
+                        {rbacRoles.map((role) => (
+                          <option key={role} value={role}>
+                            {formatRoleLabel(role)}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
@@ -3115,7 +3200,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${ROLE_STYLES[u.role] || ROLE_STYLES.pembaca
                                         }`}
                                     >
-                                      {ROLE_LABELS[u.role] || u.role}
+                                      {formatRoleLabel(u.role)}
                                     </span>
                                   </td>
                                   <td className="py-3.5 px-4">
@@ -3239,7 +3324,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${ROLE_STYLES[u.role] || ROLE_STYLES.pembaca
                                     }`}
                                 >
-                                  {ROLE_LABELS[u.role] || u.role}
+                                  {formatRoleLabel(u.role)}
                                 </span>
                               </div>
 
@@ -5094,7 +5179,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </div>
 
                     {canEditRBAC && (
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={rbacSaving}
+                          onClick={() => {
+                            setShowAddRoleForm((v) => !v);
+                            setNewRoleError('');
+                          }}
+                          className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Tambah Role</span>
+                        </button>
                         <button
                           type="button"
                           disabled={rbacSaving}
@@ -5117,6 +5214,80 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     )}
                   </div>
 
+                  {canEditRBAC && showAddRoleForm && (
+                    <form
+                      onSubmit={handleAddCustomRole}
+                      className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:p-5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-bold text-[#101828]">Tambah Role Custom</h3>
+                          <p className="text-xs text-[#667085]">
+                            Role baru langsung muncul di matriks dan bisa dipilih pada Manajemen Akun.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddRoleForm(false)}
+                          className="p-1.5 rounded-lg text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {newRoleError && (
+                        <div className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+                          {newRoleError}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                        <div>
+                          <label className="block text-xs font-semibold text-[#344054] mb-1">
+                            Nama Role
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={newRoleName}
+                            onChange={(e) => setNewRoleName(e.target.value)}
+                            placeholder="Contoh: Editor Berita"
+                            className="w-full min-h-[40px] px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[#344054] mb-1">
+                            Salin Izin Awal Dari (Opsional)
+                          </label>
+                          <select
+                            value={newRoleCloneFrom}
+                            onChange={(e) => setNewRoleCloneFrom(e.target.value)}
+                            className="w-full min-h-[40px] px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl bg-white outline-none focus:border-[#101828]"
+                          >
+                            <option value="">Kosong (0 izin)</option>
+                            {rbacRoles
+                              .filter((r) => r !== 'super_admin')
+                              .map((r) => (
+                                <option key={r} value={r}>
+                                  {formatRoleLabel(r)} ({(rbacMatrix?.[r] || []).length} izin)
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                        <div>
+                          <button
+                            type="submit"
+                            disabled={rbacSaving}
+                            className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50"
+                          >
+                            <Plus className="w-4 h-4" />
+                            <span>{rbacSaving ? 'Menyimpan...' : 'Buat & Simpan Role'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  )}
+
                   {rbacMatrix && (
                     <>
                       {/* Desktop Matrix Table */}
@@ -5126,18 +5297,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             <thead>
                               <tr className="border-b border-[#EAECF0] bg-[#F9FAFB] text-xs font-semibold text-[#344054]">
                                 <th className="py-3.5 px-5 min-w-[260px]">Izin Akses</th>
-                                {(['super_admin', 'admin', 'penulis', 'pembaca'] as const).map(
-                                  (role) => (
-                                    <th key={role} className="py-3.5 px-4 text-center">
+                                {rbacRoles.map((role) => {
+                                  const isCustom = !(BUILTIN_ROLES as readonly string[]).includes(role);
+                                  return (
+                                    <th key={role} className="py-3.5 px-4 text-center min-w-[116px]">
                                       <div className="inline-flex flex-col items-center gap-1">
-                                        <span>{ROLE_LABELS[role]}</span>
+                                        <div className="inline-flex items-center gap-1">
+                                          <span>{formatRoleLabel(role)}</span>
+                                          {isCustom && canEditRBAC && (
+                                            <button
+                                              type="button"
+                                              disabled={rbacSaving}
+                                              onClick={() => void handleDeleteCustomRole(role)}
+                                              title={`Hapus role ${formatRoleLabel(role)}`}
+                                              className="p-0.5 rounded text-[#98A2B3] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                          )}
+                                        </div>
                                         <span className="text-[10px] font-medium text-[#667085]">
                                           {(rbacMatrix[role] || []).length}/{rbacDefinitions.length} izin
                                         </span>
                                       </div>
                                     </th>
-                                  )
-                                )}
+                                  );
+                                })}
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-[#EAECF0] text-sm">
@@ -5152,38 +5337,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       {def.key}
                                     </code>
                                   </td>
-                                  {(['super_admin', 'admin', 'penulis', 'pembaca'] as const).map(
-                                    (role) => {
-                                      const enabled =
-                                        role === 'super_admin' ||
-                                        (rbacMatrix[role] || []).includes(def.key);
-                                      const locked = role === 'super_admin' || !canEditRBAC;
-                                      return (
-                                        <td key={role} className="py-4 px-4 text-center">
-                                          <button
-                                            type="button"
-                                            role="switch"
-                                            aria-checked={enabled}
-                                            aria-label={`${ROLE_LABELS[role]}: ${def.label}`}
-                                            disabled={locked}
-                                            onClick={() =>
-                                              handleToggleRBACPermission(role, def.key)
-                                            }
-                                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${enabled ? 'bg-[#101828]' : 'bg-[#D0D5DD]'
-                                              } ${locked
-                                                ? 'opacity-65 cursor-not-allowed'
-                                                : 'cursor-pointer'
+                                  {rbacRoles.map((role) => {
+                                    const enabled =
+                                      role === 'super_admin' ||
+                                      (rbacMatrix[role] || []).includes(def.key);
+                                    const locked = role === 'super_admin' || !canEditRBAC;
+                                    return (
+                                      <td key={role} className="py-4 px-4 text-center">
+                                        <button
+                                          type="button"
+                                          role="switch"
+                                          aria-checked={enabled}
+                                          aria-label={`${formatRoleLabel(role)}: ${def.label}`}
+                                          disabled={locked}
+                                          onClick={() =>
+                                            handleToggleRBACPermission(role, def.key)
+                                          }
+                                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${enabled ? 'bg-[#101828]' : 'bg-[#D0D5DD]'
+                                            } ${locked
+                                              ? 'opacity-65 cursor-not-allowed'
+                                              : 'cursor-pointer'
+                                            }`}
+                                        >
+                                          <span
+                                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${enabled ? 'translate-x-6' : 'translate-x-1'
                                               }`}
-                                          >
-                                            <span
-                                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${enabled ? 'translate-x-6' : 'translate-x-1'
-                                                }`}
-                                            />
-                                          </button>
-                                        </td>
-                                      );
-                                    }
-                                  )}
+                                          />
+                                        </button>
+                                      </td>
+                                    );
+                                  })}
                                 </tr>
                               ))}
                             </tbody>
@@ -5193,60 +5376,76 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                       {/* Mobile Cards */}
                       <div className="md:hidden space-y-4">
-                        {(['super_admin', 'admin', 'penulis', 'pembaca'] as const).map((role) => (
-                          <div
-                            key={role}
-                            className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden"
-                          >
-                            <div className="px-4 py-3.5 border-b border-[#EAECF0] bg-[#F9FAFB] flex items-center justify-between">
-                              <span className="text-sm font-bold text-[#101828]">
-                                {ROLE_LABELS[role]}
-                              </span>
-                              <span className="text-xs font-semibold text-[#475467]">
-                                {(rbacMatrix[role] || []).length}/{rbacDefinitions.length} aktif
-                              </span>
-                            </div>
-                            <div className="divide-y divide-[#EAECF0]">
-                              {rbacDefinitions.map((def) => {
-                                const enabled =
-                                  role === 'super_admin' ||
-                                  (rbacMatrix[role] || []).includes(def.key);
-                                const locked = role === 'super_admin' || !canEditRBAC;
-                                return (
-                                  <div
-                                    key={def.key}
-                                    className="px-4 py-3 flex items-center justify-between gap-3"
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="text-xs font-semibold text-[#101828]">
-                                        {def.label}
-                                      </div>
-                                      <div className="text-[11px] text-[#667085] mt-0.5">
-                                        {def.description}
-                                      </div>
-                                    </div>
+                        {rbacRoles.map((role) => {
+                          const isCustom = !(BUILTIN_ROLES as readonly string[]).includes(role);
+                          return (
+                            <div
+                              key={role}
+                              className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden"
+                            >
+                              <div className="px-4 py-3.5 border-b border-[#EAECF0] bg-[#F9FAFB] flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="text-sm font-bold text-[#101828] truncate">
+                                    {formatRoleLabel(role)}
+                                  </span>
+                                  {isCustom && canEditRBAC && (
                                     <button
                                       type="button"
-                                      role="switch"
-                                      aria-checked={enabled}
-                                      aria-label={`${ROLE_LABELS[role]}: ${def.label}`}
-                                      disabled={locked}
-                                      onClick={() => handleToggleRBACPermission(role, def.key)}
-                                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${enabled ? 'bg-[#101828]' : 'bg-[#D0D5DD]'
-                                        } ${locked ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'
-                                        }`}
+                                      disabled={rbacSaving}
+                                      onClick={() => void handleDeleteCustomRole(role)}
+                                      title={`Hapus role ${formatRoleLabel(role)}`}
+                                      className="p-1 rounded-lg text-[#98A2B3] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                                     >
-                                      <span
-                                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${enabled ? 'translate-x-6' : 'translate-x-1'
-                                          }`}
-                                      />
+                                      <Trash2 className="w-3.5 h-3.5" />
                                     </button>
-                                  </div>
-                                );
-                              })}
+                                  )}
+                                </div>
+                                <span className="text-xs font-semibold text-[#475467] shrink-0">
+                                  {(rbacMatrix[role] || []).length}/{rbacDefinitions.length} aktif
+                                </span>
+                              </div>
+                              <div className="divide-y divide-[#EAECF0]">
+                                {rbacDefinitions.map((def) => {
+                                  const enabled =
+                                    role === 'super_admin' ||
+                                    (rbacMatrix[role] || []).includes(def.key);
+                                  const locked = role === 'super_admin' || !canEditRBAC;
+                                  return (
+                                    <div
+                                      key={def.key}
+                                      className="px-4 py-3 flex items-center justify-between gap-3"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-semibold text-[#101828]">
+                                          {def.label}
+                                        </div>
+                                        <div className="text-[11px] text-[#667085] mt-0.5">
+                                          {def.description}
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={enabled}
+                                        aria-label={`${formatRoleLabel(role)}: ${def.label}`}
+                                        disabled={locked}
+                                        onClick={() => handleToggleRBACPermission(role, def.key)}
+                                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${enabled ? 'bg-[#101828]' : 'bg-[#D0D5DD]'
+                                          } ${locked ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'
+                                          }`}
+                                      >
+                                        <span
+                                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${enabled ? 'translate-x-6' : 'translate-x-1'
+                                            }`}
+                                        />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </>
                   )}
@@ -5320,20 +5519,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     }
                     className="w-full min-h-[42px] px-3 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none bg-white disabled:opacity-60"
                   >
-                    <option
-                      value="super_admin"
-                      disabled={currentUser.role !== 'super_admin'}
-                    >
-                      Super Admin
-                    </option>
-                    <option
-                      value="admin"
-                      disabled={currentUser.role !== 'super_admin' && editingUser?.id !== currentUser.id}
-                    >
-                      Admin
-                    </option>
-                    <option value="penulis">Penulis</option>
-                    <option value="pembaca">Pembaca</option>
+                    {rbacRoles.map((r) => {
+                      const hasRbacPerm = (rbacMatrix?.[r] || []).includes('rbac:manage');
+                      const isRestricted =
+                        currentUser.role !== 'super_admin' &&
+                        (r === 'super_admin' || (r === 'admin' && editingUser?.id !== currentUser.id) || hasRbacPerm);
+                      return (
+                        <option key={r} value={r} disabled={isRestricted}>
+                          {formatRoleLabel(r)}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 

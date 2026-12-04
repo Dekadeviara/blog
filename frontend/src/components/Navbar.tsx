@@ -23,7 +23,12 @@ import {
   Crown,
 } from 'lucide-react';
 import type { User } from '../types';
-import { isAdminRole, getRoleHomePath, hasPermission, ROLE_LABELS } from '../types';
+import {
+  hasAdminPanelAccess,
+  getUserHomePath,
+  hasPermission,
+  formatRoleLabel,
+} from '../types';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import { NotificationBell } from './NotificationBell';
 
@@ -564,17 +569,16 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {currentUser ? (
               <div className="flex items-center gap-2">
-                {isAdminRole(currentUser.role) && (
+                {hasAdminPanelAccess(currentUser) ? (
                   <button
                     type="button"
-                    onClick={() => onNavigate(getRoleHomePath(currentUser.role))}
+                    onClick={() => onNavigate(getUserHomePath(currentUser))}
                     className="inline-flex items-center gap-1.5 text-sm font-semibold text-white bg-[#0C111D] hover:bg-[#1D2939] px-3.5 lg:px-4 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95 whitespace-nowrap"
                   >
                     <LayoutDashboard className="w-3.5 h-3.5" />
                     <span>{currentUser.role === 'super_admin' ? 'Super Admin' : 'Admin Panel'}</span>
                   </button>
-                )}
-                {(currentUser.role === 'pembaca' || currentUser.role === 'penulis') && (
+                ) : (
                   <button
                     type="button"
                     onClick={() => onNavigate('/dashboard')}
@@ -598,19 +602,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                       type="button"
                       onClick={() => {
                         setAccountOpen(false);
-                        onNavigate(isAdminRole(currentUser.role) ? getRoleHomePath(currentUser.role) : '/dashboard');
+                        onNavigate(getUserHomePath(currentUser));
                       }}
                       aria-expanded={accountOpen}
                       aria-haspopup="menu"
                       title={`${currentUser.name} • ${
                         currentUser.subscriptionTier === 'premium'
                           ? 'Premium'
-                          : ROLE_LABELS[currentUser.role] || currentUser.role
+                          : formatRoleLabel(currentUser.role)
                       } (Klik ke Dashboard)`}
                       aria-label={`${currentUser.name} (${
                         currentUser.subscriptionTier === 'premium'
                           ? 'Premium'
-                          : ROLE_LABELS[currentUser.role] || currentUser.role
+                          : formatRoleLabel(currentUser.role)
                       }) - Buka Dashboard`}
                       className="relative w-8 h-8 rounded-full flex items-center justify-center cursor-pointer shrink-0 group"
                     >
@@ -660,7 +664,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                     <span className="text-[#344054] font-semibold">Premium</span>
                                   </>
                                 ) : (
-                                  ROLE_LABELS[currentUser.role] || currentUser.role
+                                  formatRoleLabel(currentUser.role)
                                 )}
                               </span>
                             </div>
@@ -682,18 +686,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 Profil Saya
                               </div>
                               <div className="text-xs text-[#667085] mt-0.5 truncate">
-                                Akun, peran {ROLE_LABELS[currentUser.role] || currentUser.role} &amp; password
+                                Akun, peran {formatRoleLabel(currentUser.role)} &amp; password
                               </div>
                             </div>
                           </button>
 
-                          {isAdminRole(currentUser.role) ? (
+                          {hasAdminPanelAccess(currentUser) ? (
                             <>
                               <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => {
-                                  onNavigate(getRoleHomePath(currentUser.role));
+                                  onNavigate(getUserHomePath(currentUser));
                                   setAccountOpen(false);
                                 }}
                                 className="w-full flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F9FAFB] transition-colors text-left group cursor-pointer"
@@ -714,7 +718,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                   type="button"
                                   role="menuitem"
                                     onClick={() => {
-                                      onNavigate(`${getRoleHomePath(currentUser.role)}/akun`);
+                                      onNavigate(`${getUserHomePath(currentUser)}/akun`);
                                       setAccountOpen(false);
                                     }}
                                   className="w-full flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F9FAFB] transition-colors text-left group cursor-pointer"
@@ -737,7 +741,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                     type="button"
                                     role="menuitem"
                                     onClick={() => {
-                                      onNavigate(`${getRoleHomePath(currentUser.role)}/artikel`);
+                                      onNavigate(`${getUserHomePath(currentUser)}/artikel`);
                                       setAccountOpen(false);
                                     }}
                                     className="w-full flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F9FAFB] transition-colors text-left group cursor-pointer"
@@ -757,7 +761,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                     type="button"
                                     role="menuitem"
                                     onClick={() => {
-                                      onNavigate(`${getRoleHomePath(currentUser.role)}/konfirmasi-artikel`);
+                                      onNavigate(`${getUserHomePath(currentUser)}/konfirmasi-artikel`);
                                       setAccountOpen(false);
                                     }}
                                     className="w-full flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F9FAFB] transition-colors text-left group cursor-pointer"
@@ -785,7 +789,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                       if (onOpenAdminAdManager) {
                                         onOpenAdminAdManager();
                                       } else {
-                                        onNavigate(`${getRoleHomePath(currentUser.role)}/iklan`);
+                                        onNavigate(`${getUserHomePath(currentUser)}/iklan`);
                                       }
                                     }}
                                     className="w-full flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F9FAFB] transition-colors text-left group cursor-pointer"
@@ -805,7 +809,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                     type="button"
                                     role="menuitem"
                                     onClick={() => {
-                                      onNavigate(`${getRoleHomePath(currentUser.role)}/iklan`);
+                                      onNavigate(`${getUserHomePath(currentUser)}/iklan`);
                                       setAccountOpen(false);
                                     }}
                                     className="w-full flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F9FAFB] transition-colors text-left group cursor-pointer"
@@ -831,7 +835,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                   if (onOpenPaywallSettings) {
                                     onOpenPaywallSettings();
                                   } else {
-                                    onNavigate(`${getRoleHomePath(currentUser.role)}?open=paywall`);
+                                    onNavigate(`${getUserHomePath(currentUser)}?open=paywall`);
                                   }
                                 }}
                                 className="w-full flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F9FAFB] transition-colors text-left group cursor-pointer"
@@ -1130,7 +1134,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       {currentUser.name}
                     </div>
                     <div className="text-[10px] text-[#667085] truncate">
-                      {ROLE_LABELS[currentUser.role] || currentUser.role} • Profil Saya
+                      {formatRoleLabel(currentUser.role)} • Profil Saya
                     </div>
                   </div>
                 </button>
@@ -1262,11 +1266,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="p-3 border-t border-[#EAECF0] bg-[#F9FAFB] shrink-0">
               {currentUser ? (
                 <div className="grid grid-cols-2 gap-2">
-                  {isAdminRole(currentUser.role) && (
+                  {hasAdminPanelAccess(currentUser) ? (
                     <button
                       type="button"
                       onClick={() => {
-                        onNavigate(getRoleHomePath(currentUser.role));
+                        onNavigate(getUserHomePath(currentUser));
                         setMobileMenuOpen(false);
                       }}
                       className="min-h-[38px] w-full flex items-center justify-center gap-1.5 py-1.5 text-xs font-semibold text-white bg-[#0C111D] rounded-xl hover:bg-[#1D2939] cursor-pointer"
@@ -1274,8 +1278,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <LayoutDashboard className="w-3.5 h-3.5" />
                       <span>{currentUser.role === 'super_admin' ? 'Super Admin' : 'Admin'}</span>
                     </button>
-                  )}
-                  {(currentUser.role === 'pembaca' || currentUser.role === 'penulis') && (
+                  ) : (
                     <button
                       type="button"
                       onClick={() => {
@@ -1294,13 +1297,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       onLogout();
                       setMobileMenuOpen(false);
                     }}
-                    className={`min-h-[38px] w-full text-center py-1.5 text-xs font-semibold text-rose-600 bg-white border border-rose-200 rounded-xl hover:bg-rose-50 cursor-pointer ${
-                      !isAdminRole(currentUser.role) &&
-                      currentUser.role !== 'pembaca' &&
-                      currentUser.role !== 'penulis'
-                        ? 'col-span-2'
-                        : ''
-                    }`}
+                    className="min-h-[38px] w-full text-center py-1.5 text-xs font-semibold text-rose-600 bg-white border border-rose-200 rounded-xl hover:bg-rose-50 cursor-pointer"
                   >
                     Keluar
                   </button>

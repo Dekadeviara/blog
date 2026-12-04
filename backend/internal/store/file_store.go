@@ -698,11 +698,42 @@ func AllPermissions() []model.PermissionDefinition {
 			Description: "Mengatur banner/popup iklan, link tujuan, posisi desktop, ukuran, dan melihat statistik tayang/klik.",
 		},
 		{
+			Key:         "settings:manage",
+			Label:       "Kelola CMS, SEO & Pengaturan",
+			Description: "Mengatur tampilan CMS, SEO, Sitemap/GSC, dan pengaturan paywall.",
+		},
+		{
 			Key:         "rbac:manage",
 			Label:       "Kelola RBAC & Admin",
-			Description: "Mengatur matriks hak akses role dan mengelola akun tingkat Admin.",
+			Description: "Mengatur matriks hak akses role, menambah role custom, dan mengelola akun tingkat Admin.",
 		},
 	}
+}
+
+func IsValidCustomRoleKey(raw string) (string, bool) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	s = strings.ReplaceAll(s, " ", "_")
+	s = strings.ReplaceAll(s, "-", "_")
+	if len(s) < 2 || len(s) > 32 {
+		return "", false
+	}
+	switch s {
+	case "super_admin", "superadmin", "admin", "penulis", "author", "pembaca", "member":
+		return "", false
+	}
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if i == 0 {
+			if ch < 'a' || ch > 'z' {
+				return "", false
+			}
+			continue
+		}
+		if !((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_') {
+			return "", false
+		}
+	}
+	return s, true
 }
 
 func DefaultRBACMatrix() model.RolePermissionsMap {
@@ -719,6 +750,7 @@ func DefaultRBACMatrix() model.RolePermissionsMap {
 			"subscribers:manage",
 			"users:manage",
 			"ads:manage",
+			"settings:manage",
 		},
 		"penulis": []string{
 			"articles:create",
@@ -736,7 +768,19 @@ func sanitizeRBACMatrix(input model.RolePermissionsMap) model.RolePermissionsMap
 		validPerm[p.Key] = true
 	}
 
-	out := make(model.RolePermissionsMap, 4)
+	filterPerms := func(rawList []string) []string {
+		seen := make(map[string]bool)
+		clean := make([]string, 0, len(rawList))
+		for _, perm := range rawList {
+			if validPerm[perm] && !seen[perm] {
+				seen[perm] = true
+				clean = append(clean, perm)
+			}
+		}
+		return clean
+	}
+
+	out := make(model.RolePermissionsMap, len(input)+4)
 	for _, role := range []string{"super_admin", "admin", "penulis", "pembaca"} {
 		if role == "super_admin" {
 			out[role] = append([]string(nil), defaults["super_admin"]...)
@@ -747,15 +791,12 @@ func sanitizeRBACMatrix(input model.RolePermissionsMap) model.RolePermissionsMap
 			out[role] = append([]string(nil), defaults[role]...)
 			continue
 		}
-		seen := make(map[string]bool)
-		clean := make([]string, 0, len(rawList))
-		for _, perm := range rawList {
-			if validPerm[perm] && !seen[perm] {
-				seen[perm] = true
-				clean = append(clean, perm)
-			}
+		out[role] = filterPerms(rawList)
+	}
+	for rawRole, rawList := range input {
+		if slug, ok := IsValidCustomRoleKey(rawRole); ok {
+			out[slug] = filterPerms(rawList)
 		}
-		out[role] = clean
 	}
 	return out
 }
@@ -799,6 +840,17 @@ func slugifyCategory(name string) string {
 	return strings.Trim(b.String(), "-")
 }
 
+func normalizeRoleForMatrix(role string, known model.RolePermissionsMap) string {
+	lower := strings.ToLower(strings.TrimSpace(role))
+	if slug, ok := IsValidCustomRoleKey(lower); ok {
+		if known != nil {
+			if _, exists := known[slug]; exists {
+				return slug
+			}
+		}
+	}
+	return normalizeRole(role)
+}
 func normalizeRole(role string) string {
 	switch strings.ToLower(strings.TrimSpace(role)) {
 	case "super_admin", "super admin", "superadmin":
@@ -1238,7 +1290,7 @@ func (fs *FileStore) CreateUser(user model.User) (*model.User, error) {
 		user.ID = fmt.Sprintf("usr-%d", time.Now().UnixNano())
 	}
 	user.Email = email
-	user.Role = normalizeRole(user.Role)
+	user.Role = normalizeRoleForMatrix(user.Role, fs.rbac)
 	user.SubscriptionTier = NormalizeSubscriptionTier(user.SubscriptionTier)
 	if user.Status == "" {
 		user.Status = "active"
@@ -1276,7 +1328,7 @@ func (fs *FileStore) UpdateUser(id string, updates model.UserUpdate) (*model.Use
 				fs.users[i].Email = newEmail
 			}
 			if updates.Role != nil && *updates.Role != "" {
-				fs.users[i].Role = normalizeRole(*updates.Role)
+				fs.users[i].Role = normalizeRoleForMatrix(*updates.Role, fs.rbac)
 			}
 			if updates.Status != nil && *updates.Status != "" {
 				fs.users[i].Status = *updates.Status

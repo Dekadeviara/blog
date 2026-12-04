@@ -19,7 +19,12 @@ import {
   Crown,
 } from 'lucide-react';
 import type { Article, User, UserRole } from '../types';
-import { ROLE_LABELS, isAdminRole, getRoleHomePath, hasPermission } from '../types';
+import {
+  formatRoleLabel,
+  hasAdminPanelAccess,
+  getUserHomePath,
+  hasPermission,
+} from '../types';
 import { uploadImageAsWebP } from '../utils/imageUpload';
 
 interface ProfilePageProps {
@@ -152,7 +157,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   }
 
   const roleInfo = ROLE_DESCRIPTIONS[currentUser.role] || ROLE_DESCRIPTIONS.pembaca;
-  const roleLabel = ROLE_LABELS[currentUser.role] || currentUser.role;
+  const roleLabel = formatRoleLabel(currentUser.role);
 
   const draftCount = myArticles.filter((a) => a.status === 'draft').length;
   const pendingCount = myArticles.filter((a) => a.status === 'pending').length;
@@ -357,17 +362,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto shrink-0 pt-1 md:pt-0">
-            {isAdminRole(currentUser.role) && (
+            {hasAdminPanelAccess(currentUser) ? (
               <button
                 type="button"
-                onClick={() => onNavigate(getRoleHomePath(currentUser.role))}
+                onClick={() => onNavigate(getUserHomePath(currentUser))}
                 className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#0C111D] hover:bg-[#1D2939] text-white text-xs sm:text-sm font-semibold cursor-pointer"
               >
                 <LayoutDashboard className="w-4 h-4" />
                 <span>{currentUser.role === 'super_admin' ? 'Buka Super Admin' : 'Buka Admin Panel'}</span>
               </button>
-            )}
-            {!isAdminRole(currentUser.role) && (
+            ) : (
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
@@ -377,7 +381,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <span>Dashboard</span>
               </button>
             )}
-            {!isAdminRole(currentUser.role) &&
+            {!hasAdminPanelAccess(currentUser) &&
               currentUser.role !== 'penulis' &&
               currentUser.subscriptionTier !== 'premium' &&
               onOpenUpgrade && (
@@ -428,7 +432,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               ))}
             </ul>
 
-            {isAdminRole(currentUser.role) && (
+            {hasAdminPanelAccess(currentUser) && (
               <div className="border-t border-[#EAECF0] pt-3.5 space-y-2">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
                   Akses Cepat Panel {roleLabel}
@@ -437,7 +441,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   {hasPermission(currentUser, 'articles:manage') && (
                     <button
                       type="button"
-                      onClick={() => onNavigate(`${getRoleHomePath(currentUser.role)}/artikel`)}
+                      onClick={() => onNavigate(`${getUserHomePath(currentUser)}/artikel`)}
                       className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-xs font-semibold text-[#101828] cursor-pointer text-left"
                     >
                       <FileText className="w-3.5 h-3.5 shrink-0" />
@@ -447,7 +451,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   {hasPermission(currentUser, 'users:manage') && (
                     <button
                       type="button"
-                      onClick={() => onNavigate(`${getRoleHomePath(currentUser.role)}/akun`)}
+                      onClick={() => onNavigate(`${getUserHomePath(currentUser)}/akun`)}
                       className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-xs font-semibold text-[#101828] cursor-pointer text-left"
                     >
                       <Users className="w-3.5 h-3.5 shrink-0" />
@@ -457,7 +461,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   {hasPermission(currentUser, 'ads:manage') && (
                     <button
                       type="button"
-                      onClick={() => onNavigate(`${getRoleHomePath(currentUser.role)}/iklan`)}
+                      onClick={() => onNavigate(`${getUserHomePath(currentUser)}/iklan`)}
                       className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] text-xs font-semibold text-[#101828] cursor-pointer text-left"
                     >
                       <Megaphone className="w-3.5 h-3.5 shrink-0" />

@@ -1,6 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import type { Article, Category, User, SponsorAd } from '../types';
-import { ROLE_LABELS, isAdminRole, hasPermission, getRoleHomePath, AD_PLACEMENT_OPTIONS } from '../types';
+import {
+  formatRoleLabel,
+  hasAdminPanelAccess,
+  hasPermission,
+  getUserHomePath,
+  AD_PLACEMENT_OPTIONS,
+} from '../types';
 import { ArticleEditor, ARTICLE_CATEGORY_OPTIONS } from './ArticleEditor';
 import { ApplyAdModal } from './ApplyAdModal';
 import { AdReportModal } from './AdReportModal';
@@ -466,7 +472,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
             >
               <div className="text-sm font-bold text-[#101828] leading-tight truncate">{cms.brand.sidebarTitle}</div>
               <div className="text-[11px] text-[#667085] truncate">
-                Portal {ROLE_LABELS[currentUser.role] || currentUser.role}
+                Portal {formatRoleLabel(currentUser.role)}
               </div>
             </div>
           )}
@@ -568,11 +574,11 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
           );
         })}
 
-        {isAdminRole(currentUser.role) && (
+        {hasAdminPanelAccess(currentUser) && (
           <div className="pt-3 mt-3 border-t border-[#EAECF0]">
             <button
               type="button"
-              onClick={() => onNavigate(getRoleHomePath(currentUser.role))}
+              onClick={() => onNavigate(getUserHomePath(currentUser))}
               title={
                 isCollapsed
                   ? currentUser.role === 'super_admin'
@@ -807,7 +813,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                      Akun {ROLE_LABELS[currentUser.role] || currentUser.role}
+                      Akun {formatRoleLabel(currentUser.role)}
                     </div>
                     <div
                       className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
@@ -840,7 +846,7 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                 </div>
                 <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
                   {currentUser.subscriptionTier !== 'premium' &&
-                    !isAdminRole(currentUser.role) &&
+                    !hasAdminPanelAccess(currentUser) &&
                     currentUser.role !== 'penulis' &&
                     onOpenUpgrade && (
                       <button

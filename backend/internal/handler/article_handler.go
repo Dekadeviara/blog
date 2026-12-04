@@ -1269,8 +1269,8 @@ func (h *APIHandler) AdminCreateUser(w http.ResponseWriter, r *http.Request) {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nama, email, dan password minimal 6 karakter wajib diisi"})
 		return
 	}
-	if actor.Role != "super_admin" && (req.Role == "super_admin" || req.Role == "admin") {
-		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya Super Admin yang dapat membuat akun Admin atau Super Admin"})
+	if actor.Role != "super_admin" && (req.Role == "super_admin" || req.Role == "admin" || h.hasPermission(req.Role, "rbac:manage")) {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya Super Admin yang dapat membuat akun dengan hak Admin atau RBAC"})
 		return
 	}
 	pwHash, err := auth.HashPassword(req.Password)
@@ -1324,8 +1324,8 @@ func (h *APIHandler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 			h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya Super Admin yang dapat mengubah akun Admin atau Super Admin"})
 			return
 		}
-		if req.Role != nil && (*req.Role == "super_admin" || *req.Role == "admin") && *req.Role != targetUser.Role {
-			h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya Super Admin yang dapat menetapkan role Admin atau Super Admin"})
+		if req.Role != nil && (*req.Role == "super_admin" || *req.Role == "admin" || h.hasPermission(*req.Role, "rbac:manage")) && *req.Role != targetUser.Role {
+			h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Hanya Super Admin yang dapat menetapkan role Admin atau hak RBAC"})
 			return
 		}
 	}
@@ -1334,7 +1334,7 @@ func (h *APIHandler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tidak dapat menonaktifkan akun admin yang sedang digunakan"})
 			return
 		}
-		if req.Role != nil && !isAdminRole(*req.Role) {
+		if req.Role != nil && *req.Role != adminUser.Role && !isAdminRole(*req.Role) {
 			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Tidak dapat menurunkan role akun admin Anda sendiri"})
 			return
 		}
@@ -2005,7 +2005,13 @@ func (h *APIHandler) AdminDeleteCategory(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *APIHandler) AdminGetRBAC(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireAdmin(w, r); !ok {
+	user, code, msg := h.extractUser(r)
+	if user == nil {
+		h.writeJSON(w, code, map[string]string{"error": msg})
+		return
+	}
+	if !isAdminRole(user.Role) && !h.hasPermission(user.Role, "rbac:manage") && !h.hasPermission(user.Role, "users:manage") {
+		h.writeJSON(w, http.StatusForbidden, map[string]string{"error": "Akses khusus Admin atau pengelola RBAC"})
 		return
 	}
 	matrix, err := h.store.GetRBACMatrix()

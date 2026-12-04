@@ -1761,8 +1761,9 @@ func (ps *PostgresStore) CreateUser(user model.User) (*model.User, error) {
 	if user.ID == "" {
 		user.ID = fmt.Sprintf("usr-%d", time.Now().UnixNano())
 	}
+	known, _ := ps.GetRBACMatrix()
 	user.Email = email
-	user.Role = normalizeRole(user.Role)
+	user.Role = normalizeRoleForMatrix(user.Role, known)
 	user.SubscriptionTier = NormalizeSubscriptionTier(user.SubscriptionTier)
 	if user.Status == "" {
 		user.Status = "active"
@@ -1806,7 +1807,8 @@ func (ps *PostgresStore) UpdateUser(id string, updates model.UserUpdate) (*model
 	}
 	role := existing.Role
 	if updates.Role != nil && *updates.Role != "" {
-		role = normalizeRole(*updates.Role)
+		known, _ := ps.GetRBACMatrix()
+		role = normalizeRoleForMatrix(*updates.Role, known)
 	}
 	status := existing.Status
 	if updates.Status != nil && *updates.Status != "" {
@@ -1983,6 +1985,22 @@ func (ps *PostgresStore) GetRBACMatrix() (model.RolePermissionsMap, error) {
 
 func (ps *PostgresStore) UpdateRolePermissions(matrix model.RolePermissionsMap) (model.RolePermissionsMap, error) {
 	clean := sanitizeRBACMatrix(matrix)
+	rows, err := ps.db.Query("SELECT role FROM role_permissions")
+	if err == nil {
+		var toDelete []string
+		for rows.Next() {
+			var existingRole string
+			if scanErr := rows.Scan(&existingRole); scanErr == nil {
+				if _, ok := clean[existingRole]; !ok {
+					toDelete = append(toDelete, existingRole)
+				}
+			}
+		}
+		rows.Close()
+		for _, delRole := range toDelete {
+			_, _ = ps.db.Exec("DELETE FROM role_permissions WHERE role = $1", delRole)
+		}
+	}
 	for role, perms := range clean {
 		permsJSON, err := json.Marshal(perms)
 		if err != nil {

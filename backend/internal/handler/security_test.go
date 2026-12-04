@@ -575,4 +575,80 @@ func TestBrandManifestAndFaviconEndpoints(t *testing.T) {
 	}
 }
 
+func TestRBACCustomRolesAndSettingsPermission(t *testing.T) {
+	h, st := newTestHandler(t)
+	pwHash, _ := auth.HashPassword("StrongPass1!")
+	sa, err := st.CreateUser(model.User{
+		Name:         "SA RBAC",
+		Email:        "sa-rbac@example.com",
+		PasswordHash: pwHash,
+		Role:         "super_admin",
+		Status:       "active",
+	})
+	if err != nil {
+		t.Fatalf("CreateUser SA failed: %v", err)
+	}
+	saJWT, _ := auth.SignToken(sa.ID, sa.Email, sa.Name, sa.Role)
+
+	// 1. AllPermissions includes settings:manage (8 total)
+	perms := store.AllPermissions()
+	hasSettings := false
+	for _, p := range perms {
+		if p.Key == "settings:manage" {
+			hasSettings = true
+			break
+		}
+	}
+	if !hasSettings || len(perms) != 8 {
+		t.Fatalf("expected 8 permissions including settings:manage, got %d (%+v)", len(perms), perms)
+	}
+
+	// 2. Super Admin adds custom role "editor_berita" with articles:manage + settings:manage
+	nextMatrix := store.DefaultRBACMatrix()
+	nextMatrix["editor_berita"] = []string{"articles:create", "articles:manage", "settings:manage"}
+	payload, _ := json.Marshal(map[string]interface{}{"matrix": nextMatrix})
+	upReq := httptest.NewRequest(http.MethodPut, "/api/admin/rbac", bytes.NewReader(payload))
+	upReq.Header.Set("Authorization", "Bearer "+saJWT)
+	upRR := httptest.NewRecorder()
+	h.AdminUpdateRBAC(upRR, upReq)
+	if upRR.Code != http.StatusOK {
+		t.Fatalf("AdminUpdateRBAC custom role failed: %d (%s)", upRR.Code, upRR.Body.String())
+	}
+
+	// 3. Super Admin creates user with custom role "editor_berita"
+	userBody := `{"name":"Editor Berita","email":"editor-berita@example.com","password":"Password123","role":"editor_berita","status":"active"}`
+	cuReq := httptest.NewRequest(http.MethodPost, "/api/admin/users", strings.NewReader(userBody))
+	cuReq.Header.Set("Authorization", "Bearer "+saJWT)
+	cuRR := httptest.NewRecorder()
+	h.AdminCreateUser(cuRR, cuReq)
+	if cuRR.Code != http.StatusCreated {
+		t.Fatalf("AdminCreateUser with custom role failed: %d (%s)", cuRR.Code, cuRR.Body.String())
+	}
+	var cuResp struct {
+		Data model.User `json:"data"`
+	}
+	_ = json.Unmarshal(cuRR.Body.Bytes(), &cuResp)
+	if cuResp.Data.Role != "editor_berita" {
+		t.Fatalf("expected custom role editor_berita, got %q", cuResp.Data.Role)
+	}
+	if !h.hasPermission("editor_berita", "settings:manage") || h.hasPermission("editor_berita", "rbac:manage") {
+		t.Fatalf("unexpected permissions for editor_berita")
+	}
+
+	// 4. Delete custom role from RBAC matrix
+	delete(nextMatrix, "editor_berita")
+	delPayload, _ := json.Marshal(map[string]interface{}{"matrix": nextMatrix})
+	delReq := httptest.NewRequest(http.MethodPut, "/api/admin/rbac", bytes.NewReader(delPayload))
+	delReq.Header.Set("Authorization", "Bearer "+saJWT)
+	delRR := httptest.NewRecorder()
+	h.AdminUpdateRBAC(delRR, delReq)
+	if delRR.Code != http.StatusOK {
+		t.Fatalf("AdminUpdateRBAC delete custom role failed: %d", delRR.Code)
+	}
+	mAfter, _ := st.GetRBACMatrix()
+	if _, exists := mAfter["editor_berita"]; exists {
+		t.Fatalf("expected custom role editor_berita to be deleted")
+	}
+}
+
 
