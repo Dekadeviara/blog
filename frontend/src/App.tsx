@@ -27,6 +27,7 @@ import { Footer } from './components/Footer';
 import { InfoPage, INFO_PAGES } from './components/InfoPage';
 import { ProfilePage } from './components/ProfilePage';
 import { PublicProfilePage } from './components/PublicProfilePage';
+import { ReelsPage } from './components/ReelsPage';
 import { InteractiveSitemapPage } from './components/InteractiveSitemapPage';
 import { ReadingQuotaBadge } from './components/ReadingQuotaBadge';
 import { syncInterestsFromServer } from './utils/interestTracker';
@@ -326,6 +327,7 @@ function AppContent({
       !pathname.startsWith('/u/') &&
       pathname !== '/u' &&
       !pathname.startsWith('/peta-situs') &&
+      !pathname.startsWith('/reels') &&
       !pathname.startsWith('/halaman') &&
       !pathname.startsWith('/sponsor') &&
       !pathname.startsWith('/api')
@@ -1057,6 +1059,24 @@ function AppContent({
     );
   }
 
+  if (currentRoute === '/reels' || currentRoute.startsWith('/reels/')) {
+    const initialReelId = currentRoute.startsWith('/reels/')
+      ? currentRoute.replace('/reels/', '').split('/')[0] || null
+      : null;
+    return (
+      <ReelsPage
+        initialReelId={initialReelId}
+        currentUser={currentUser}
+        authToken={authToken}
+        categories={categories}
+        articles={articles}
+        onBack={handleGoHome}
+        onNavigate={navigate}
+        onRequireLogin={() => navigate('/login')}
+      />
+    );
+  }
+
   if (
     currentRoute === '/dashboard' ||
     currentRoute.startsWith('/dashboard') ||
@@ -1196,6 +1216,7 @@ function AppContent({
             authToken={authToken}
             onBack={handleGoHome}
             onSelectArticle={handleSelectArticle}
+            onSelectReel={(reelId) => navigate(`/reels/${reelId}`)}
             onSelectProfile={handleSelectAuthor}
             onRequireLogin={() => navigate('/login')}
             onProfileUpdated={(updatedUser) => {

@@ -163,6 +163,18 @@ type Store interface {
 	CreatePreviewToken(pt model.PreviewToken) error
 	GetPreviewToken(token string) (*model.PreviewToken, error)
 
+	ListReels(statusFilter, authorID, category string) ([]model.Reel, error)
+	GetReelByID(id string) (*model.Reel, error)
+	CreateReel(r model.Reel) (*model.Reel, error)
+	UpdateReelStatus(id, status, reviewNote string) (*model.Reel, error)
+	DeleteReel(id string) error
+	IncrementReelViews(id string) error
+	ToggleReelLike(reelID, userID string) (int, bool, error)
+	GetLikedReelIDs(userID string) (map[string]bool, error)
+	ListReelComments(reelID string) ([]model.ReelComment, error)
+	CreateReelComment(c model.ReelComment) (*model.ReelComment, error)
+	DeleteReelComment(reelID, commentID, requesterID string, isAdmin bool) error
+
 	GetUserByUsernameOrID(identifier string) (*model.User, error)
 	FollowUser(followerID, followingID string) error
 	UnfollowUser(followerID, followingID string) error
@@ -301,6 +313,10 @@ type FileStore struct {
 	adRotationMode        string
 	revenueShareState     model.RevenueShareState
 	siteCMS               model.SiteCMSConfig
+	reelsPath             string
+	reels                 []model.Reel
+	reelLikes             map[string]map[string]bool
+	reelComments          map[string][]model.ReelComment
 }
 
 func NormalizeAdRotationMode(mode string) string {
@@ -445,6 +461,10 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 		adRotationMode:        "weighted",
 		revenueShareState:     defaultRevenueShareState(),
 		siteCMS:               DefaultSiteCMSConfig(),
+		reelsPath:             filepath.Join(filepath.Dir(storagePath), "reels.json"),
+		reels:                 []model.Reel{},
+		reelLikes:             make(map[string]map[string]bool),
+		reelComments:          make(map[string][]model.ReelComment),
 	}
 
 	if _, err := os.Stat(storagePath); os.IsNotExist(err) {
@@ -640,6 +660,8 @@ func NewFileStore(storagePath string) (*FileStore, error) {
 			fs.trafficDaily = loaded
 		}
 	}
+
+	fs.loadReelsFromDisk()
 
 	return fs, nil
 }

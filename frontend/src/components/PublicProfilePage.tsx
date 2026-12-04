@@ -14,11 +14,14 @@ import {
   UserCheck,
   UserPlus,
   X,
+  Clapperboard,
+  Play,
 } from 'lucide-react';
 import type {
   Article,
   FollowUserSummary,
   PublicProfileData,
+  Reel,
   User,
   UserRole,
 } from '../types';
@@ -38,6 +41,7 @@ interface PublicProfilePageProps {
   authToken: string;
   onBack: () => void;
   onSelectArticle: (slug: string) => void;
+  onSelectReel?: (reelId: string) => void;
   onSelectProfile: (identifier: string) => void;
   onRequireLogin: () => void;
   onProfileUpdated?: (updated: User) => void;
@@ -49,16 +53,18 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
   authToken,
   onBack,
   onSelectArticle,
+  onSelectReel,
   onSelectProfile,
   onRequireLogin,
   onProfileUpdated,
 }) => {
   const [profile, setProfile] = useState<PublicProfileData | null>(null);
   const [articles, setArticles] = useState<Article[]>([]);
+  const [reels, setReels] = useState<Reel[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [activeTab, setActiveTab] = useState<'articles' | 'followers' | 'following' | 'about'>('articles');
+  const [activeTab, setActiveTab] = useState<'articles' | 'reels' | 'followers' | 'following' | 'about'>('articles');
   const [articleSort, setArticleSort] = useState<'latest' | 'popular'>('latest');
   const [followersList, setFollowersList] = useState<FollowUserSummary[]>([]);
   const [followingList, setFollowingList] = useState<FollowUserSummary[]>([]);
@@ -133,6 +139,27 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
       cancelled = true;
     };
   }, [identifier, authToken, currentUser?.id]);
+
+  useEffect(() => {
+    if (!profile?.id) {
+      setReels([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/reels?authorId=${encodeURIComponent(profile.id)}`)
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((json) => {
+        if (!cancelled) {
+          setReels(Array.isArray(json.data) ? json.data : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setReels([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
 
   useEffect(() => {
     if (!profile?.id || !profile.followable) return;
@@ -583,6 +610,19 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
               Artikel
               <sup className="ml-1 text-[11px] font-bold text-[#667085]">{articles.length}</sup>
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('reels')}
+              className={`pb-3.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                activeTab === 'reels'
+                  ? 'border-[#101828] text-[#101828]'
+                  : 'border-transparent text-[#667085] hover:text-[#101828]'
+              }`}
+            >
+              <Clapperboard className="w-3.5 h-3.5" />
+              <span>Reels</span>
+              <sup className="ml-0.5 text-[11px] font-bold text-[#667085]">{reels.length}</sup>
+            </button>
           </div>
 
           {activeTab === 'articles' && articles.length > 1 && (
@@ -673,6 +713,47 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({
                     </div>
                   </div>
                 </a>
+              ))}
+            </div>
+          )
+        )}
+
+        {/* Tab Content: Reels */}
+        {activeTab === 'reels' && (
+          reels.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F9FAFB] p-12 text-center space-y-2">
+              <p className="text-sm font-semibold text-[#101828]">Belum ada Reels</p>
+              <p className="text-xs text-[#667085]">
+                Video pendek yang diterbitkan oleh {profile.name} akan tampil di sini.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              {reels.map((reel) => (
+                <button
+                  key={reel.id}
+                  type="button"
+                  onClick={() => onSelectReel?.(reel.id)}
+                  className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#0C111D] border border-[#EAECF0] text-left cursor-pointer shadow-xs hover:shadow-md transition-all"
+                >
+                  <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/85" />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="w-11 h-11 rounded-full bg-white/20 backdrop-blur-sm group-hover:bg-[var(--brand-accent)] text-white flex items-center justify-center transition-colors">
+                      <Play className="w-5 h-5 fill-current ml-0.5" />
+                    </span>
+                  </div>
+                  <div className="absolute inset-x-0 bottom-0 p-3 space-y-1 text-white">
+                    <div className="text-xs font-bold line-clamp-2 leading-snug">{reel.title}</div>
+                    <div className="flex items-center gap-3 text-[11px] text-white/80">
+                      <span className="inline-flex items-center gap-1">
+                        <Heart className="w-3 h-3" /> {reel.likes}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Eye className="w-3 h-3" /> {reel.views}
+                      </span>
+                    </div>
+                  </div>
+                </button>
               ))}
             </div>
           )

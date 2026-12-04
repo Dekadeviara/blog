@@ -53,7 +53,7 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v3"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v4"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
 		return ps, nil
@@ -370,6 +370,41 @@ func (ps *PostgresStore) migrate() error {
 	ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_tier VARCHAR(32) NOT NULL DEFAULT 'free';
 	ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_expires_at TIMESTAMP WITH TIME ZONE;
 	ALTER TABLE users ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE;
+	CREATE TABLE IF NOT EXISTS reels (
+		id VARCHAR(64) PRIMARY KEY,
+		title VARCHAR(255) NOT NULL DEFAULT '',
+		caption TEXT NOT NULL DEFAULT '',
+		video_url TEXT NOT NULL,
+		thumbnail_url TEXT NOT NULL DEFAULT '',
+		category VARCHAR(120) NOT NULL DEFAULT 'Umum',
+		article_slug VARCHAR(255) NOT NULL DEFAULT '',
+		author_id VARCHAR(64) NOT NULL,
+		author_name VARCHAR(150) NOT NULL DEFAULT '',
+		author_username VARCHAR(80) NOT NULL DEFAULT '',
+		author_avatar TEXT NOT NULL DEFAULT '',
+		status VARCHAR(32) NOT NULL DEFAULT 'published',
+		review_note TEXT NOT NULL DEFAULT '',
+		views INT NOT NULL DEFAULT 0,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_reels_status_created ON reels(status, created_at DESC);
+	CREATE INDEX IF NOT EXISTS idx_reels_author ON reels(author_id);
+	CREATE TABLE IF NOT EXISTS reel_likes (
+		reel_id VARCHAR(64) NOT NULL,
+		user_id VARCHAR(64) NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+		PRIMARY KEY (reel_id, user_id)
+	);
+	CREATE TABLE IF NOT EXISTS reel_comments (
+		id VARCHAR(64) PRIMARY KEY,
+		reel_id VARCHAR(64) NOT NULL,
+		user_id VARCHAR(64) NOT NULL,
+		user_name VARCHAR(150) NOT NULL DEFAULT '',
+		user_avatar TEXT NOT NULL DEFAULT '',
+		content TEXT NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	);
+	CREATE INDEX IF NOT EXISTS idx_reel_comments_reel ON reel_comments(reel_id, created_at ASC);
 	CREATE TABLE IF NOT EXISTS membership_orders (
 		id VARCHAR(64) PRIMARY KEY,
 		user_id VARCHAR(64) NOT NULL,

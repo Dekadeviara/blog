@@ -331,6 +331,18 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("PUT /api/admin/articles/{id}/review", api.AdminReviewArticle)
 	mux.HandleFunc("PUT /api/admin/articles/{id}", api.AdminUpdateArticle)
 	mux.HandleFunc("DELETE /api/admin/articles/{id}", api.AdminDeleteArticle)
+
+	// Reels / Short Video Endpoints
+	mux.HandleFunc("GET /api/reels", api.ListReels)
+	mux.HandleFunc("POST /api/reels", api.CreateReel)
+	mux.HandleFunc("DELETE /api/reels/{id}", api.DeleteReel)
+	mux.HandleFunc("POST /api/reels/{id}/view", api.IncrementReelView)
+	mux.HandleFunc("POST /api/reels/{id}/like", api.ToggleReelLike)
+	mux.HandleFunc("GET /api/reels/{id}/comments", api.ListReelComments)
+	mux.HandleFunc("POST /api/reels/{id}/comments", api.CreateReelComment)
+	mux.HandleFunc("DELETE /api/reels/{id}/comments/{commentId}", api.DeleteReelComment)
+	mux.HandleFunc("GET /api/admin/reels", api.AdminListReels)
+	mux.HandleFunc("PUT /api/admin/reels/{id}/review", api.AdminReviewReel)
 	mux.HandleFunc("GET /api/admin/series", api.AdminListSeries)
 	mux.HandleFunc("POST /api/admin/series/bulk-lock", api.AdminBulkUpdateSeries)
 	mux.HandleFunc("GET /api/admin/subscribers", api.AdminListSubscribers)

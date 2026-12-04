@@ -726,6 +726,40 @@ export interface ArticleComment {
   createdAt: string;
 }
 
+export interface Reel {
+  id: string;
+  title: string;
+  caption: string;
+  videoUrl: string;
+  thumbnailUrl?: string;
+  category: string;
+  articleSlug?: string;
+  authorId: string;
+  authorName: string;
+  authorUsername?: string;
+  authorAvatar: string;
+  authorVerified?: boolean;
+  isFollowing?: boolean;
+  status: 'published' | 'pending' | 'rejected';
+  reviewNote?: string;
+  views: number;
+  likes: number;
+  likedByMe?: boolean;
+  commentsCount: number;
+  createdAt: string;
+}
+
+export interface ReelComment {
+  id: string;
+  reelId: string;
+  userId: string;
+  userName: string;
+  userAvatar: string;
+  userVerified?: boolean;
+  content: string;
+  createdAt: string;
+}
+
 export interface UserNotification {
   id: string;
   userId: string;

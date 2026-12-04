@@ -21,6 +21,7 @@ import {
   ClipboardCheck,
   SlidersHorizontal,
   Crown,
+  Clapperboard,
 } from 'lucide-react';
 import type { User } from '../types';
 import {
@@ -390,6 +391,23 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button type="button" onClick={onSelectPopular} className={navLinkClass(activeKey === 'popular')}>
               <span>{cms.navbar.popularLabel}</span>
               {underline(activeKey === 'popular')}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('/reels')}
+              className={navLinkClass(
+                typeof window !== 'undefined' &&
+                  (window.location.pathname === '/reels' ||
+                    window.location.pathname.startsWith('/reels/'))
+              )}
+            >
+              <span>Reels</span>
+              {underline(
+                typeof window !== 'undefined' &&
+                  (window.location.pathname === '/reels' ||
+                    window.location.pathname.startsWith('/reels/'))
+              )}
             </button>
 
             {/* Perusahaan Dropdown */}
@@ -1140,8 +1158,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               )}
 
-              {/* Primary Navigation (2-column quick actions) */}
-              <div className="grid grid-cols-2 gap-1.5">
+              {/* Primary Navigation (3-column quick actions) */}
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1171,6 +1189,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <TrendingUp className="w-3.5 h-3.5" />
                   <span>Terpopuler</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigate('/reels');
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border cursor-pointer transition-colors ${
+                    typeof window !== 'undefined' &&
+                    (window.location.pathname === '/reels' ||
+                      window.location.pathname.startsWith('/reels/'))
+                      ? 'bg-[#101828] text-white border-[#101828]'
+                      : 'bg-white text-[#344054] border-[#EAECF0] hover:bg-[#F9FAFB]'
+                  }`}
+                >
+                  <Clapperboard className="w-3.5 h-3.5" />
+                  <span>Reels</span>
                 </button>
               </div>
 
