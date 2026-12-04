@@ -1615,21 +1615,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 : 'h-9 min-w-[32px]'
               }`}
           >
-            {(isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl) ? (
-              <img
-                src={isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl}
-                alt={cms.brand.siteName}
-                className={
-                  isCollapsed
-                    ? 'w-8 h-8 object-contain'
-                    : cms.brand.logoMode === 'wide'
-                      ? 'h-11 w-auto max-w-[196px] object-contain'
-                      : 'h-8 w-auto max-w-[120px] object-contain'
-                }
-              />
-            ) : (
-              <span className="w-7 h-7 rounded-lg bg-[#F2F4F7]" />
-            )}
+            <img
+              src={isCollapsed ? cms.brand.faviconUrl || '/favicon.png' : cms.brand.logoUrl || '/logo.png'}
+              alt={cms.brand.siteName}
+              className={
+                isCollapsed
+                  ? 'w-8 h-8 object-contain'
+                  : cms.brand.logoMode === 'wide'
+                    ? 'h-11 w-auto max-w-[196px] object-contain'
+                    : 'h-8 w-auto max-w-[120px] object-contain'
+              }
+            />
           </span>
           {cms.brand.logoMode !== 'wide' && (
             <div

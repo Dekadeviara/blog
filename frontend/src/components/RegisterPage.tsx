@@ -97,17 +97,19 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({
           <div className="relative z-10 p-5 sm:p-6 flex items-center">
             <div
               onClick={() => onNavigate('/')}
-              className="flex items-center gap-2 cursor-pointer group select-none"
+              className={`flex items-center gap-2 cursor-pointer group select-none ${
+                cms.brand.logoMode === 'wide' ? 'px-3 py-1.5 rounded-xl bg-white/95 shadow-sm' : ''
+              }`}
               title="Kembali ke Beranda Blog"
             >
               <img
-                src={cms.brand.logoUrl || '/adt-icon-192.png'}
+                src={cms.brand.logoUrl || '/logo.png'}
                 alt={cms.brand.siteName}
                 className={`${
                   cms.brand.logoMode === 'wide'
                     ? 'h-9 sm:h-10 w-auto max-w-[210px]'
                     : 'h-6 w-auto max-w-[100px]'
-                } object-contain group-hover:scale-105 transition-transform drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]`}
+                } object-contain group-hover:scale-105 transition-transform`}
               />
               {cms.brand.logoMode !== 'wide' && (
                 <span className="font-bold text-[17px] text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">

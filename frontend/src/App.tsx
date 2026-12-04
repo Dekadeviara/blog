@@ -767,8 +767,8 @@ function AppContent({
     upsertMeta('property', 'og:title', pageTitle);
     upsertMeta('property', 'og:description', pageDesc);
     upsertMeta('property', 'og:url', canonicalUrl);
-    upsertMeta('property', 'og:image', `${siteOrigin}/og-share.png?v=2`);
-    upsertMeta('name', 'twitter:image', `${siteOrigin}/og-share.png?v=2`);
+    upsertMeta('property', 'og:image', `${siteOrigin}/favicon.png?v=3`);
+    upsertMeta('name', 'twitter:image', `${siteOrigin}/favicon.png?v=3`);
 
     let canonicalEl = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (shouldNoIndex) {

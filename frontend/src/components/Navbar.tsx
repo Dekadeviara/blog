@@ -270,21 +270,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : 'h-8 min-w-[32px]'
               }`}
             >
-              {(isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl) ? (
-                <img
-                  src={isCollapsed ? cms.brand.faviconUrl || cms.brand.logoUrl : cms.brand.logoUrl}
-                  alt={`Logo ${cms.brand.siteName}`}
-                  className={`object-contain drop-shadow-xs transition-transform duration-300 ${
-                    isCollapsed
-                      ? 'w-full h-full group-hover:rotate-12 group-hover:scale-105'
-                      : cms.brand.logoMode === 'wide'
-                        ? 'h-10 sm:h-12 w-auto max-w-[205px] sm:max-w-[250px] hover:scale-105'
-                        : 'h-8 w-auto max-w-[120px] hover:scale-105'
-                  }`}
-                />
-              ) : (
-                <div className="w-7 h-7 rounded-lg bg-[#F2F4F7]" />
-              )}
+              <img
+                src={isCollapsed ? cms.brand.faviconUrl || '/favicon.png' : cms.brand.logoUrl || '/logo.png'}
+                alt={`Logo ${cms.brand.siteName}`}
+                className={`object-contain drop-shadow-xs transition-transform duration-300 ${
+                  isCollapsed
+                    ? 'w-full h-full group-hover:rotate-12 group-hover:scale-105'
+                    : cms.brand.logoMode === 'wide'
+                      ? 'h-10 sm:h-12 w-auto max-w-[205px] sm:max-w-[250px] hover:scale-105'
+                      : 'h-8 w-auto max-w-[120px] hover:scale-105'
+                }`}
+              />
             </div>
             {cms.brand.logoMode !== 'wide' && (
               <div
@@ -1044,19 +1040,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 className="flex items-center gap-2 cursor-pointer"
               >
-                {cms.brand.logoUrl ? (
-                  <img
-                    src={cms.brand.logoUrl}
-                    alt={cms.brand.siteName}
-                    className={
-                      cms.brand.logoMode === 'wide'
-                        ? 'h-10 w-auto max-w-[210px] object-contain'
-                        : 'h-6 w-auto max-w-[100px] object-contain'
-                    }
-                  />
-                ) : (
-                  <div className="w-6 h-6 rounded-md bg-[#F2F4F7]" />
-                )}
+                <img
+                  src={cms.brand.logoUrl || '/logo.png'}
+                  alt={cms.brand.siteName}
+                  className={
+                    cms.brand.logoMode === 'wide'
+                      ? 'h-10 w-auto max-w-[210px] object-contain'
+                      : 'h-6 w-auto max-w-[100px] object-contain'
+                  }
+                />
                 {cms.brand.logoMode !== 'wide' && (
                   <span className="font-bold text-sm tracking-tight text-[#101828]">
                     {cms.brand.sidebarTitle}

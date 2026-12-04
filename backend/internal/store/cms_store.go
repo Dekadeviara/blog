@@ -13,9 +13,9 @@ func DefaultSiteCMSConfig() model.SiteCMSConfig {
 		Brand: model.SiteCMSBrand{
 			SiteName:      "ADT Blog",
 			SiteTagline:   "Publikasi & Inovasi",
-			LogoURL:       "/adt-icon-192.png",
-			LogoMode:      "icon_text",
-			FaviconURL:    "/adt-icon-192.png",
+			LogoURL:       "/logo.png",
+			LogoMode:      "wide",
+			FaviconURL:    "/favicon.png",
 			SidebarTitle:  "ADT Blog",
 			TitleSuffix:   "— ADT Blog",
 			CopyrightText: "Copyright © 2026 ADT Blog. All rights reserved.",
@@ -266,7 +266,9 @@ func NormalizeSiteCMSConfig(in model.SiteCMSConfig) model.SiteCMSConfig {
 	out.Brand.SiteName = firstNonEmpty(out.Brand.SiteName, def.Brand.SiteName)
 	out.Brand.SiteTagline = firstNonEmpty(out.Brand.SiteTagline, def.Brand.SiteTagline)
 	out.Brand.LogoURL = firstNonEmpty(out.Brand.LogoURL, def.Brand.LogoURL)
-	if out.Brand.LogoMode != "wide" {
+	if out.Brand.LogoMode == "" {
+		out.Brand.LogoMode = def.Brand.LogoMode
+	} else if out.Brand.LogoMode != "wide" {
 		out.Brand.LogoMode = "icon_text"
 	}
 	out.Brand.FaviconURL = firstNonEmpty(out.Brand.FaviconURL, def.Brand.FaviconURL)

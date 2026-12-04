@@ -84,19 +84,15 @@ export const Footer: React.FC<FooterProps> = ({
                   cms.brand.logoMode === 'wide' ? 'h-11 sm:h-12' : 'h-8'
                 }`}
               >
-                {cms.brand.logoUrl ? (
-                  <img
-                    src={cms.brand.logoUrl}
-                    alt={cms.brand.siteName}
-                    className={
-                      cms.brand.logoMode === 'wide'
-                        ? 'h-11 sm:h-12 w-auto max-w-[240px] object-contain'
-                        : 'h-8 w-auto max-w-[120px] object-contain'
-                    }
-                  />
-                ) : (
-                  <div className="w-7 h-7 rounded-lg bg-[#F2F4F7]" />
-                )}
+                <img
+                  src={cms.brand.logoUrl || '/logo.png'}
+                  alt={cms.brand.siteName}
+                  className={
+                    cms.brand.logoMode === 'wide'
+                      ? 'h-11 sm:h-12 w-auto max-w-[240px] object-contain'
+                      : 'h-8 w-auto max-w-[120px] object-contain'
+                  }
+                />
               </div>
               {cms.brand.logoMode !== 'wide' && (
                 <span className="font-bold text-[18px] text-[#101828] tracking-tight">{cms.brand.siteName}</span>
