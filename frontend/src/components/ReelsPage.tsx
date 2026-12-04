@@ -13,7 +13,6 @@ import {
   MessageCircle,
   Plus,
   Send,
-  Share2,
   Trash2,
   User as UserIcon,
   UserCheck,
@@ -399,55 +398,64 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const fullLogo = brand?.logoUrl || '/logo.png';
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-[#101828] flex flex-col md:flex-row">
-      {/* Desktop Left Navigation Rail (Logo paling atas + Beranda, Topik, Reels, Komentar, Buat) */}
-      <aside className="hidden md:flex flex-col items-center justify-between w-[72px] shrink-0 border-r border-[#EAECF0] bg-white py-4 sticky top-0 h-screen z-30">
-        <div className="flex flex-col items-center gap-3 w-full">
+    <div className="min-h-screen bg-[#F9FAFB] text-[#101828] flex flex-col md:pl-[72px]">
+      {/* Desktop Left Navigation Rail (expand on hover, overlay without shifting video) */}
+      <aside className="group/rail hidden md:flex flex-col justify-between fixed left-0 top-0 bottom-0 w-[72px] hover:w-[220px] border-r border-[#EAECF0] bg-white hover:shadow-[8px_0_30px_rgba(16,24,40,0.08)] py-4 px-3 transition-[width,box-shadow] duration-200 ease-out z-40 overflow-visible">
+        <div className="flex flex-col gap-3 w-full">
           <button
             type="button"
             onClick={onBack}
             title={`${siteName} — Beranda`}
             aria-label={`Logo ${siteName}, kembali ke Beranda`}
-            className="w-11 h-11 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] hover:bg-[#F2F4F7] flex items-center justify-center p-1.5 shadow-2xs cursor-pointer transition-colors"
+            className="h-11 rounded-xl hover:bg-[#F2F4F7] flex items-center gap-3 px-2 cursor-pointer transition-colors overflow-hidden"
           >
             <img
               src={compactLogo}
               alt={`Logo ${siteName}`}
-              className="w-full h-full object-contain"
+              className="w-7 h-7 object-contain shrink-0"
             />
+            <span className="font-bold text-sm text-[#101828] whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200 truncate">
+              {siteName}
+            </span>
           </button>
 
-          <div className="w-8 border-t border-[#EAECF0]" />
+          <div className="border-t border-[#EAECF0]" />
 
-          <nav className="flex flex-col items-center gap-1.5 w-full px-2" aria-label="Navigasi Reels">
+          <nav className="flex flex-col gap-1 w-full" aria-label="Navigasi Reels">
             <button
               type="button"
               onClick={onBack}
               title="Beranda"
               aria-label="Beranda"
-              className="w-11 h-11 rounded-xl flex items-center justify-center text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer"
+              className="h-11 rounded-xl flex items-center gap-3 px-3 text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer overflow-hidden"
             >
-              <Home className="w-5 h-5" />
+              <Home className="w-5 h-5 shrink-0" />
+              <span className="text-sm font-medium whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
+                Beranda
+              </span>
             </button>
 
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setTopicMenuOpen((v) => !v)}
-                title="Filter Topik"
+                title="Topik"
                 aria-label="Filter Topik"
                 aria-expanded={topicMenuOpen}
-                className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-full h-11 rounded-xl flex items-center gap-3 px-3 transition-colors cursor-pointer overflow-hidden ${
                   topicMenuOpen || selectedCategory !== 'all'
-                    ? 'bg-[#F2F4F7] text-[#101828]'
+                    ? 'bg-[#F2F4F7] text-[#101828] font-semibold'
                     : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
                 }`}
               >
-                <Compass className="w-5 h-5" />
+                <Compass className="w-5 h-5 shrink-0" />
+                <span className="text-sm whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200 truncate">
+                  {selectedCategory === 'all' ? 'Topik' : selectedCategory}
+                </span>
               </button>
 
               {topicMenuOpen && (
-                <div className="absolute left-14 top-0 w-52 rounded-2xl border border-[#EAECF0] bg-white shadow-xl p-2 z-50 space-y-1">
+                <div className="absolute left-full ml-2 top-0 w-52 rounded-2xl border border-[#EAECF0] bg-white shadow-xl p-2 z-50 space-y-1">
                   <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
                     Topik Reels
                   </div>
@@ -491,15 +499,18 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
             <button
               type="button"
               onClick={() => setCommentsOpen(false)}
-              title="Daftar Reels"
+              title="Reels"
               aria-label="Daftar Reels"
-              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+              className={`h-11 rounded-xl flex items-center gap-3 px-3 transition-colors cursor-pointer overflow-hidden ${
                 !commentsOpen
-                  ? 'bg-[#F2F4F7] text-[#101828]'
+                  ? 'bg-[#F2F4F7] text-[#101828] font-bold'
                   : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
               }`}
             >
-              <Clapperboard className="w-5 h-5" />
+              <Clapperboard className="w-5 h-5 shrink-0" />
+              <span className="text-sm whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
+                Reels
+              </span>
             </button>
 
             <button
@@ -507,37 +518,46 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               onClick={() => setCommentsOpen(true)}
               title="Komentar"
               aria-label="Komentar"
-              className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+              className={`h-11 rounded-xl flex items-center gap-3 px-3 transition-colors cursor-pointer overflow-hidden ${
                 commentsOpen
-                  ? 'bg-[#F2F4F7] text-[#101828]'
+                  ? 'bg-[#F2F4F7] text-[#101828] font-bold'
                   : 'text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7]'
               }`}
             >
-              <MessageCircle className="w-5 h-5" />
+              <MessageCircle className="w-5 h-5 shrink-0" />
+              <span className="text-sm whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
+                Komentar
+              </span>
             </button>
 
             <button
               type="button"
               onClick={openCreateModal}
-              title="Buat Reels"
+              title="Buat"
               aria-label="Buat Reels"
-              className="w-11 h-11 rounded-xl flex items-center justify-center text-white bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] shadow-xs transition-colors cursor-pointer mt-1"
+              className="h-11 rounded-xl flex items-center gap-3 px-3 text-white bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] shadow-xs transition-colors cursor-pointer mt-1 overflow-hidden"
             >
-              <Plus className="w-5 h-5" />
+              <Plus className="w-5 h-5 shrink-0" />
+              <span className="text-sm font-semibold whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
+                Buat
+              </span>
             </button>
           </nav>
         </div>
 
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col gap-1 w-full">
           {currentUser && (
             <button
               type="button"
               onClick={() => onNavigate('/dashboard')}
               title="Dashboard"
               aria-label="Dashboard"
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer"
+              className="h-11 rounded-xl flex items-center gap-3 px-3 text-[#667085] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer overflow-hidden"
             >
-              <LayoutDashboard className="w-5 h-5" />
+              <LayoutDashboard className="w-5 h-5 shrink-0" />
+              <span className="text-sm font-medium whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
+                Dashboard
+              </span>
             </button>
           )}
           {currentUser ? (
@@ -546,7 +566,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               onClick={() => onNavigate('/profile')}
               title={`Profil: ${currentUser.name}`}
               aria-label="Buka Profil Saya"
-              className="w-10 h-10 rounded-full overflow-hidden ring-2 ring-[#EAECF0] hover:ring-[var(--brand-accent)] transition-all cursor-pointer"
+              className="h-11 rounded-xl flex items-center gap-3 px-2.5 text-[#344054] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer overflow-hidden"
             >
               <img
                 src={
@@ -554,8 +574,11 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
                 }
                 alt={currentUser.name}
-                className="w-full h-full object-cover"
+                className="w-7 h-7 rounded-full object-cover ring-1 ring-[#EAECF0] shrink-0"
               />
+              <span className="text-sm font-medium whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200 truncate">
+                Profil
+              </span>
             </button>
           ) : (
             <button
@@ -563,9 +586,14 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               onClick={onRequireLogin}
               title="Masuk"
               aria-label="Masuk"
-              className="w-10 h-10 rounded-full bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white flex items-center justify-center shadow-xs cursor-pointer"
+              className="h-11 rounded-xl flex items-center gap-3 px-3 text-[#344054] hover:text-[#101828] hover:bg-[#F2F4F7] transition-colors cursor-pointer overflow-hidden"
             >
-              <UserIcon className="w-5 h-5" />
+              <span className="w-7 h-7 rounded-full bg-[var(--brand-accent)] text-white flex items-center justify-center shrink-0">
+                <UserIcon className="w-4 h-4" />
+              </span>
+              <span className="text-sm font-semibold whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[140px] transition-all duration-200">
+                Masuk
+              </span>
             </button>
           )}
         </div>
@@ -765,13 +793,13 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 </div>
               </div>
 
-              {/* Right Social Action Rail */}
-              <div className="flex flex-col items-center gap-3 shrink-0">
+              {/* Right Social Action Rail (Like, Komen, Share ala IG Reels) */}
+              <div className="flex flex-col items-center gap-4 shrink-0">
                 <button
                   type="button"
                   disabled={activeIndex <= 0}
                   onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-                  className="w-10 h-10 rounded-full border border-[#EAECF0] bg-white hover:bg-[#F2F4F7] text-[#344054] disabled:opacity-35 flex items-center justify-center shadow-xs cursor-pointer"
+                  className="w-9 h-9 rounded-full hover:bg-[#EAECF0]/80 text-[#344054] disabled:opacity-30 flex items-center justify-center transition-colors cursor-pointer"
                   title="Reels sebelumnya"
                   aria-label="Reels sebelumnya"
                 >
@@ -782,15 +810,16 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   type="button"
                   onClick={() => handleToggleLike(activeReel)}
                   className="flex flex-col items-center gap-1 cursor-pointer group"
+                  aria-label="Suka"
                 >
                   <span
-                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors shadow-xs ${
+                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 ${
                       activeReel.likedByMe
-                        ? 'bg-rose-600 text-white'
-                        : 'border border-[#EAECF0] bg-white group-hover:bg-[#F2F4F7] text-[#344054]'
+                        ? 'text-rose-600'
+                        : 'text-[#101828] group-hover:bg-[#EAECF0]/70'
                     }`}
                   >
-                    <Heart className={`w-5 h-5 ${activeReel.likedByMe ? 'fill-current' : ''}`} />
+                    <Heart className={`w-6 h-6 ${activeReel.likedByMe ? 'fill-current' : ''}`} />
                   </span>
                   <span className="text-[11px] font-semibold text-[#344054]">{activeReel.likes}</span>
                 </button>
@@ -799,15 +828,16 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   type="button"
                   onClick={() => setCommentsOpen((v) => !v)}
                   className="flex flex-col items-center gap-1 cursor-pointer group"
+                  aria-label="Komentar"
                 >
                   <span
-                    className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors shadow-xs ${
+                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 ${
                       commentsOpen
-                        ? 'bg-[var(--brand-accent)] text-white'
-                        : 'border border-[#EAECF0] bg-white group-hover:bg-[#F2F4F7] text-[#344054]'
+                        ? 'text-[var(--brand-accent)]'
+                        : 'text-[#101828] group-hover:bg-[#EAECF0]/70'
                     }`}
                   >
-                    <MessageCircle className="w-5 h-5" />
+                    <MessageCircle className="w-6 h-6" />
                   </span>
                   <span className="text-[11px] font-semibold text-[#344054]">
                     {activeReel.commentsCount}
@@ -822,9 +852,10 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     showToast('Link Reels disalin!');
                   }}
                   className="flex flex-col items-center gap-1 cursor-pointer group"
+                  aria-label="Bagikan"
                 >
-                  <span className="w-11 h-11 rounded-full border border-[#EAECF0] bg-white group-hover:bg-[#F2F4F7] text-[#344054] flex items-center justify-center shadow-xs">
-                    <Share2 className="w-5 h-5" />
+                  <span className="w-10 h-10 rounded-full text-[#101828] group-hover:bg-[#EAECF0]/70 flex items-center justify-center transition-transform group-hover:scale-110">
+                    <Send className="w-6 h-6" />
                   </span>
                   <span className="text-[11px] font-semibold text-[#344054]">Bagikan</span>
                 </button>
@@ -833,7 +864,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDeleteReel(activeReel)}
-                    className="w-10 h-10 rounded-full border border-[#EAECF0] bg-white hover:bg-rose-600 text-[#667085] hover:text-white flex items-center justify-center shadow-xs cursor-pointer transition-colors"
+                    className="w-9 h-9 rounded-full hover:bg-rose-50 text-[#667085] hover:text-rose-600 flex items-center justify-center cursor-pointer transition-colors"
                     title="Hapus Reels"
                     aria-label="Hapus Reels"
                   >
@@ -845,7 +876,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   type="button"
                   disabled={activeIndex >= reels.length - 1}
                   onClick={() => setActiveIndex((i) => Math.min(reels.length - 1, i + 1))}
-                  className="w-10 h-10 rounded-full border border-[#EAECF0] bg-white hover:bg-[#F2F4F7] text-[#344054] disabled:opacity-35 flex items-center justify-center shadow-xs cursor-pointer"
+                  className="w-9 h-9 rounded-full hover:bg-[#EAECF0]/80 text-[#344054] disabled:opacity-30 flex items-center justify-center transition-colors cursor-pointer"
                   title="Reels berikutnya"
                   aria-label="Reels berikutnya"
                 >
