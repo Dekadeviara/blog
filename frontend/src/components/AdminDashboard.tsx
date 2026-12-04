@@ -386,6 +386,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [previewModerationId, setPreviewModerationId] = useState<string | null>(null);
   const [rejectingArticleId, setRejectingArticleId] = useState<string | null>(null);
   const [rejectNote, setRejectNote] = useState('');
+  const [confirmClearRejectedOpen, setConfirmClearRejectedOpen] = useState(false);
+  const [clearingRejected, setClearingRejected] = useState(false);
   const [subSearch, setSubSearch] = useState('');
 
   // Inline delete confirmation IDs
@@ -1389,6 +1391,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       onArticlesChanged();
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Gagal memproses moderasi');
+    }
+  };
+
+  const handleClearRejectedArticles = async () => {
+    const rejectedList = articles.filter((a) => a.status === 'rejected');
+    if (rejectedList.length === 0) {
+      setConfirmClearRejectedOpen(false);
+      return;
+    }
+    setClearingRejected(true);
+    try {
+      const results = await Promise.all(
+        rejectedList.map((a) =>
+          fetch(`/api/admin/articles/${a.id}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        )
+      );
+      const okCount = results.filter((r) => r.ok).length;
+      setConfirmClearRejectedOpen(false);
+      showToast(`${okCount} artikel ditolak berhasil dibersihkan.`);
+      await loadDashboardData();
+      onArticlesChanged();
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Gagal membersihkan artikel ditolak');
+    } finally {
+      setClearingRejected(false);
     }
   };
 
@@ -4017,81 +4047,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       </span>
                                     )}
                                   </p>
-                                  {rejectingArticleId === art.id && (
-                                    <div className="mt-2.5 p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
-                                      <div className="flex flex-wrap gap-1.5">
-                                        {REJECT_REASON_PRESETS.map((preset) => (
-                                          <button
-                                            key={preset}
-                                            type="button"
-                                            onClick={() => setRejectNote(preset)}
-                                            className="px-2 py-0.5 rounded-full bg-white border border-rose-200 hover:border-rose-400 text-[11px] font-medium text-rose-800 cursor-pointer"
-                                          >
-                                            {preset}
-                                          </button>
-                                        ))}
-                                      </div>
-                                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                                        <input
-                                          type="text"
-                                          value={rejectNote}
-                                          onChange={(e) => setRejectNote(e.target.value)}
-                                          placeholder="Tulis alasan penolakan artikel (wajib diisi)..."
-                                          className="flex-1 min-h-[36px] px-3 py-1.5 text-xs bg-white border border-rose-200 rounded-lg outline-none focus:border-rose-500"
-                                        />
-                                        <div className="flex items-center gap-1.5">
-                                          <button
-                                            type="button"
-                                            disabled={!rejectNote.trim()}
-                                            onClick={() =>
-                                              handleReviewArticle(art.id, 'rejected', rejectNote)
-                                            }
-                                            className="min-h-[36px] px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-                                          >
-                                            Konfirmasi Tolak
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setRejectingArticleId(null);
-                                              setRejectNote('');
-                                            }}
-                                            className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#344054] cursor-pointer"
-                                          >
-                                            Batal
-                                          </button>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  )}
                                 </div>
                               </div>
 
                               <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0 flex-wrap justify-end">
-                                {art.status && art.status !== 'published' && (
+                                {art.status && art.status !== 'published' && art.status !== 'rejected' && (
                                   <button
                                     type="button"
                                     onClick={() => handleReviewArticle(art.id, 'published', '')}
-                                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
-                                    title="Terbitkan ke blog"
+                                    className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer"
+                                    title={art.status === 'draft' ? 'Terbitkan ke blog' : 'Setujui & Tayangkan'}
+                                    aria-label={art.status === 'draft' ? 'Terbitkan ke blog' : 'Setujui & Tayangkan'}
                                   >
                                     <CheckCircle2 className="w-4 h-4" />
-                                    <span>{art.status === 'draft' ? 'Terbitkan' : 'Setujui'}</span>
                                   </button>
                                 )}
 
-                                {art.status === 'pending' && rejectingArticleId !== art.id && (
+                                {art.status === 'pending' && (
                                   <button
                                     type="button"
                                     onClick={() => {
                                       setRejectingArticleId(art.id);
                                       setRejectNote('');
                                     }}
-                                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer"
+                                    className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors cursor-pointer"
                                     title="Tolak artikel"
+                                    aria-label="Tolak artikel"
                                   >
                                     <XCircle className="w-4 h-4" />
-                                    <span>Tolak</span>
                                   </button>
                                 )}
 
@@ -4302,9 +4285,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <option value="oldest">Terlama</option>
                       </select>
                     </div>
-                    <span className="text-xs text-[#667085]">
-                      Kiriman artikel dari Pembaca otomatis masuk ke antrean ini sebelum tampil di publik.
-                    </span>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      {rejectedArticlesCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearRejectedOpen(true)}
+                          className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Bersihkan Ditolak ({rejectedArticlesCount})</span>
+                        </button>
+                      )}
+                      <span className="text-xs text-[#667085]">
+                        Kiriman artikel dari Pembaca otomatis masuk ke antrean ini sebelum tampil di publik.
+                      </span>
+                    </div>
                   </div>
 
                   {filteredModerationArticles.length === 0 ? (
@@ -4370,36 +4365,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setPreviewModerationId(isPreviewing ? null : art.id)}
-                                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
-                                  title="Baca isi artikel"
+                                  className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                                    isPreviewing
+                                      ? 'border-[#101828] bg-[#101828] text-white'
+                                      : 'border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-[#475467] hover:text-[#101828]'
+                                  }`}
+                                  title={isPreviewing ? 'Tutup isi artikel' : 'Baca isi artikel'}
+                                  aria-label={isPreviewing ? `Tutup isi ${art.title}` : `Baca isi ${art.title}`}
                                 >
-                                  <Eye className="w-3.5 h-3.5" />
-                                  <span>{isPreviewing ? 'Tutup Isi' : 'Baca Isi'}</span>
+                                  <Eye className="w-4 h-4" />
                                 </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => handleReviewArticle(art.id, 'published', '')}
-                                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
-                                  title="Setujui dan tayangkan ke blog"
-                                >
-                                  <CheckCircle2 className="w-4 h-4" />
-                                  <span>Setujui &amp; Tayangkan</span>
-                                </button>
+                                {art.status === 'pending' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleReviewArticle(art.id, 'published', '')}
+                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer"
+                                      title="Setujui & Tayangkan ke blog"
+                                      aria-label={`Setujui dan tayangkan ${art.title}`}
+                                    >
+                                      <CheckCircle2 className="w-4 h-4" />
+                                    </button>
 
-                                {art.status === 'pending' && rejectingArticleId !== art.id && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setRejectingArticleId(art.id);
-                                      setRejectNote('');
-                                    }}
-                                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer"
-                                    title="Tolak artikel"
-                                  >
-                                    <XCircle className="w-4 h-4" />
-                                    <span>Tolak</span>
-                                  </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setRejectingArticleId(art.id);
+                                        setRejectNote('');
+                                      }}
+                                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors cursor-pointer"
+                                      title="Tolak artikel (isi alasan)"
+                                      aria-label={`Tolak artikel ${art.title}`}
+                                    >
+                                      <XCircle className="w-4 h-4" />
+                                    </button>
+                                  </>
                                 )}
 
                                 <button
@@ -4423,52 +4424,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </button>
                               </div>
                             </div>
-
-                            {rejectingArticleId === art.id && (
-                              <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
-                                <div className="flex flex-wrap gap-1.5">
-                                  {REJECT_REASON_PRESETS.map((preset) => (
-                                    <button
-                                      key={preset}
-                                      type="button"
-                                      onClick={() => setRejectNote(preset)}
-                                      className="px-2 py-0.5 rounded-full bg-white border border-rose-200 hover:border-rose-400 text-[11px] font-medium text-rose-800 cursor-pointer"
-                                    >
-                                      {preset}
-                                    </button>
-                                  ))}
-                                </div>
-                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                                  <input
-                                    type="text"
-                                    value={rejectNote}
-                                    onChange={(e) => setRejectNote(e.target.value)}
-                                    placeholder="Tulis alasan penolakan untuk penulis (wajib diisi)..."
-                                    className="flex-1 min-h-[38px] px-3 py-1.5 text-xs bg-white border border-rose-200 rounded-lg outline-none focus:border-rose-500"
-                                  />
-                                  <div className="flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      disabled={!rejectNote.trim()}
-                                      onClick={() => handleReviewArticle(art.id, 'rejected', rejectNote)}
-                                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-                                    >
-                                      Konfirmasi Tolak
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setRejectingArticleId(null);
-                                        setRejectNote('');
-                                      }}
-                                      className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#D0D5DD] bg-white text-xs font-semibold text-[#344054] cursor-pointer"
-                                    >
-                                      Batal
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
 
                             {isPreviewing && (
                               <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-4 space-y-2 text-xs text-[#344054]">
@@ -5831,6 +5786,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             />
           );
         }
+        if (confirmClearRejectedOpen) {
+          return (
+            <DeleteConfirmModal
+              isOpen
+              title={`Bersihkan ${rejectedArticlesCount} Artikel Ditolak?`}
+              description={
+                <>
+                  Seluruh artikel berstatus <strong className="text-rose-700">Ditolak</strong> ({rejectedArticlesCount} artikel) akan dihapus permanen agar daftar moderasi kembali bersih.
+                </>
+              }
+              loading={clearingRejected}
+              onCancel={() => setConfirmClearRejectedOpen(false)}
+              onConfirm={handleClearRejectedArticles}
+            />
+          );
+        }
         if (confirmDeleteArticleId) {
           const target = articles.find((a) => a.id === confirmDeleteArticleId);
           if (!target) return null;
@@ -5903,6 +5874,91 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         initialToken={sponsorReportToken ?? undefined}
         onClose={() => setSponsorReportToken(null)}
       />
+
+      {rejectingArticleId && (() => {
+        const target = articles.find((a) => a.id === rejectingArticleId);
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#101828]/50 backdrop-blur-2xs">
+            <div className="w-full max-w-md rounded-2xl bg-white border border-[#EAECF0] shadow-xl p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#101828]">Alasan Penolakan Artikel</h3>
+                  {target && (
+                    <p className="text-xs text-[#667085] mt-0.5 truncate">
+                      {target.title}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRejectingArticleId(null);
+                    setRejectNote('');
+                  }}
+                  className="p-1.5 rounded-lg text-[#667085] hover:text-[#101828] hover:bg-[#F9FAFB] cursor-pointer"
+                  aria-label="Tutup modal penolakan"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold text-[#344054]">Pilih alasan cepat:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {REJECT_REASON_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setRejectNote(preset)}
+                      className={`px-2.5 py-1 rounded-full border text-[11px] font-medium cursor-pointer transition-colors ${
+                        rejectNote === preset
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'bg-rose-50/60 border-rose-200 hover:border-rose-400 text-rose-800'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#344054] mb-1">
+                  Catatan untuk Penulis (Wajib)
+                </label>
+                <textarea
+                  rows={3}
+                  value={rejectNote}
+                  onChange={(e) => setRejectNote(e.target.value)}
+                  placeholder="Tulis alasan penolakan agar penulis tahu bagian yang perlu diperbaiki..."
+                  className="w-full px-3 py-2 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-rose-500 resize-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#EAECF0]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRejectingArticleId(null);
+                    setRejectNote('');
+                  }}
+                  className="min-h-[40px] px-4 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={!rejectNote.trim()}
+                  onClick={() => handleReviewArticle(rejectingArticleId, 'rejected', rejectNote)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Konfirmasi Tolak
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
