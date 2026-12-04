@@ -781,8 +781,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               }`}
             >
               {!commentsOpen && (
-                <div className="hidden lg:flex flex-col justify-end self-end justify-self-end max-w-[280px] w-full pb-3 space-y-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="hidden lg:flex flex-col justify-end self-end justify-self-end max-w-[290px] w-full pb-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2.5 min-w-0">
                     <button
                       type="button"
                       onClick={() =>
@@ -798,22 +798,27 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                           'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
                         }
                         alt={activeReel.authorName}
-                        className="w-9 h-9 rounded-full object-cover border border-[#EAECF0] shrink-0"
+                        className="w-10 h-10 rounded-full object-cover ring-1 ring-[#EAECF0] shrink-0"
                       />
-                      <span className="text-sm font-bold text-[#101828] flex items-center gap-1 truncate group-hover:underline">
-                        <span className="truncate">{activeReel.authorName}</span>
-                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
-                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-[#101828] leading-tight tracking-[-0.01em] flex items-center gap-1 truncate group-hover:underline">
+                          <span className="truncate">{activeReel.authorName}</span>
+                          <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
+                        </div>
+                        <div className="text-[11px] font-medium text-[#667085] leading-tight mt-0.5 truncate">
+                          {activeReel.category || 'Umum'}
+                        </div>
+                      </div>
                     </button>
 
                     {currentUser?.id !== activeReel.authorId && (
                       <button
                         type="button"
                         onClick={() => handleToggleFollow(activeReel)}
-                        className={`text-xs font-bold cursor-pointer transition-colors shrink-0 ${
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors shrink-0 ${
                           activeReel.isFollowing
-                            ? 'text-[#667085] hover:text-[#101828]'
-                            : 'text-[var(--brand-accent)] hover:opacity-80'
+                            ? 'bg-[#F2F4F7] text-[#475467] hover:bg-[#EAECF0]'
+                            : 'bg-[var(--brand-accent)]/10 text-[var(--brand-accent)] hover:bg-[var(--brand-accent)] hover:text-white'
                         }`}
                       >
                         {activeReel.isFollowing ? 'Mengikuti' : 'Ikuti'}
@@ -821,12 +826,12 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     )}
                   </div>
 
-                  <div className="space-y-1">
-                    <h2 className="text-sm font-bold text-[#101828] leading-snug">
+                  <div className="space-y-1.5">
+                    <h2 className="text-[15px] font-bold text-[#101828] leading-snug tracking-[-0.015em]">
                       {activeReel.title}
                     </h2>
                     {activeReel.caption && (
-                      <p className="text-xs text-[#344054] leading-relaxed line-clamp-4 whitespace-pre-line">
+                      <p className="text-[13px] text-[#475467] leading-[1.55] line-clamp-4 whitespace-pre-line">
                         {activeReel.caption}
                       </p>
                     )}
@@ -834,7 +839,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                       <button
                         type="button"
                         onClick={() => onNavigate(`/${activeReel.articleSlug}/`)}
-                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
                       >
                         <span>Baca Artikel Terkait</span>
                         <ExternalLink className="w-3 h-3" />
@@ -915,7 +920,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   >
                     <Heart className={`w-6 h-6 ${activeReel.likedByMe ? 'fill-current' : ''}`} />
                   </span>
-                  <span className="text-[11px] font-semibold text-[#344054]">{activeReel.likes}</span>
+                  <span className="text-[11px] font-semibold text-[#344054] tabular-nums">{activeReel.likes}</span>
                 </button>
 
                 <button
@@ -933,7 +938,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   >
                     <MessageCircle className="w-6 h-6" />
                   </span>
-                  <span className="text-[11px] font-semibold text-[#344054]">
+                  <span className="text-[11px] font-semibold text-[#344054] tabular-nums">
                     {activeReel.commentsCount}
                   </span>
                 </button>
@@ -1003,8 +1008,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
               {/* Mobile/Tablet Creator + Caption below video when comments closed */}
               {!commentsOpen && (
-                <div className="lg:hidden w-full max-w-[340px] sm:max-w-[380px] px-1 space-y-1.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="lg:hidden w-full max-w-[340px] sm:max-w-[380px] px-1 pt-1 space-y-2">
+                  <div className="flex items-center justify-between gap-2.5 min-w-0">
                     <button
                       type="button"
                       onClick={() =>
@@ -1012,7 +1017,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                           `/u/${encodeURIComponent(activeReel.authorUsername || activeReel.authorId)}`
                         )
                       }
-                      className="flex items-center gap-2 min-w-0 text-left cursor-pointer group"
+                      className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
                     >
                       <img
                         src={
@@ -1020,33 +1025,38 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                           'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop'
                         }
                         alt={activeReel.authorName}
-                        className="w-8 h-8 rounded-full object-cover border border-[#EAECF0] shrink-0"
+                        className="w-9 h-9 rounded-full object-cover ring-1 ring-[#EAECF0] shrink-0"
                       />
-                      <span className="text-xs font-bold text-[#101828] flex items-center gap-1 truncate group-hover:underline">
-                        <span className="truncate">{activeReel.authorName}</span>
-                        <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
-                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-[#101828] leading-tight tracking-[-0.01em] flex items-center gap-1 truncate group-hover:underline">
+                          <span className="truncate">{activeReel.authorName}</span>
+                          <VerifiedAuthorBadge verified={activeReel.authorVerified} size="sm" tooltipAlign="left" />
+                        </div>
+                        <div className="text-[11px] font-medium text-[#667085] leading-tight mt-0.5 truncate">
+                          {activeReel.category || 'Umum'}
+                        </div>
+                      </div>
                     </button>
 
                     {currentUser?.id !== activeReel.authorId && (
                       <button
                         type="button"
                         onClick={() => handleToggleFollow(activeReel)}
-                        className={`text-xs font-bold cursor-pointer transition-colors shrink-0 ${
+                        className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors shrink-0 ${
                           activeReel.isFollowing
-                            ? 'text-[#667085] hover:text-[#101828]'
-                            : 'text-[var(--brand-accent)] hover:opacity-80'
+                            ? 'bg-[#F2F4F7] text-[#475467] hover:bg-[#EAECF0]'
+                            : 'bg-[var(--brand-accent)]/10 text-[var(--brand-accent)] hover:bg-[var(--brand-accent)] hover:text-white'
                         }`}
                       >
                         {activeReel.isFollowing ? 'Mengikuti' : 'Ikuti'}
                       </button>
                     )}
                   </div>
-                  <div className="text-xs font-bold text-[#101828] leading-snug">
+                  <div className="text-[15px] font-bold text-[#101828] leading-snug tracking-[-0.015em]">
                     {activeReel.title}
                   </div>
                   {activeReel.caption && (
-                    <p className="text-xs text-[#344054] leading-relaxed line-clamp-3 whitespace-pre-line">
+                    <p className="text-[13px] text-[#475467] leading-[1.55] line-clamp-3 whitespace-pre-line">
                       {activeReel.caption}
                     </p>
                   )}
