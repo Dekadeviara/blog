@@ -8,6 +8,7 @@ import {
   FolderOpen,
   Heart,
   Home,
+  LayoutDashboard,
   MessageCircle,
   Plus,
   Search,
@@ -482,6 +483,19 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               <span className={railLabelClass}>Reels</span>
             </button>
 
+            <button
+              type="button"
+              onClick={handleShareActive}
+              title="Bagikan"
+              aria-label="Bagikan Reels"
+              className={railBtnClass(false)}
+            >
+              <span className="w-7 h-7 flex items-center justify-center shrink-0">
+                <Send className="w-5 h-5" />
+              </span>
+              <span className={railLabelClass}>Bagikan</span>
+            </button>
+
             <div className="relative">
               <button
                 type="button"
@@ -584,19 +598,6 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
             <button
               type="button"
-              onClick={handleShareActive}
-              title="Bagikan"
-              aria-label="Bagikan Reels"
-              className={railBtnClass(false)}
-            >
-              <span className="w-7 h-7 flex items-center justify-center shrink-0">
-                <Send className="w-5 h-5" />
-              </span>
-              <span className={railLabelClass}>Bagikan</span>
-            </button>
-
-            <button
-              type="button"
               onClick={openCreateModal}
               title="Buat Reels"
               aria-label="Buat Reels"
@@ -613,6 +614,20 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         </div>
 
         <div className="flex flex-col gap-1 w-full">
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => onNavigate('/dashboard')}
+              title="Dashboard"
+              aria-label="Dashboard"
+              className={railBtnClass(false)}
+            >
+              <span className="w-7 h-7 flex items-center justify-center shrink-0">
+                <LayoutDashboard className="w-5 h-5" />
+              </span>
+              <span className={railLabelClass}>Dashboard</span>
+            </button>
+          )}
           {currentUser ? (
             <button
               type="button"
