@@ -9,13 +9,13 @@ import {
   isDefaultBrandFaviconURL,
   resolveBrandFaviconURL,
 } from './context/SiteCMSContext';
-import { Navbar } from './components/Navbar';
-import { CategoryFilter, type ArticleSortOption } from './components/CategoryFilter';
-import { ArticleCard } from './components/ArticleCard';
-import { HeroBannerSlider } from './components/HeroBannerSlider';
-import { LandingCategoryShowcase } from './components/LandingCategoryShowcase';
-import { LandingLatestNewsGrid } from './components/LandingLatestNewsGrid';
-import { LandingReelsShelf } from './components/LandingReelsShelf';
+import { Navbar } from './components/layout/Navbar';
+import { CategoryFilter, type ArticleSortOption } from './components/landing/CategoryFilter';
+import { ArticleCard } from './components/articles/ArticleCard';
+import { HeroBannerSlider } from './components/landing/HeroBannerSlider';
+import { LandingCategoryShowcase } from './components/landing/LandingCategoryShowcase';
+import { LandingLatestNewsGrid } from './components/landing/LandingLatestNewsGrid';
+import { LandingReelsShelf } from './components/landing/LandingReelsShelf';
 import {
   LandingPopupAd,
   ArticleFloatingAd,
@@ -23,16 +23,16 @@ import {
   DesktopFloatingAd,
   BottomStickyAd,
   pickAdForSlot,
-} from './components/AdSlots';
-import { CampaignAdSlot } from './components/CampaignAdSlot';
-import { Footer } from './components/Footer';
+} from './components/ads/AdSlots';
+import { CampaignAdSlot } from './components/ads/CampaignAdSlot';
+import { Footer } from './components/layout/Footer';
 import { INFO_PAGES } from './data/infoPages';
-import { ReadingQuotaBadge } from './components/ReadingQuotaBadge';
+import { ReadingQuotaBadge } from './components/monetization/ReadingQuotaBadge';
 import { syncInterestsFromServer } from './utils/interestTracker';
 import {
   ShortcutPromptBanner,
   shouldSuppressShortcutPrompt,
-} from './components/ShortcutPromptBanner';
+} from './components/layout/ShortcutPromptBanner';
 import { useReadingQuota } from './hooks/useReadingQuota';
 import { getOrCreateVisitorId } from './utils/visitorId';
 import { COOKIE_SESSION_MARKER } from './utils/authSession';
@@ -42,23 +42,23 @@ import {
   type PublicBootstrapPayload,
 } from './utils/bootstrap';
 
-const ArticleDetail = lazy(() => import('./components/ArticleDetail').then((m) => ({ default: m.ArticleDetail })));
-const LoginPage = lazy(() => import('./components/LoginPage').then((m) => ({ default: m.LoginPage })));
-const RegisterPage = lazy(() => import('./components/RegisterPage').then((m) => ({ default: m.RegisterPage })));
-const AdminDashboard = lazy(() => import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
-const ReaderDashboard = lazy(() => import('./components/ReaderDashboard').then((m) => ({ default: m.ReaderDashboard })));
-const ArticleEditor = lazy(() => import('./components/ArticleEditor').then((m) => ({ default: m.ArticleEditor })));
-const InfoPage = lazy(() => import('./components/InfoPage').then((m) => ({ default: m.InfoPage })));
-const ProfilePage = lazy(() => import('./components/ProfilePage').then((m) => ({ default: m.ProfilePage })));
-const PublicProfilePage = lazy(() => import('./components/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage })));
-const ReelsPage = lazy(() => import('./components/ReelsPage').then((m) => ({ default: m.ReelsPage })));
-const InteractiveSitemapPage = lazy(() => import('./components/InteractiveSitemapPage').then((m) => ({ default: m.InteractiveSitemapPage })));
-const AdminSettingsModal = lazy(() => import('./components/AdminSettingsModal').then((m) => ({ default: m.AdminSettingsModal })));
-const ApplyAdModal = lazy(() => import('./components/ApplyAdModal').then((m) => ({ default: m.ApplyAdModal })));
-const AdReportModal = lazy(() => import('./components/AdReportModal').then((m) => ({ default: m.AdReportModal })));
-const AdminAdManagerModal = lazy(() => import('./components/AdminAdManagerModal').then((m) => ({ default: m.AdminAdManagerModal })));
-const SetPasswordModal = lazy(() => import('./components/SetPasswordModal').then((m) => ({ default: m.SetPasswordModal })));
-const UpgradePremiumModal = lazy(() => import('./components/UpgradePremiumModal').then((m) => ({ default: m.UpgradePremiumModal })));
+const ArticleDetail = lazy(() => import('./components/articles/ArticleDetail').then((m) => ({ default: m.ArticleDetail })));
+const LoginPage = lazy(() => import('./components/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./components/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const ReaderDashboard = lazy(() => import('./components/profile/ReaderDashboard').then((m) => ({ default: m.ReaderDashboard })));
+const ArticleEditor = lazy(() => import('./components/articles/ArticleEditor').then((m) => ({ default: m.ArticleEditor })));
+const InfoPage = lazy(() => import('./components/layout/InfoPage').then((m) => ({ default: m.InfoPage })));
+const ProfilePage = lazy(() => import('./components/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const PublicProfilePage = lazy(() => import('./components/profile/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage })));
+const ReelsPage = lazy(() => import('./components/reels/ReelsPage').then((m) => ({ default: m.ReelsPage })));
+const InteractiveSitemapPage = lazy(() => import('./components/layout/InteractiveSitemapPage').then((m) => ({ default: m.InteractiveSitemapPage })));
+const AdminSettingsModal = lazy(() => import('./components/admin/AdminSettingsModal').then((m) => ({ default: m.AdminSettingsModal })));
+const ApplyAdModal = lazy(() => import('./components/ads/ApplyAdModal').then((m) => ({ default: m.ApplyAdModal })));
+const AdReportModal = lazy(() => import('./components/ads/AdReportModal').then((m) => ({ default: m.AdReportModal })));
+const AdminAdManagerModal = lazy(() => import('./components/admin/AdminAdManagerModal').then((m) => ({ default: m.AdminAdManagerModal })));
+const SetPasswordModal = lazy(() => import('./components/auth/SetPasswordModal').then((m) => ({ default: m.SetPasswordModal })));
+const UpgradePremiumModal = lazy(() => import('./components/monetization/UpgradePremiumModal').then((m) => ({ default: m.UpgradePremiumModal })));
 
 const RouteFallback: React.FC = () => (
   <div className="min-h-[45vh] flex items-center justify-center text-sm font-medium text-[#475467]">

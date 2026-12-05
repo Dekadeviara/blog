@@ -9,6 +9,7 @@ TESTING_PLAN.md
 
 # Runtime data & user uploads
 backend/data/
+backend/internal/app/data/reels.json
 
 # Binaries & build outputs
 *.exe
