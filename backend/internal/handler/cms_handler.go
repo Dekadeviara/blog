@@ -133,11 +133,12 @@ func writeCachedBrandBinary(w http.ResponseWriter, r *http.Request, mime string,
 	w.Header().Set("Content-Type", mime)
 	if strings.TrimSpace(r.URL.Query().Get("v")) != "" {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		w.Header().Set("CDN-Cache-Control", "public, max-age=31536000, immutable")
-		w.Header().Set("Vercel-CDN-Cache-Control", "public, max-age=31536000, immutable")
+		w.Header().Set("CDN-Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable")
+		w.Header().Set("Vercel-CDN-Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "public, max-age=300, must-revalidate")
-		w.Header().Set("CDN-Cache-Control", "public, max-age=300")
+		w.Header().Set("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600")
+		w.Header().Set("Vercel-CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=600")
 	}
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)

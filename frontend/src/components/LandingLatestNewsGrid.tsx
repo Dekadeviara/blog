@@ -38,7 +38,7 @@ export const LandingLatestNewsGrid: React.FC<LandingLatestNewsGridProps> = ({
   return (
     <section
       aria-labelledby="landing-latest-news-heading"
-      className="w-full bg-[#FFFFFF] text-[#101828] border-t border-[#EAECF0] py-10 sm:py-12"
+      className="cv-auto w-full bg-[#FFFFFF] text-[#101828] border-t border-[#EAECF0] py-10 sm:py-12"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-4 mb-6 sm:mb-7">

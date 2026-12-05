@@ -192,7 +192,7 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
           <React.Fragment key={section.key}>
             <section
               aria-labelledby={`cat-heading-${section.key}`}
-              className={idx > 0 ? 'pt-8 sm:pt-10 border-t border-[#EAECF0]' : ''}
+              className={idx > 0 ? 'cv-auto pt-8 sm:pt-10 border-t border-[#EAECF0]' : ''}
             >
               {/* Section Heading: square accent marker + category name */}
               <div className="flex items-center justify-between gap-4 mb-5 sm:mb-6">

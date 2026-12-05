@@ -72,7 +72,7 @@ export const Footer: React.FC<FooterProps> = ({
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-[#F9FAFB] border-t border-[#EAECF0] pt-12 sm:pt-16 pb-10 sm:pb-12 mt-12 sm:mt-20">
+    <footer className="cv-auto bg-[#F9FAFB] border-t border-[#EAECF0] pt-12 sm:pt-16 pb-10 sm:pb-12 mt-12 sm:mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Links: Brand + Kanal + Jelajahi + Perusahaan + Kebijakan */}
         <div className="pb-10 sm:pb-12 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-x-6 gap-y-8 sm:gap-10">

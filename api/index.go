@@ -16,7 +16,7 @@ func initHandler() {
 	apiHandler = server.NewHandler(false)
 }
 
-// Handler is the Vercel serverless entrypoint for /api/* requests (perf-v21).
+// Handler is the Vercel serverless entrypoint for /api/* requests (perf-v22).
 func Handler(w http.ResponseWriter, r *http.Request) {
 	once.Do(initHandler)
 	apiHandler.ServeHTTP(w, r)

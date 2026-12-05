@@ -22,7 +22,14 @@ export interface PublicBootstrapPayload {
 declare global {
   interface Window {
     __adtBootstrapPromise?: Promise<PublicBootstrapPayload | null>;
+    __adtBootstrapData?: PublicBootstrapPayload | null;
   }
+}
+
+export function getSyncBootstrapData(): PublicBootstrapPayload | null {
+  if (typeof window === 'undefined') return null;
+  const d = window.__adtBootstrapData;
+  return d && (d as { success?: boolean }).success ? d : null;
 }
 
 let cachedPromise: Promise<PublicBootstrapPayload | null> | null = null;
@@ -51,7 +58,13 @@ export function startBootstrapPrefetch(): Promise<PublicBootstrapPayload | null>
   const endpoint = hasStoredUserSession() ? '/api/bootstrap?auth=1' : '/api/bootstrap';
   cachedPromise = fetch(endpoint, { credentials: 'same-origin' })
     .then((res) => (res.ok ? res.json() : null))
-    .then((json) => (json && json.success ? (json as PublicBootstrapPayload) : null))
+    .then((json) => {
+      if (json && json.success) {
+        window.__adtBootstrapData = json as PublicBootstrapPayload;
+        return json as PublicBootstrapPayload;
+      }
+      return null;
+    })
     .catch(() => null);
 
   return cachedPromise;

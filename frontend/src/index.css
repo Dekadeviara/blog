@@ -34,6 +34,17 @@
   display: none;
 }
 
+/* Defer off-screen layout/paint & font-swap reflow on long landing feeds */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
+
+.cv-auto-sm {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
 /* Smooth shimmer skeleton loading */
 @keyframes skeleton-shimmer {
   0% {

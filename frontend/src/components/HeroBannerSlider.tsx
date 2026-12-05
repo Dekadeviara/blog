@@ -35,6 +35,7 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [adjacentReady, setAdjacentReady] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   const maxSlides = Math.min(15, Math.max(1, settings.maxSlides || 5));
@@ -107,13 +108,21 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
     }
   }, [activeIndex, totalSlides]);
 
+  useEffect(() => {
+    if (adjacentReady || totalSlides <= 1) return;
+    const timer = window.setTimeout(() => setAdjacentReady(true), 5200);
+    return () => window.clearTimeout(timer);
+  }, [adjacentReady, totalSlides]);
+
   const goToPrev = () => {
     if (totalSlides <= 1) return;
+    setAdjacentReady(true);
     setActiveIndex((prev) => (prev - 1 + totalSlides) % totalSlides);
   };
 
   const goToNext = () => {
     if (totalSlides <= 1) return;
+    setAdjacentReady(true);
     setActiveIndex((prev) => (prev + 1) % totalSlides);
   };
 
@@ -128,6 +137,7 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
   }, [isPaused, totalSlides]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    setAdjacentReady(true);
     touchStartX.current = e.touches[0].clientX;
   };
 
@@ -162,7 +172,10 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
   return (
     <section
       aria-label="Sorotan artikel terbaru per kategori"
-      onMouseEnter={() => setIsPaused(true)}
+      onMouseEnter={() => {
+        setAdjacentReady(true);
+        setIsPaused(true);
+      }}
       onMouseLeave={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -170,7 +183,9 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
     >
       {/* Sliding Banner Track (1 latest article per category, up to 5 categories) */}
       <div
-        className="flex transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform"
+        className={`flex transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          adjacentReady ? 'will-change-transform' : ''
+        }`}
         style={{ transform: `translateX(-${safeIndex * 100}%)` }}
       >
         {slides.map((slide, idx) => {
@@ -185,8 +200,9 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
           const isPrimarySlide = idx === 0;
           const shouldRenderImg =
             idx === safeIndex ||
-            idx === (safeIndex + 1) % totalSlides ||
-            idx === (safeIndex - 1 + totalSlides) % totalSlides;
+            (adjacentReady &&
+              (idx === (safeIndex + 1) % totalSlides ||
+                idx === (safeIndex - 1 + totalSlides) % totalSlides));
 
           return (
             <div
@@ -228,7 +244,7 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
                   >
                     <span>{slide.category}</span>
                   </button>
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-xs border border-white/20 text-[11px] font-semibold text-white">
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-black/45 border border-white/20 text-[11px] font-semibold text-white">
                     {selectionMode === 'manual'
                       ? 'Pilihan Editor'
                       : sortBy === 'most_viewed'
@@ -286,7 +302,7 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
       </div>
 
       {/* Bottom Slider Controls pinned cleanly near bottom */}
-      <div className="absolute inset-x-0 bottom-0 z-20 px-4 py-2.5 sm:px-10 sm:py-3.5 lg:px-12 border-t border-white/15 bg-[#0C111D]/35 backdrop-blur-xs flex items-center justify-between gap-4">
+      <div className="absolute inset-x-0 bottom-0 z-20 px-4 py-2.5 sm:px-10 sm:py-3.5 lg:px-12 border-t border-white/15 bg-[#0C111D]/75 flex items-center justify-between gap-4">
         <div className="flex items-center gap-1 min-w-0" role="group" aria-label="Pilih banner kategori">
           {slides.map((slide, idx) => {
             const isActive = idx === safeIndex;
@@ -296,7 +312,10 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
                 type="button"
                 aria-pressed={isActive}
                 aria-label={`Banner ${idx + 1}: ${slide.category}`}
-                onClick={() => setActiveIndex(idx)}
+                onClick={() => {
+                  setAdjacentReady(true);
+                  setActiveIndex(idx);
+                }}
                 className="min-w-[24px] min-h-[24px] px-0.5 cursor-pointer flex items-center justify-center shrink-0"
               >
                 <span

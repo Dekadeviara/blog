@@ -51,9 +51,10 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
   const requestedPreviewIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (sectionInView) return;
+    if (sectionInView || loading) return;
     const el = sectionRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
       setSectionInView(true);
       return;
     }
@@ -64,11 +65,11 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
           obs.disconnect();
         }
       },
-      { rootMargin: '250px' }
+      { threshold: 0.05, rootMargin: '80px' }
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [sectionInView, reels.length]);
+  }, [sectionInView, loading, reels.length]);
 
   useEffect(() => {
     if (initialReels === null) {
@@ -160,7 +161,7 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
     <section
       ref={sectionRef}
       aria-labelledby="landing-reels-heading"
-      className="w-full bg-[#FFFFFF] text-[#101828] border-t border-[#EAECF0] py-10 sm:py-12"
+      className="cv-auto-sm w-full bg-[#FFFFFF] text-[#101828] border-t border-[#EAECF0] py-10 sm:py-12"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header: matches LandingCategoryShowcase section style */}

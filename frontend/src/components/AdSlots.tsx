@@ -221,9 +221,29 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
         trackAdEvent(ad.id, 'impression', placement, articleSlug);
       }
     };
-    if (isPopupMode) {
-      const delayTimer = window.setTimeout(showAd, 3800);
-      return () => window.clearTimeout(delayTimer);
+    if (isPopupMode || placement.startsWith('landing_')) {
+      let fired = false;
+      const cleanup = () => {
+        window.clearTimeout(delayTimer);
+        window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('pointerdown', onInteract);
+        window.removeEventListener('keydown', onInteract);
+      };
+      const triggerPopup = () => {
+        if (fired) return;
+        fired = true;
+        cleanup();
+        showAd();
+      };
+      const onScroll = () => {
+        if (window.scrollY > 40) triggerPopup();
+      };
+      const onInteract = () => triggerPopup();
+      const delayTimer = window.setTimeout(triggerPopup, 7500);
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('pointerdown', onInteract, { passive: true, once: true });
+      window.addEventListener('keydown', onInteract, { passive: true, once: true });
+      return cleanup;
     }
     showAd();
   }, [ad?.id, ad?.frequency, placement, articleSlug, recheckTick, isPopupMode]);

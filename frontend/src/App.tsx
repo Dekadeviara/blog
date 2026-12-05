@@ -36,7 +36,11 @@ import {
 import { useReadingQuota } from './hooks/useReadingQuota';
 import { getOrCreateVisitorId } from './utils/visitorId';
 import { COOKIE_SESSION_MARKER } from './utils/authSession';
-import { consumeBootstrapPrefetch, type PublicBootstrapPayload } from './utils/bootstrap';
+import {
+  consumeBootstrapPrefetch,
+  getSyncBootstrapData,
+  type PublicBootstrapPayload,
+} from './utils/bootstrap';
 
 const ArticleDetail = lazy(() => import('./components/ArticleDetail').then((m) => ({ default: m.ArticleDetail })));
 const LoginPage = lazy(() => import('./components/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -88,7 +92,18 @@ function readInitialSiteCMS(): SiteCMSConfig {
 }
 
 export default function App() {
-  const [siteCMS, setSiteCMS] = useState<SiteCMSConfig>(readInitialSiteCMS);
+  const [initialSyncBoot] = useState<PublicBootstrapPayload | null>(() => {
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname;
+      if (p.startsWith('/admin') || p.startsWith('/super-admin')) {
+        return null;
+      }
+    }
+    return getSyncBootstrapData();
+  });
+  const [siteCMS, setSiteCMS] = useState<SiteCMSConfig>(
+    () => initialSyncBoot?.cms || readInitialSiteCMS()
+  );
   const [bootstrapData, setBootstrapData] = useState<PublicBootstrapPayload | false | null>(() => {
     if (typeof window !== 'undefined') {
       const p = window.location.pathname;
@@ -96,7 +111,7 @@ export default function App() {
         return false;
       }
     }
-    return null;
+    return initialSyncBoot;
   });
   const [previewRoute, setPreviewRoute] = useState<string | null>(null);
   const isCmsPreview =
@@ -129,6 +144,10 @@ export default function App() {
   }, [saveAndSetCMS]);
 
   useEffect(() => {
+    if (initialSyncBoot) {
+      if (initialSyncBoot.cms) saveAndSetCMS(initialSyncBoot.cms);
+      return;
+    }
     let active = true;
     void (async () => {
       const boot = await consumeBootstrapPrefetch();
@@ -145,7 +164,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [fetchSiteCMS, saveAndSetCMS]);
+  }, [fetchSiteCMS, initialSyncBoot, saveAndSetCMS]);
 
   useEffect(() => {
     if (!isCmsPreview) return;
@@ -254,9 +273,17 @@ function AppContent({
       return '';
     }
   });
-  const [articles, setArticles] = useState<Article[]>([]);
-  const [bannerArticles, setBannerArticles] = useState<Article[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const syncBoot = bootstrapData && typeof bootstrapData === 'object' ? bootstrapData : null;
+  const wasSyncBootRef = useRef(Boolean(syncBoot));
+  const [articles, setArticles] = useState<Article[]>(() =>
+    Array.isArray(syncBoot?.articles) ? syncBoot.articles : []
+  );
+  const [bannerArticles, setBannerArticles] = useState<Article[]>(() =>
+    Array.isArray(syncBoot?.articles) ? syncBoot.articles : []
+  );
+  const [categories, setCategories] = useState<Category[]>(() =>
+    Array.isArray(syncBoot?.categories) ? syncBoot.categories : []
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>('View all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [, setSelectedArticleSlug] = useState<string | null>(null);
@@ -278,11 +305,13 @@ function AppContent({
   const [popularActive, setPopularActive] = useState(false);
   const [articleSortBy, setArticleSortBy] = useState<ArticleSortOption>('latest');
   const [currentPage, setCurrentPage] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !syncBoot);
   const [writeTab, setWriteTab] = useState<'compose' | 'history'>('compose');
   const [pendingSubmittedArticle, setPendingSubmittedArticle] = useState<Article | null>(null);
   const [myArticles, setMyArticles] = useState<Article[]>([]);
-  const [activeAds, setActiveAds] = useState<AdBanner[]>([]);
+  const [activeAds, setActiveAds] = useState<AdBanner[]>(() =>
+    Array.isArray(syncBoot?.ads) ? syncBoot.ads : []
+  );
   const [paywallModalOpen, setPaywallModalOpen] = useState(false);
   const [applyAdOpen, setApplyAdOpen] = useState(false);
   const [adminAdManagerOpen, setAdminAdManagerOpen] = useState(false);
@@ -313,14 +342,21 @@ function AppContent({
     isQuotaExceededForSlug,
     recordArticleRead,
   } = useReadingQuota(Boolean(currentUser), bootstrapData !== false);
-  const [bootstrapReels, setBootstrapReels] = useState<Reel[] | null>(null);
-  const [bootstrapHasActiveCampaigns, setBootstrapHasActiveCampaigns] = useState<boolean | null>(null);
-  const [heroSettings, setHeroSettings] = useState<HeroBannerSettings>({
-    maxSlides: 5,
-    sortBy: 'latest',
-    selectionMode: 'auto_category',
-    selectedSlugs: [],
-  });
+  const [bootstrapReels, setBootstrapReels] = useState<Reel[] | null>(() =>
+    Array.isArray(syncBoot?.reels) ? syncBoot.reels : null
+  );
+  const [bootstrapHasActiveCampaigns, setBootstrapHasActiveCampaigns] = useState<boolean | null>(() =>
+    typeof syncBoot?.hasActiveCampaigns === 'boolean' ? syncBoot.hasActiveCampaigns : null
+  );
+  const [heroSettings, setHeroSettings] = useState<HeroBannerSettings>(
+    () =>
+      syncBoot?.heroSettings || {
+        maxSlides: 5,
+        sortBy: 'latest',
+        selectionMode: 'auto_category',
+        selectedSlugs: [],
+      }
+  );
 
   const fetchHeroSettings = useCallback(async () => {
     try {
@@ -669,6 +705,14 @@ function AppContent({
     const bootList = Array.isArray(bootstrapData.articles) ? bootstrapData.articles : [];
     const baseKey = `||${authToken ? currentUser?.id || 'auth' : 'guest'}`;
     articlesListCacheRef.current.set(baseKey, { items: bootList, cachedAt: Date.now() });
+    if (Array.isArray(bootstrapData.ads)) {
+      lastAdsFetchAtRef.current = Date.now();
+    }
+    applyPaywallSettings(bootstrapData.paywall ?? null);
+    if (wasSyncBootRef.current) {
+      wasSyncBootRef.current = false;
+      return;
+    }
     setArticles(bootList);
     setBannerArticles(bootList);
     setCategories(Array.isArray(bootstrapData.categories) ? bootstrapData.categories : []);
@@ -677,9 +721,7 @@ function AppContent({
     }
     if (Array.isArray(bootstrapData.ads)) {
       setActiveAds(bootstrapData.ads);
-      lastAdsFetchAtRef.current = Date.now();
     }
-    applyPaywallSettings(bootstrapData.paywall ?? null);
     setBootstrapHasActiveCampaigns(
       typeof bootstrapData.hasActiveCampaigns === 'boolean' ? bootstrapData.hasActiveCampaigns : null
     );
@@ -1090,6 +1132,8 @@ function AppContent({
     articleSortBy === 'latest' &&
     (selectedCategory.toLowerCase() === 'view all' || selectedCategory.toLowerCase() === 'semua');
 
+  const shouldSkipEmptyCampaigns = bootstrapData === null || bootstrapHasActiveCampaigns === false;
+
   const renderLandingLeaderboardSlot = (
     placement: 'landing_below_categories' | 'landing_after_categories',
     className: string
@@ -1099,7 +1143,7 @@ function AppContent({
       {currentUser?.subscriptionTier !== 'premium' && (
         <CampaignAdSlot
           placementKey={placement}
-          skipIfEmpty={bootstrapHasActiveCampaigns === false}
+          skipIfEmpty={shouldSkipEmptyCampaigns}
           className={className}
         />
       )}
@@ -1786,7 +1830,7 @@ function AppContent({
                 {currentUser?.subscriptionTier !== 'premium' && (
                   <CampaignAdSlot
                     placementKey="landing_below_hero"
-                    skipIfEmpty={bootstrapHasActiveCampaigns === false}
+                    skipIfEmpty={shouldSkipEmptyCampaigns}
                     className="hidden md:flex mb-8"
                   />
                 )}
@@ -1811,7 +1855,7 @@ function AppContent({
                       {currentUser?.subscriptionTier !== 'premium' && (
                         <CampaignAdSlot
                           placementKey="landing_mobile_feed"
-                          skipIfEmpty={bootstrapHasActiveCampaigns === false}
+                          skipIfEmpty={shouldSkipEmptyCampaigns}
                           className="md:hidden my-2"
                         />
                       )}
@@ -1856,7 +1900,7 @@ function AppContent({
                 {currentUser?.subscriptionTier !== 'premium' && (
                   <CampaignAdSlot
                     placementKey="landing_below_hero"
-                    skipIfEmpty={bootstrapHasActiveCampaigns === false}
+                    skipIfEmpty={shouldSkipEmptyCampaigns}
                     className="hidden md:flex mb-8"
                   />
                 )}
@@ -1878,7 +1922,7 @@ function AppContent({
                 {currentUser?.subscriptionTier !== 'premium' && paginatedArticles.length > 2 && (
                   <CampaignAdSlot
                     placementKey="landing_mobile_feed"
-                    skipIfEmpty={bootstrapHasActiveCampaigns === false}
+                    skipIfEmpty={shouldSkipEmptyCampaigns}
                     className="md:hidden mb-8"
                   />
                 )}
