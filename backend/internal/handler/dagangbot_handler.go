@@ -138,6 +138,10 @@ func (h *APIHandler) AdminGetDagangBotIntegration(w http.ResponseWriter, r *http
 	cfgCopy := *cfg
 	if !strings.EqualFold(caller.Role, "super_admin") {
 		cfgCopy.DagangBotAPIKey = maskSecretValue(cfgCopy.DagangBotAPIKey)
+		cfgCopy.DagangBotAllInOneKey = maskSecretValue(cfgCopy.DagangBotAllInOneKey)
+		cfgCopy.OpenAIAPIKey = maskSecretValue(cfgCopy.OpenAIAPIKey)
+		cfgCopy.ClaudeAPIKey = maskSecretValue(cfgCopy.ClaudeAPIKey)
+		cfgCopy.DeepSeekAPIKey = maskSecretValue(cfgCopy.DeepSeekAPIKey)
 		cfgCopy.BlogAPIToken = maskSecretValue(cfgCopy.BlogAPIToken)
 	}
 	logs, err := h.store.ListDagangBotLogs(30)
@@ -183,6 +187,29 @@ func (h *APIHandler) AdminGetDagangBotIntegration(w http.ResponseWriter, r *http
 		}
 	}
 
+	type siteMediaSummary struct {
+		ID      string `json:"id"`
+		Title   string `json:"title"`
+		URL     string `json:"url"`
+		AltText string `json:"altText,omitempty"`
+	}
+	mediaSummaries := make([]siteMediaSummary, 0, 40)
+	if mediaList, mErr := h.store.ListMediaAssets(); mErr == nil {
+		for _, m := range mediaList {
+			if strings.TrimSpace(m.URL) != "" {
+				mediaSummaries = append(mediaSummaries, siteMediaSummary{
+					ID:      m.ID,
+					Title:   m.Title,
+					URL:     m.URL,
+					AltText: m.AltText,
+				})
+				if len(mediaSummaries) >= 40 {
+					break
+				}
+			}
+		}
+	}
+
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
@@ -192,9 +219,20 @@ func (h *APIHandler) AdminGetDagangBotIntegration(w http.ResponseWriter, r *http
 				"categories":        categories,
 				"recentArticles":    recentArticles,
 				"scheduledArticles": scheduledArticles,
+				"mediaAssets":       mediaSummaries,
 			},
 		},
 	})
+}
+
+func applyOptionalSecretUpdate(dst *string, incoming *string) {
+	if incoming == nil {
+		return
+	}
+	val := strings.TrimSpace(*incoming)
+	if !strings.Contains(val, "••••") {
+		*dst = val
+	}
 }
 
 func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *http.Request) {
@@ -203,14 +241,41 @@ func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *h
 		return
 	}
 	var body struct {
-		DagangBotAPIKey      *string                      `json:"dagangBotApiKey"`
-		DagangBotEndpointURL *string                      `json:"dagangBotEndpointUrl"`
-		DagangBotModel       *string                      `json:"dagangBotModel"`
-		DefaultAuthorName    *string                      `json:"defaultAuthorName"`
-		DefaultStatus        *string                      `json:"defaultStatus"`
-		AutoPublishAllowed   *bool                        `json:"autoPublishAllowed"`
-		SiteProfile          *model.DagangBotSiteProfile  `json:"siteProfile"`
-		Keywords             []model.DagangBotKeywordItem `json:"keywords"`
+		TextProvider             *string                      `json:"textProvider"`
+		OpenAIAPIKey             *string                      `json:"openAiApiKey"`
+		OpenAIModel              *string                      `json:"openAiModel"`
+		ClaudeAPIKey             *string                      `json:"claudeApiKey"`
+		ClaudeModel              *string                      `json:"claudeModel"`
+		DeepSeekAPIKey           *string                      `json:"deepSeekApiKey"`
+		DeepSeekModel            *string                      `json:"deepSeekModel"`
+		DagangBotAPIKey          *string                      `json:"dagangBotApiKey"`
+		DagangBotAllInOneKey     *string                      `json:"dagangBotAllInOneKey"`
+		DagangBotEndpointURL     *string                      `json:"dagangBotEndpointUrl"`
+		DagangBotModel           *string                      `json:"dagangBotModel"`
+		ShowSaldo                *bool                        `json:"showSaldo"`
+		MinWordsTOFU             *int                         `json:"minWordsTofu"`
+		MinWordsMOFU             *int                         `json:"minWordsMofu"`
+		MinWordsBOFU             *int                         `json:"minWordsBofu"`
+		DefaultTone              *string                      `json:"defaultTone"`
+		BatchSize                *int                         `json:"batchSize"`
+		DefaultFileFormat        *string                      `json:"defaultFileFormat"`
+		DefaultCategory          *string                      `json:"defaultCategory"`
+		DefaultAuthorName        *string                      `json:"defaultAuthorName"`
+		DefaultStatus            *string                      `json:"defaultStatus"`
+		AutoPublishAllowed       *bool                        `json:"autoPublishAllowed"`
+		AutoGenerateInlineImages *bool                        `json:"autoGenerateInlineImages"`
+		AutoGenerateThumbnail    *bool                        `json:"autoGenerateThumbnail"`
+		ArticleImageSource       *string                      `json:"articleImageSource"`
+		ThumbnailImageSource     *string                      `json:"thumbnailImageSource"`
+		GalleryMatchMode         *string                      `json:"galleryMatchMode"`
+		ImageRatio               *string                      `json:"imageRatio"`
+		IllustrationsPerArticle  *string                      `json:"illustrationsPerArticle"`
+		ImageModel               *string                      `json:"imageModel"`
+		ImageQuality             *string                      `json:"imageQuality"`
+		ImageStyle               *string                      `json:"imageStyle"`
+		PromptTemplate           *string                      `json:"promptTemplate"`
+		SiteProfile              *model.DagangBotSiteProfile  `json:"siteProfile"`
+		Keywords                 []model.DagangBotKeywordItem `json:"keywords"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Format data tidak valid"})
@@ -223,17 +288,52 @@ func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *h
 		return
 	}
 
-	if body.DagangBotAPIKey != nil {
-		incomingKey := strings.TrimSpace(*body.DagangBotAPIKey)
-		if !strings.Contains(incomingKey, "••••") {
-			current.DagangBotAPIKey = incomingKey
-		}
+	if body.TextProvider != nil {
+		current.TextProvider = strings.TrimSpace(*body.TextProvider)
 	}
+	applyOptionalSecretUpdate(&current.OpenAIAPIKey, body.OpenAIAPIKey)
+	if body.OpenAIModel != nil {
+		current.OpenAIModel = strings.TrimSpace(*body.OpenAIModel)
+	}
+	applyOptionalSecretUpdate(&current.ClaudeAPIKey, body.ClaudeAPIKey)
+	if body.ClaudeModel != nil {
+		current.ClaudeModel = strings.TrimSpace(*body.ClaudeModel)
+	}
+	applyOptionalSecretUpdate(&current.DeepSeekAPIKey, body.DeepSeekAPIKey)
+	if body.DeepSeekModel != nil {
+		current.DeepSeekModel = strings.TrimSpace(*body.DeepSeekModel)
+	}
+	applyOptionalSecretUpdate(&current.DagangBotAPIKey, body.DagangBotAPIKey)
+	applyOptionalSecretUpdate(&current.DagangBotAllInOneKey, body.DagangBotAllInOneKey)
 	if body.DagangBotEndpointURL != nil {
 		current.DagangBotEndpointURL = strings.TrimSpace(*body.DagangBotEndpointURL)
 	}
 	if body.DagangBotModel != nil {
 		current.DagangBotModel = strings.TrimSpace(*body.DagangBotModel)
+	}
+	if body.ShowSaldo != nil {
+		current.ShowSaldo = *body.ShowSaldo
+	}
+	if body.MinWordsTOFU != nil {
+		current.MinWordsTOFU = *body.MinWordsTOFU
+	}
+	if body.MinWordsMOFU != nil {
+		current.MinWordsMOFU = *body.MinWordsMOFU
+	}
+	if body.MinWordsBOFU != nil {
+		current.MinWordsBOFU = *body.MinWordsBOFU
+	}
+	if body.DefaultTone != nil {
+		current.DefaultTone = strings.TrimSpace(*body.DefaultTone)
+	}
+	if body.BatchSize != nil {
+		current.BatchSize = *body.BatchSize
+	}
+	if body.DefaultFileFormat != nil {
+		current.DefaultFileFormat = strings.TrimSpace(*body.DefaultFileFormat)
+	}
+	if body.DefaultCategory != nil {
+		current.DefaultCategory = strings.TrimSpace(*body.DefaultCategory)
 	}
 	if body.DefaultAuthorName != nil {
 		current.DefaultAuthorName = strings.TrimSpace(*body.DefaultAuthorName)
@@ -243,6 +343,39 @@ func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *h
 	}
 	if body.AutoPublishAllowed != nil {
 		current.AutoPublishAllowed = *body.AutoPublishAllowed
+	}
+	if body.AutoGenerateInlineImages != nil {
+		current.AutoGenerateInlineImages = *body.AutoGenerateInlineImages
+	}
+	if body.AutoGenerateThumbnail != nil {
+		current.AutoGenerateThumbnail = *body.AutoGenerateThumbnail
+	}
+	if body.ArticleImageSource != nil {
+		current.ArticleImageSource = strings.TrimSpace(*body.ArticleImageSource)
+	}
+	if body.ThumbnailImageSource != nil {
+		current.ThumbnailImageSource = strings.TrimSpace(*body.ThumbnailImageSource)
+	}
+	if body.GalleryMatchMode != nil {
+		current.GalleryMatchMode = strings.TrimSpace(*body.GalleryMatchMode)
+	}
+	if body.ImageRatio != nil {
+		current.ImageRatio = strings.TrimSpace(*body.ImageRatio)
+	}
+	if body.IllustrationsPerArticle != nil {
+		current.IllustrationsPerArticle = strings.TrimSpace(*body.IllustrationsPerArticle)
+	}
+	if body.ImageModel != nil {
+		current.ImageModel = strings.TrimSpace(*body.ImageModel)
+	}
+	if body.ImageQuality != nil {
+		current.ImageQuality = strings.TrimSpace(*body.ImageQuality)
+	}
+	if body.ImageStyle != nil {
+		current.ImageStyle = strings.TrimSpace(*body.ImageStyle)
+	}
+	if body.PromptTemplate != nil {
+		current.PromptTemplate = *body.PromptTemplate
 	}
 	if body.SiteProfile != nil {
 		current.SiteProfile = *body.SiteProfile
@@ -772,6 +905,21 @@ func extractAIContentFromResponse(raw []byte, task string) (content string, imag
 		}
 	}
 
+	// Anthropic Messages API content: [{type: "text", text: "..."}]
+	if contentArr, ok := m["content"].([]interface{}); ok && len(contentArr) > 0 {
+		var parts []string
+		for _, item := range contentArr {
+			if block, ok := item.(map[string]interface{}); ok {
+				if txt, ok := block["text"].(string); ok && strings.TrimSpace(txt) != "" {
+					parts = append(parts, strings.TrimSpace(txt))
+				}
+			}
+		}
+		if len(parts) > 0 {
+			return strings.Join(parts, "\n"), ""
+		}
+	}
+
 	// Generic JSON keys
 	for _, k := range []string{"content", "text", "output", "result"} {
 		if v, ok := m[k].(string); ok && strings.TrimSpace(v) != "" {
@@ -792,7 +940,209 @@ func extractAIContentFromResponse(raw []byte, task string) (content string, imag
 	return "", ""
 }
 
-// AdminExecuteDagangBotAI proxies text/image generation tasks to the configured DagangRank / OpenAI-compatible endpoint.
+const defaultDagangBotAIURL = "https://dagangbot.co.id/api/v1/ai"
+
+type dagangBotDraftCredentials struct {
+	TextProvider         string `json:"textProvider"`
+	OpenAIAPIKey         string `json:"openAiApiKey"`
+	OpenAIModel          string `json:"openAiModel"`
+	ClaudeAPIKey         string `json:"claudeApiKey"`
+	ClaudeModel          string `json:"claudeModel"`
+	DeepSeekAPIKey       string `json:"deepSeekApiKey"`
+	DeepSeekModel        string `json:"deepSeekModel"`
+	DagangBotAPIKey      string `json:"dagangBotApiKey"`
+	DagangBotAllInOneKey string `json:"dagangBotAllInOneKey"`
+	DagangBotEndpointURL string `json:"dagangBotEndpointUrl"`
+	DagangBotModel       string `json:"dagangBotModel"`
+}
+
+func resolveSecretInput(draftVal, savedVal string) string {
+	v := strings.TrimSpace(draftVal)
+	if v == "" || strings.Contains(v, "••••") {
+		return strings.TrimSpace(savedVal)
+	}
+	return v
+}
+
+func resolveActiveAIProviderRuntime(
+	cfg *model.DagangBotConfig,
+	draft *dagangBotDraftCredentials,
+	task string,
+) (provider, apiKey, endpointRaw, modelName string) {
+	provider = strings.ToLower(strings.TrimSpace(cfg.TextProvider))
+	if draft != nil && strings.TrimSpace(draft.TextProvider) != "" {
+		provider = strings.ToLower(strings.TrimSpace(draft.TextProvider))
+	}
+	switch provider {
+	case "openai", "claude", "deepseek", "dagangbot":
+	default:
+		provider = "dagangbot"
+	}
+
+	openAIKey := strings.TrimSpace(cfg.OpenAIAPIKey)
+	openAIModel := strings.TrimSpace(cfg.OpenAIModel)
+	claudeKey := strings.TrimSpace(cfg.ClaudeAPIKey)
+	claudeModel := strings.TrimSpace(cfg.ClaudeModel)
+	deepSeekKey := strings.TrimSpace(cfg.DeepSeekAPIKey)
+	deepSeekModel := strings.TrimSpace(cfg.DeepSeekModel)
+	dbotKey := strings.TrimSpace(cfg.DagangBotAPIKey)
+	dbotURL := strings.TrimSpace(cfg.DagangBotEndpointURL)
+	dbotModel := strings.TrimSpace(cfg.DagangBotModel)
+
+	if draft != nil {
+		openAIKey = resolveSecretInput(draft.OpenAIAPIKey, cfg.OpenAIAPIKey)
+		if m := strings.TrimSpace(draft.OpenAIModel); m != "" {
+			openAIModel = m
+		}
+		claudeKey = resolveSecretInput(draft.ClaudeAPIKey, cfg.ClaudeAPIKey)
+		if m := strings.TrimSpace(draft.ClaudeModel); m != "" {
+			claudeModel = m
+		}
+		deepSeekKey = resolveSecretInput(draft.DeepSeekAPIKey, cfg.DeepSeekAPIKey)
+		if m := strings.TrimSpace(draft.DeepSeekModel); m != "" {
+			deepSeekModel = m
+		}
+		dbotKey = resolveSecretInput(draft.DagangBotAPIKey, cfg.DagangBotAPIKey)
+		if u := strings.TrimSpace(draft.DagangBotEndpointURL); u != "" {
+			dbotURL = u
+		}
+		if m := strings.TrimSpace(draft.DagangBotModel); m != "" {
+			dbotModel = m
+		}
+	}
+
+	if task == "generate_image" && (provider == "claude" || provider == "deepseek") {
+		if openAIKey != "" {
+			provider = "openai"
+		} else if dbotKey != "" {
+			provider = "dagangbot"
+		}
+	}
+
+	switch provider {
+	case "openai":
+		if openAIModel == "" {
+			openAIModel = "gpt-4o-mini"
+		}
+		if openAIKey == "" && dbotKey != "" {
+			openAIKey = dbotKey
+		}
+		return "openai", openAIKey, "https://api.openai.com/v1", openAIModel
+	case "claude":
+		if claudeModel == "" {
+			claudeModel = "claude-3-5-sonnet-latest"
+		}
+		return "claude", claudeKey, "https://api.anthropic.com/v1/messages", claudeModel
+	case "deepseek":
+		if deepSeekModel == "" {
+			deepSeekModel = "deepseek-chat"
+		}
+		return "deepseek", deepSeekKey, "https://api.deepseek.com/v1", deepSeekModel
+	default:
+		if dbotURL == "" {
+			dbotURL = defaultDagangBotAIURL
+		}
+		if dbotModel == "" {
+			dbotModel = "gpt-4o-mini"
+		}
+		return "dagangbot", dbotKey, dbotURL, dbotModel
+	}
+}
+
+func newProviderChatRequest(
+	ctx context.Context,
+	provider, targetURL, apiKey, modelName, sysPrompt, prompt string,
+	maxTokens int,
+) (*http.Request, error) {
+	var payload interface{}
+	if provider == "claude" {
+		mt := maxTokens
+		if mt <= 0 {
+			mt = 4096
+		}
+		payload = map[string]interface{}{
+			"model":      modelName,
+			"max_tokens": mt,
+			"system":     sysPrompt,
+			"messages": []map[string]string{
+				{"role": "user", "content": prompt},
+			},
+		}
+	} else {
+		body := map[string]interface{}{
+			"model": modelName,
+			"messages": []map[string]string{
+				{"role": "system", "content": sysPrompt},
+				{"role": "user", "content": prompt},
+			},
+			"temperature": 0.4,
+		}
+		if maxTokens > 0 {
+			body["max_tokens"] = maxTokens
+		}
+		payload = body
+	}
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if provider == "claude" {
+		req.Header.Set("x-api-key", apiKey)
+		req.Header.Set("anthropic-version", "2023-06-01")
+	} else {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+		req.Header.Set("X-API-Key", apiKey)
+	}
+	return req, nil
+}
+
+func (h *APIHandler) fetchDagangBotBalance(ctx context.Context, client *http.Client, allInOneKey string) string {
+	if strings.TrimSpace(allInOneKey) == "" {
+		return ""
+	}
+	balURL := "https://dagangbot.co.id/api/v1/all-in-one/billing/balance"
+	if _, err := validatePublicHTTPURL(ctx, balURL); err != nil && h.dagangBotHTTPClient == nil {
+		return ""
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, balURL, nil)
+	if err != nil {
+		return ""
+	}
+	req.Header.Set("X-API-Key", allInOneKey)
+	resp, err := client.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return ""
+	}
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
+	var parsed map[string]interface{}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return ""
+	}
+	dataMap, _ := parsed["data"].(map[string]interface{})
+	if dataMap == nil {
+		dataMap = parsed
+	}
+	for _, k := range []string{"balance", "paid_balance", "token_balance", "remaining"} {
+		if val, ok := dataMap[k]; ok && val != nil {
+			s := strings.TrimSpace(fmt.Sprintf("%v", val))
+			if s != "" && s != "<nil>" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+// AdminExecuteDagangBotAI proxies text/image generation tasks to the active AI provider (DagangBot, OpenAI, Claude, or DeepSeek).
 func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Request) {
 	admin, ok := h.requirePermission(w, r, "articles:manage")
 	if !ok {
@@ -824,11 +1174,13 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	apiKey := strings.TrimSpace(cfg.DagangBotAPIKey)
-	endpointRaw := strings.TrimSpace(cfg.DagangBotEndpointURL)
-	if apiKey == "" || endpointRaw == "" {
+	provider, apiKey, endpointRaw, modelName := resolveActiveAIProviderRuntime(cfg, nil, task)
+	if strings.TrimSpace(body.Model) != "" {
+		modelName = strings.TrimSpace(body.Model)
+	}
+	if apiKey == "" {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "API Key atau URL Endpoint API DagangRank belum diisi di tab Pengaturan.",
+			"error": fmt.Sprintf("API Key untuk provider %s belum diisi di tab Pengaturan.", provider),
 		})
 		return
 	}
@@ -840,61 +1192,55 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	targetURL := resolveDagangBotEndpoint(endpointRaw, task)
+	targetURL := endpointRaw
+	if provider != "claude" {
+		targetURL = resolveDagangBotEndpoint(endpointRaw, task)
+	}
 	client, clientErr := h.getSafeDagangBotHTTPClient(r.Context(), targetURL)
 	if clientErr != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": clientErr.Error()})
 		return
 	}
 
-	var reqPayload interface{}
+	var req *http.Request
 	if task == "generate_image" {
+		if provider == "claude" || provider == "deepseek" {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "Provider aktif tidak mendukung generate gambar. Isi OpenAI atau DagangBot API Key di Pengaturan.",
+			})
+			return
+		}
 		size := strings.TrimSpace(body.Size)
 		if size == "" {
 			size = "1792x1024"
 		}
-		reqPayload = map[string]interface{}{
+		imgPayload := map[string]interface{}{
 			"prompt":          prompt,
 			"n":               1,
 			"size":            size,
 			"response_format": "url",
 		}
+		if imgModel := strings.TrimSpace(cfg.ImageModel); imgModel != "" && imgModel != "dagangbot" && imgModel != "manual" {
+			imgPayload["model"] = imgModel
+		}
+		payloadBytes, _ := json.Marshal(imgPayload)
+		req, err = http.NewRequestWithContext(r.Context(), http.MethodPost, targetURL, bytes.NewReader(payloadBytes))
+		if err == nil {
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+apiKey)
+			req.Header.Set("X-API-Key", apiKey)
+		}
 	} else {
-		modelName := strings.TrimSpace(body.Model)
-		if modelName == "" {
-			modelName = strings.TrimSpace(cfg.DagangBotModel)
-		}
-		if modelName == "" {
-			modelName = "gpt-4o-mini"
-		}
 		sysPrompt := strings.TrimSpace(body.SystemPrompt)
 		if sysPrompt == "" {
 			sysPrompt = "Kamu adalah asisten SEO & Content Marketing profesional berbahasa Indonesia."
 		}
-		reqPayload = map[string]interface{}{
-			"model": modelName,
-			"messages": []map[string]string{
-				{"role": "system", "content": sysPrompt},
-				{"role": "user", "content": prompt},
-			},
-			"temperature": 0.4,
-		}
+		req, err = newProviderChatRequest(r.Context(), provider, targetURL, apiKey, modelName, sysPrompt, prompt, 0)
 	}
-
-	payloadBytes, err := json.Marshal(reqPayload)
-	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal menyusun payload AI"})
-		return
-	}
-
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, targetURL, bytes.NewReader(payloadBytes))
 	if err != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL endpoint AI tidak valid"})
 		return
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+apiKey)
-	req.Header.Set("X-API-Key", apiKey)
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -903,7 +1249,7 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 			Source:     "ai_execute",
 			StatusCode: http.StatusBadGateway,
 			Success:    false,
-			Message:    fmt.Sprintf("Gagal menghubungi endpoint AI (%s): %v", task, err),
+			Message:    fmt.Sprintf("Gagal menghubungi %s (%s): %v", provider, task, err),
 		})
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": fmt.Sprintf("Gagal menghubungi endpoint AI: %v", err)})
 		return
@@ -918,10 +1264,15 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 			Source:     "ai_execute",
 			StatusCode: resp.StatusCode,
 			Success:    false,
-			Message:    fmt.Sprintf("Endpoint AI gagal (%s): %s", task, errMsg),
+			Message:    fmt.Sprintf("%s gagal (%s): %s", provider, task, errMsg),
 		})
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": errMsg})
 		return
+	}
+
+	if balAfter := strings.TrimSpace(resp.Header.Get("X-DagangBot-Balance-After")); balAfter != "" {
+		cfg.DagangBotBalance = balAfter
+		_, _ = h.store.UpdateDagangBotConfig(*cfg)
 	}
 
 	content, imageURL := extractAIContentFromResponse(respBytes, task)
@@ -937,30 +1288,29 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 		Source:     "ai_execute",
 		StatusCode: http.StatusOK,
 		Success:    true,
-		Message:    fmt.Sprintf("Eksekusi AI (%s) berhasil dijalankan oleh %s.", task, admin.Name),
+		Message:    fmt.Sprintf("Eksekusi AI %s (%s/%s) berhasil dijalankan oleh %s.", provider, modelName, task, admin.Name),
 	})
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
-			"task":     task,
-			"content":  content,
-			"imageUrl": imageURL,
+			"task":         task,
+			"provider":     provider,
+			"model":        modelName,
+			"balanceAfter": cfg.DagangBotBalance,
+			"content":      content,
+			"imageUrl":     imageURL,
 		},
 	})
 }
 
-// AdminTestDagangBotConnection validates the configured (or unsaved draft) AI API key, endpoint URL, and optional model.
+// AdminTestDagangBotConnection validates the selected provider's API key, endpoint URL, and model.
 func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http.Request) {
 	admin, ok := h.requirePermission(w, r, "articles:manage")
 	if !ok {
 		return
 	}
-	var body struct {
-		DagangBotAPIKey      string `json:"dagangBotApiKey"`
-		DagangBotEndpointURL string `json:"dagangBotEndpointUrl"`
-		DagangBotModel       string `json:"dagangBotModel"`
-	}
+	var body dagangBotDraftCredentials
 	_ = json.NewDecoder(r.Body).Decode(&body)
 
 	cfg, err := h.store.GetDagangBotConfig()
@@ -969,25 +1319,10 @@ func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http
 		return
 	}
 
-	apiKey := strings.TrimSpace(body.DagangBotAPIKey)
-	if apiKey == "" || strings.Contains(apiKey, "••••") {
-		apiKey = strings.TrimSpace(cfg.DagangBotAPIKey)
-	}
-	endpointRaw := strings.TrimSpace(body.DagangBotEndpointURL)
-	if endpointRaw == "" {
-		endpointRaw = strings.TrimSpace(cfg.DagangBotEndpointURL)
-	}
-	modelName := strings.TrimSpace(body.DagangBotModel)
-	if modelName == "" {
-		modelName = strings.TrimSpace(cfg.DagangBotModel)
-	}
-	if modelName == "" {
-		modelName = "gpt-4o-mini"
-	}
-
-	if apiKey == "" || endpointRaw == "" {
+	provider, apiKey, endpointRaw, modelName := resolveActiveAIProviderRuntime(cfg, &body, "analyze_site")
+	if apiKey == "" {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "Isi API Key dan URL Endpoint AI terlebih dahulu untuk mengetes koneksi.",
+			"error": fmt.Sprintf("Isi API Key untuk provider %s terlebih dahulu untuk mengetes koneksi.", provider),
 		})
 		return
 	}
@@ -999,6 +1334,67 @@ func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http
 		return
 	}
 
+	allInOneKey := resolveSecretInput(body.DagangBotAllInOneKey, cfg.DagangBotAllInOneKey)
+	if allInOneKey == "" && strings.HasPrefix(apiKey, "dgb_all_") {
+		allInOneKey = apiKey
+	}
+
+	started := time.Now()
+
+	// Claude uses /v1/messages natively rather than OpenAI /models
+	if provider == "claude" {
+		client, clientErr := h.getSafeDagangBotHTTPClient(r.Context(), endpointRaw)
+		if clientErr != nil {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": clientErr.Error()})
+			return
+		}
+		cReq, reqErr := newProviderChatRequest(r.Context(), "claude", endpointRaw, apiKey, modelName, "Balas singkat OK.", "Halo", 8)
+		if reqErr != nil {
+			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL Endpoint Claude tidak valid"})
+			return
+		}
+		cResp, cErr := client.Do(cReq)
+		if cErr != nil {
+			h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": fmt.Sprintf("Tidak dapat menghubungi Claude API: %v", cErr)})
+			return
+		}
+		cBytes, _ := io.ReadAll(io.LimitReader(cResp.Body, 2<<20))
+		cResp.Body.Close()
+		latencyMs := time.Since(started).Milliseconds()
+		if cResp.StatusCode < 200 || cResp.StatusCode >= 300 {
+			errMsg := extractDagangBotUpstreamError(cBytes, cResp.StatusCode)
+			_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
+				ID:         newDagangBotLogID(),
+				Source:     "connection_test",
+				StatusCode: cResp.StatusCode,
+				Success:    false,
+				Message:    fmt.Sprintf("Test koneksi Claude ditolak: %s", errMsg),
+			})
+			h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": errMsg})
+			return
+		}
+		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
+			ID:         newDagangBotLogID(),
+			Source:     "connection_test",
+			StatusCode: cResp.StatusCode,
+			Success:    true,
+			Message:    fmt.Sprintf("Test koneksi Claude (%s) berhasil oleh %s.", modelName, admin.Name),
+		})
+		h.writeJSON(w, http.StatusOK, map[string]interface{}{
+			"success": true,
+			"data": map[string]interface{}{
+				"ok":        true,
+				"provider":  provider,
+				"method":    "chat",
+				"endpoint":  endpointRaw,
+				"latencyMs": latencyMs,
+				"models":    []string{modelName},
+				"message":   fmt.Sprintf("Koneksi Claude berhasil! Model \"%s\" merespons (%d ms).", modelName, latencyMs),
+			},
+		})
+		return
+	}
+
 	modelsURL := resolveDagangBotModelsURL(endpointRaw)
 	client, clientErr := h.getSafeDagangBotHTTPClient(r.Context(), modelsURL)
 	if clientErr != nil {
@@ -1006,7 +1402,6 @@ func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http
 		return
 	}
 
-	started := time.Now()
 	mReq, reqErr := http.NewRequestWithContext(r.Context(), http.MethodGet, modelsURL, nil)
 	if reqErr != nil {
 		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL Endpoint AI tidak valid"})
@@ -1022,7 +1417,7 @@ func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http
 			Source:     "connection_test",
 			StatusCode: http.StatusBadGateway,
 			Success:    false,
-			Message:    fmt.Sprintf("Test koneksi gagal (%s): %v", modelsURL, mErr),
+			Message:    fmt.Sprintf("Test koneksi %s gagal (%s): %v", provider, modelsURL, mErr),
 		})
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{
 			"error": fmt.Sprintf("Tidak dapat menghubungi endpoint: %v", mErr),
@@ -1033,34 +1428,48 @@ func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http
 	mResp.Body.Close()
 	latencyMs := time.Since(started).Milliseconds()
 
+	balance := ""
+	if provider == "dagangbot" {
+		if b := strings.TrimSpace(mResp.Header.Get("X-DagangBot-Balance-After")); b != "" {
+			balance = b
+		} else if allInOneKey != "" {
+			balance = h.fetchDagangBotBalance(r.Context(), client, allInOneKey)
+		}
+		if balance != "" {
+			cfg.DagangBotBalance = balance
+			_, _ = h.store.UpdateDagangBotConfig(*cfg)
+		}
+	}
+
 	if mResp.StatusCode >= 200 && mResp.StatusCode < 300 {
 		models := extractModelsFromResponse(mBytes)
-		msg := fmt.Sprintf("Koneksi berhasil! Terhubung ke %s (%d ms).", modelsURL, latencyMs)
+		msg := fmt.Sprintf("Koneksi %s berhasil! Terhubung ke %s (%d ms).", provider, modelsURL, latencyMs)
 		if len(models) > 0 {
-			msg = fmt.Sprintf("Koneksi berhasil! Ditemukan %d model aktif (%d ms).", len(models), latencyMs)
+			msg = fmt.Sprintf("Koneksi %s berhasil! Ditemukan %d model aktif (%d ms).", provider, len(models), latencyMs)
 		}
 		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
 			ID:         newDagangBotLogID(),
 			Source:     "connection_test",
 			StatusCode: mResp.StatusCode,
 			Success:    true,
-			Message:    fmt.Sprintf("Test koneksi berhasil oleh %s (%d model).", admin.Name, len(models)),
+			Message:    fmt.Sprintf("Test koneksi %s berhasil oleh %s (%d model).", provider, admin.Name, len(models)),
 		})
 		h.writeJSON(w, http.StatusOK, map[string]interface{}{
 			"success": true,
 			"data": map[string]interface{}{
 				"ok":        true,
+				"provider":  provider,
 				"method":    "models",
 				"endpoint":  modelsURL,
 				"latencyMs": latencyMs,
 				"models":    models,
+				"balance":   balance,
 				"message":   msg,
 			},
 		})
 		return
 	}
 
-	// Some custom AI endpoints only expose /chat/completions and return 404/405 for GET /models
 	if mResp.StatusCode != http.StatusNotFound && mResp.StatusCode != http.StatusMethodNotAllowed {
 		errMsg := extractDagangBotUpstreamError(mBytes, mResp.StatusCode)
 		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
@@ -1068,25 +1477,14 @@ func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http
 			Source:     "connection_test",
 			StatusCode: mResp.StatusCode,
 			Success:    false,
-			Message:    fmt.Sprintf("Test koneksi ditolak: %s", errMsg),
+			Message:    fmt.Sprintf("Test koneksi %s ditolak: %s", provider, errMsg),
 		})
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": errMsg})
 		return
 	}
 
 	chatURL := resolveDagangBotEndpoint(endpointRaw, "analyze_site")
-	probePayload, _ := json.Marshal(map[string]interface{}{
-		"model": modelName,
-		"messages": []map[string]string{
-			{"role": "user", "content": "Balas OK"},
-		},
-		"max_tokens": 5,
-	})
-	cReq, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, chatURL, bytes.NewReader(probePayload))
-	cReq.Header.Set("Content-Type", "application/json")
-	cReq.Header.Set("Authorization", "Bearer "+apiKey)
-	cReq.Header.Set("X-API-Key", apiKey)
-
+	cReq, _ := newProviderChatRequest(r.Context(), provider, chatURL, apiKey, modelName, "Balas singkat OK.", "Balas OK", 5)
 	cResp, cErr := client.Do(cReq)
 	if cErr != nil {
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{
@@ -1105,10 +1503,16 @@ func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http
 			Source:     "connection_test",
 			StatusCode: cResp.StatusCode,
 			Success:    false,
-			Message:    fmt.Sprintf("Test koneksi chat gagal: %s", errMsg),
+			Message:    fmt.Sprintf("Test koneksi chat %s gagal: %s", provider, errMsg),
 		})
 		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": errMsg})
 		return
+	}
+
+	if balAfter := strings.TrimSpace(cResp.Header.Get("X-DagangBot-Balance-After")); balAfter != "" {
+		balance = balAfter
+		cfg.DagangBotBalance = balAfter
+		_, _ = h.store.UpdateDagangBotConfig(*cfg)
 	}
 
 	_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
@@ -1116,17 +1520,19 @@ func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http
 		Source:     "connection_test",
 		StatusCode: cResp.StatusCode,
 		Success:    true,
-		Message:    fmt.Sprintf("Test koneksi chat (model: %s) berhasil oleh %s.", modelName, admin.Name),
+		Message:    fmt.Sprintf("Test koneksi chat %s (model: %s) berhasil oleh %s.", provider, modelName, admin.Name),
 	})
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
 			"ok":        true,
+			"provider":  provider,
 			"method":    "chat",
 			"endpoint":  chatURL,
 			"latencyMs": latencyMs,
 			"models":    []string{modelName},
-			"message":   fmt.Sprintf("Koneksi berhasil! Model \"%s\" merespons (%d ms).", modelName, latencyMs),
+			"balance":   balance,
+			"message":   fmt.Sprintf("Koneksi %s berhasil! Model \"%s\" merespons (%d ms).", provider, modelName, latencyMs),
 		},
 	})
 }

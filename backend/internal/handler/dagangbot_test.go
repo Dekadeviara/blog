@@ -220,6 +220,20 @@ func TestDagangBotOverwriteDraftsAndAIExecute(t *testing.T) {
 	modelsStatus := http.StatusOK
 	h.dagangBotHTTPClient = &http.Client{
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if strings.Contains(r.URL.Host, "anthropic.com") {
+				if r.Header.Get("x-api-key") != "sk-ant-test" || r.Header.Get("anthropic-version") == "" {
+					return &http.Response{
+						StatusCode: http.StatusUnauthorized,
+						Body:       io.NopCloser(strings.NewReader(`{"error":{"message":"invalid x-api-key"}}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(`{"content":[{"type":"text","text":"Hasil Claude SEO"}]}`)),
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+				}, nil
+			}
 			if r.Header.Get("Authorization") != "Bearer sk-test-key" {
 				return &http.Response{
 					StatusCode: http.StatusUnauthorized,
@@ -247,19 +261,25 @@ func TestDagangBotOverwriteDraftsAndAIExecute(t *testing.T) {
 			rawBody, _ := io.ReadAll(r.Body)
 			_ = json.Unmarshal(rawBody, &upstreamBody)
 			lastModelSeen = upstreamBody.Model
+			hdr := make(http.Header)
+			hdr.Set("Content-Type", "application/json")
+			hdr.Set("X-DagangBot-Balance-After", "15000")
 			return &http.Response{
 				StatusCode: http.StatusOK,
 				Body:       io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"Hasil AI SEO"}}]}`)),
-				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Header:     hdr,
 			}, nil
 		}),
 	}
 
 	// Save mock AI endpoint + key + model
 	cfgBody, _ := json.Marshal(map[string]interface{}{
+		"textProvider":         "dagangbot",
 		"dagangBotApiKey":      "sk-test-key",
 		"dagangBotEndpointUrl": "https://mock-ai.dagangbot.test/api/v1/ai",
 		"dagangBotModel":       "conversational-v1",
+		"showSaldo":            true,
+		"minWordsTofu":         900,
 	})
 	cfgReq := httptest.NewRequest(http.MethodPut, "/api/admin/integrations/dagangbot", bytes.NewReader(cfgBody))
 	cfgReq.Header.Set("Authorization", "Bearer "+adminJWT)
@@ -303,7 +323,7 @@ func TestDagangBotOverwriteDraftsAndAIExecute(t *testing.T) {
 		t.Fatalf("expected 502 with upstream error message, got %d (%s)", badTestRec.Code, badTestRec.Body.String())
 	}
 
-	// Execute AI proxy uses configured model
+	// Execute AI proxy uses configured model and syncs X-DagangBot-Balance-After
 	lastModelSeen = ""
 	aiReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/ai-execute", strings.NewReader(`{"task":"analyze_site","prompt":"Analisa website"}`))
 	aiReq.Header.Set("Authorization", "Bearer "+adminJWT)
@@ -315,8 +335,17 @@ func TestDagangBotOverwriteDraftsAndAIExecute(t *testing.T) {
 	if lastModelSeen != "conversational-v1" {
 		t.Fatalf("expected ai-execute to use configured model conversational-v1, got %q", lastModelSeen)
 	}
-	if !strings.Contains(aiRec.Body.String(), "Hasil AI SEO") {
-		t.Fatalf("expected AI output in response, got %s", aiRec.Body.String())
+	if !strings.Contains(aiRec.Body.String(), "Hasil AI SEO") || !strings.Contains(aiRec.Body.String(), "15000") {
+		t.Fatalf("expected AI output and synced balance 15000, got %s", aiRec.Body.String())
+	}
+
+	// Test Anthropic Claude provider draft test + execution
+	claudeTestReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/test", strings.NewReader(`{"textProvider":"claude","claudeApiKey":"sk-ant-test","claudeModel":"claude-3-5-sonnet-latest"}`))
+	claudeTestReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	claudeTestRec := httptest.NewRecorder()
+	h.AdminTestDagangBotConnection(claudeTestRec, claudeTestReq)
+	if claudeTestRec.Code != http.StatusOK || !strings.Contains(claudeTestRec.Body.String(), "claude-3-5-sonnet-latest") {
+		t.Fatalf("expected 200 testing Claude provider, got %d (%s)", claudeTestRec.Code, claudeTestRec.Body.String())
 	}
 }
 

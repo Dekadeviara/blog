@@ -24,6 +24,9 @@ import {
   Image as ImageIcon,
   Download,
   PlugZap,
+  RotateCcw,
+  Lock,
+  Wallet,
 } from 'lucide-react';
 import { fileFromDataUrl, uploadImageAsWebP } from '../utils/imageUpload';
 import { CustomSelect } from './CustomSelect';
@@ -62,16 +65,46 @@ interface DagangBotKeywordItem {
   status: 'pending' | 'queued' | 'done';
 }
 
+export type AIProviderId = 'dagangbot' | 'openai' | 'claude' | 'deepseek';
+
 interface DagangBotConfig {
   blogApiToken: string;
   blogTokenCreatedAt?: string;
   blogTokenLastUsedAt?: string;
+  textProvider: AIProviderId;
+  openAiApiKey: string;
+  openAiModel: string;
+  claudeApiKey: string;
+  claudeModel: string;
+  deepSeekApiKey: string;
+  deepSeekModel: string;
   dagangBotApiKey: string;
+  dagangBotAllInOneKey: string;
   dagangBotEndpointUrl?: string;
   dagangBotModel?: string;
+  dagangBotBalance?: string;
+  showSaldo: boolean;
+  minWordsTofu: number;
+  minWordsMofu: number;
+  minWordsBofu: number;
+  defaultTone: string;
+  batchSize: number;
+  defaultFileFormat: 'batch' | 'single';
+  defaultCategory: string;
   defaultAuthorName: string;
   defaultStatus: 'draft' | 'published';
   autoPublishAllowed: boolean;
+  autoGenerateInlineImages: boolean;
+  autoGenerateThumbnail: boolean;
+  articleImageSource: 'ai' | 'gallery';
+  thumbnailImageSource: 'ai' | 'gallery';
+  galleryMatchMode: 'smart' | 'random';
+  imageRatio: '16:9' | '1:1' | '9:16';
+  illustrationsPerArticle: 'auto' | '0' | '1' | '2' | '3' | '4';
+  imageModel: 'dagangbot' | 'dall-e-3' | 'dall-e-2' | 'manual';
+  imageQuality: 'low' | 'medium' | 'high';
+  imageStyle: string;
+  promptTemplate: string;
   siteProfile: DagangBotSiteProfile;
   keywords: DagangBotKeywordItem[];
   updatedAt?: string;
@@ -109,6 +142,130 @@ interface SiteArticleSummary {
   category: string;
   status: string;
   scheduledAt?: string;
+}
+
+interface SiteMediaSummary {
+  id: string;
+  title: string;
+  url: string;
+  altText?: string;
+}
+
+const TONE_PRESETS = [
+  'Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.',
+  'Mentor & Partner Edukatif (Thought Leadership) — Membimbing pembaca dengan empati tinggi, memberikan wawasan mendalam, dan tidak menggurui.',
+  'Profesional & Otoritatif (B2B / Formal) — Lugas, berbasis data/solusi konkret, terstruktur rapi, tanpa bahasa gaul.',
+  'Persuasif & Penjualan (Marketing Oriented) — Menyorot masalah pembaca, membandingkan solusi, dan mengarahkan konversi/closing.',
+  'Santai & Bercerita (Conversational) — Seperti mengobrol santai dengan teman, memakai studi kasus ringan dan analogi nyata.',
+];
+
+const DEFAULT_IMAGE_STYLE = 'Editorial fotografi bersih, pencahayaan natural';
+
+const DEFAULT_PROMPT_TEMPLATE = `Tujuan Artikel:
+Tulis artikel SEO berbahasa Indonesia yang mendalam, orisinal, terstruktur, dan memberi solusi nyata bagi pembaca sesuai intensi kata kunci serta profil bisnis.
+
+Panduan Panjang & Funnel:
+- TOFU (Edukasi & Kesadaran): minimal {{MIN_TOFU}} kata. Fokus pada pemahaman masalah, panduan praktis, dan wawasan mendasar.
+- MOFU (Perbandingan & Pertimbangan): minimal {{MIN_MOFU}} kata. Fokus pada perbandingan solusi, studi kasus, dan kriteria memilih vendor/produk.
+- BOFU (Konversi & Keputusan): minimal {{MIN_BOFU}} kata. Fokus pada manfaat langsung, detail layanan/implementasi, dan Call to Action (CTA) yang persuasif.
+
+Instruksi Penulisan:
+- Gunakan heading H2 dan H3 yang alami, paragraf singkat 2-4 kalimat, serta poin/daftar agar nyaman dibaca di layar desktop dan ponsel.
+- Sebutkan nama brand secara natural di dalam pembahasan solusi dan minimal 1 kali pada bagian Call to Action (CTA) penutup.`;
+
+function getProviderMeta(cfg: DagangBotConfig): {
+  provider: AIProviderId;
+  shortLabel: string;
+  label: string;
+  apiKey: string;
+  model: string;
+} {
+  const provider: AIProviderId =
+    cfg.textProvider === 'openai' ||
+    cfg.textProvider === 'claude' ||
+    cfg.textProvider === 'deepseek'
+      ? cfg.textProvider
+      : 'dagangbot';
+  switch (provider) {
+    case 'openai':
+      return {
+        provider,
+        shortLabel: 'OpenAI',
+        label: 'OpenAI (ChatGPT API)',
+        apiKey: cfg.openAiApiKey || '',
+        model: cfg.openAiModel?.trim() || 'gpt-4o-mini',
+      };
+    case 'claude':
+      return {
+        provider,
+        shortLabel: 'Claude',
+        label: 'Claude (Anthropic)',
+        apiKey: cfg.claudeApiKey || '',
+        model: cfg.claudeModel?.trim() || 'claude-3-5-sonnet-latest',
+      };
+    case 'deepseek':
+      return {
+        provider,
+        shortLabel: 'DeepSeek',
+        label: 'DeepSeek',
+        apiKey: cfg.deepSeekApiKey || '',
+        model: cfg.deepSeekModel?.trim() || 'deepseek-chat',
+      };
+    default:
+      return {
+        provider: 'dagangbot',
+        shortLabel: 'DagangBot',
+        label: 'DagangBot AI Gateway',
+        apiKey: cfg.dagangBotApiKey || '',
+        model: cfg.dagangBotModel?.trim() || 'gpt-4o-mini',
+      };
+  }
+}
+
+function formatSaldoIDR(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  const cleaned = trimmed.replace(/[^0-9.-]/g, '');
+  const num = Number(cleaned);
+  if (!Number.isNaN(num) && Number.isFinite(num) && cleaned !== '') {
+    return `Rp ${new Intl.NumberFormat('id-ID').format(num)}`;
+  }
+  return trimmed;
+}
+
+function countPlainWords(html: string): number {
+  const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  return text ? text.split(' ').length : 0;
+}
+
+function pickGalleryImageForArticle(
+  assets: SiteMediaSummary[],
+  art: ParsedImportArticle,
+  mode: 'smart' | 'random',
+  index: number
+): string {
+  if (assets.length === 0) return '';
+  if (mode === 'random') {
+    return assets[index % assets.length]?.url || '';
+  }
+  const queryTokens = `${art.title} ${art.focusKeyphrase || ''} ${art.category || ''}`
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+  let best = assets[index % assets.length];
+  let bestScore = -1;
+  for (const asset of assets) {
+    const hay = `${asset.title} ${asset.altText || ''}`.toLowerCase();
+    let score = 0;
+    for (const token of queryTokens) {
+      if (hay.includes(token)) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = asset;
+    }
+  }
+  return best?.url || '';
 }
 
 const DEFAULT_CATEGORIES = [
@@ -195,12 +352,40 @@ interface AdminDagangBotPanelProps {
 
 const DEFAULT_CONFIG: DagangBotConfig = {
   blogApiToken: '',
+  textProvider: 'dagangbot',
+  openAiApiKey: '',
+  openAiModel: 'gpt-4o-mini',
+  claudeApiKey: '',
+  claudeModel: 'claude-3-5-sonnet-latest',
+  deepSeekApiKey: '',
+  deepSeekModel: 'deepseek-chat',
   dagangBotApiKey: '',
-  dagangBotEndpointUrl: '',
-  dagangBotModel: '',
+  dagangBotAllInOneKey: '',
+  dagangBotEndpointUrl: 'https://dagangbot.co.id/api/v1/ai',
+  dagangBotModel: 'gpt-4o-mini',
+  dagangBotBalance: '',
+  showSaldo: true,
+  minWordsTofu: 800,
+  minWordsMofu: 1200,
+  minWordsBofu: 1000,
+  defaultTone: TONE_PRESETS[0],
+  batchSize: 10,
+  defaultFileFormat: 'batch',
+  defaultCategory: '',
   defaultAuthorName: 'DagangRank AI',
   defaultStatus: 'draft',
   autoPublishAllowed: false,
+  autoGenerateInlineImages: true,
+  autoGenerateThumbnail: true,
+  articleImageSource: 'ai',
+  thumbnailImageSource: 'ai',
+  galleryMatchMode: 'smart',
+  imageRatio: '16:9',
+  illustrationsPerArticle: 'auto',
+  imageModel: 'dagangbot',
+  imageQuality: 'medium',
+  imageStyle: DEFAULT_IMAGE_STYLE,
+  promptTemplate: DEFAULT_PROMPT_TEMPLATE,
   siteProfile: {
     siteName: 'Sardeka',
     siteUrl: 'https://www.sardeka.my.id',
@@ -252,6 +437,11 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   } | null>(null);
 
   const [showDagangKey, setShowDagangKey] = useState(false);
+  const [showOpenAIKey, setShowOpenAIKey] = useState(false);
+  const [showClaudeKey, setShowClaudeKey] = useState(false);
+  const [showDeepSeekKey, setShowDeepSeekKey] = useState(false);
+  const [showAllInOneKey, setShowAllInOneKey] = useState(false);
+  const [showLockedPrompt, setShowLockedPrompt] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const [bulkKeywordsInput, setBulkKeywordsInput] = useState('');
@@ -286,9 +476,7 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   const [uploadedFileNames, setUploadedFileNames] = useState<string[]>([]);
   const [showRawJsonPaste, setShowRawJsonPaste] = useState(false);
   const [promptCategory, setPromptCategory] = useState('auto');
-  const [promptTone, setPromptTone] = useState(
-    'Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.'
-  );
+  const [promptTone, setPromptTone] = useState(TONE_PRESETS[0]);
   const [promptStatusMode, setPromptStatusMode] = useState<'draft' | 'scheduled' | 'published'>('draft');
   const [batchSize, setBatchSize] = useState(10);
   const [aiFileFormat, setAiFileFormat] = useState<'batch' | 'single'>('batch');
@@ -296,10 +484,9 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
 
   // Generator Gambar helpers
   const [imgKeyword, setImgKeyword] = useState('');
-  const imgStyle = 'Editorial fotografi bersih, pencahayaan natural';
   const [imgModel, setImgModel] = useState('dagangbot');
-  const [imgRatio, setImgRatio] = useState('Landscape 16:9 (Rekomendasi Blog & Thumbnail)');
-  const [imgQuality, setImgQuality] = useState('Sedang (Rekomendasi - Cepat & Tajam)');
+  const [imgRatio, setImgRatio] = useState<'16:9' | '1:1' | '9:16'>('16:9');
+  const [imgQuality, setImgQuality] = useState<'low' | 'medium' | 'high'>('medium');
   const [imgPreviewUrl, setImgPreviewUrl] = useState('');
   const [imgGeneratedPromptOutput, setImgGeneratedPromptOutput] = useState('');
 
@@ -307,12 +494,12 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   const [siteCategories, setSiteCategories] = useState<string[]>(DEFAULT_CATEGORIES);
   const [recentArticles, setRecentArticles] = useState<SiteArticleSummary[]>([]);
   const [scheduledArticles, setScheduledArticles] = useState<SiteArticleSummary[]>([]);
+  const [mediaAssets, setMediaAssets] = useState<SiteMediaSummary[]>([]);
   const [aiRunningTask, setAiRunningTask] = useState<string | null>(null);
   const [queueActionLoading, setQueueActionLoading] = useState<string | null>(null);
 
-  const hasLiveAiConfig = Boolean(
-    config.dagangBotApiKey.trim() && (config.dagangBotEndpointUrl || '').trim()
-  );
+  const activeAi = useMemo(() => getProviderMeta(config), [config]);
+  const hasLiveAiConfig = Boolean(activeAi.apiKey.trim());
 
   const categoryOptions = useMemo(() => {
     const merged = [...DEFAULT_CATEGORIES];
@@ -339,12 +526,41 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
       const loadedKeywords: DagangBotKeywordItem[] = Array.isArray(incoming.keywords)
         ? incoming.keywords
         : [];
-      setConfig({
+      const mergedConfig: DagangBotConfig = {
         ...DEFAULT_CONFIG,
         ...incoming,
+        promptTemplate:
+          typeof incoming.promptTemplate === 'string' && incoming.promptTemplate.trim()
+            ? incoming.promptTemplate
+            : DEFAULT_PROMPT_TEMPLATE,
+        imageStyle:
+          typeof incoming.imageStyle === 'string' && incoming.imageStyle.trim()
+            ? incoming.imageStyle
+            : DEFAULT_IMAGE_STYLE,
+        defaultTone:
+          typeof incoming.defaultTone === 'string' && incoming.defaultTone.trim()
+            ? incoming.defaultTone
+            : TONE_PRESETS[0],
         siteProfile: { ...DEFAULT_CONFIG.siteProfile, ...(incoming.siteProfile || {}) },
         keywords: loadedKeywords,
-      });
+      };
+      setConfig(mergedConfig);
+      setBatchSize(mergedConfig.batchSize > 0 ? mergedConfig.batchSize : 10);
+      setAiFileFormat(mergedConfig.defaultFileFormat === 'single' ? 'single' : 'batch');
+      setPromptTone(mergedConfig.defaultTone || TONE_PRESETS[0]);
+      setPromptCategory(mergedConfig.defaultCategory || 'auto');
+      setUploadCategory(mergedConfig.defaultCategory || 'auto');
+      setImgModel(mergedConfig.imageModel || 'dagangbot');
+      setImgRatio(
+        mergedConfig.imageRatio === '1:1' || mergedConfig.imageRatio === '9:16'
+          ? mergedConfig.imageRatio
+          : '16:9'
+      );
+      setImgQuality(
+        mergedConfig.imageQuality === 'low' || mergedConfig.imageQuality === 'high'
+          ? mergedConfig.imageQuality
+          : 'medium'
+      );
       if (loadedKeywords.length > 0) {
         setFinalFunnelLine(buildFunnelLine(loadedKeywords));
       } else {
@@ -357,6 +573,7 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
         }
         setRecentArticles(Array.isArray(ctx.recentArticles) ? ctx.recentArticles : []);
         setScheduledArticles(Array.isArray(ctx.scheduledArticles) ? ctx.scheduledArticles : []);
+        setMediaAssets(Array.isArray(ctx.mediaAssets) ? ctx.mediaAssets : []);
       }
       setLogs(Array.isArray(json.data?.logs) ? json.data.logs : []);
     } catch (err: unknown) {
@@ -394,24 +611,76 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
+          textProvider: next.textProvider,
+          openAiApiKey: next.openAiApiKey,
+          openAiModel: next.openAiModel,
+          claudeApiKey: next.claudeApiKey,
+          claudeModel: next.claudeModel,
+          deepSeekApiKey: next.deepSeekApiKey,
+          deepSeekModel: next.deepSeekModel,
           dagangBotApiKey: next.dagangBotApiKey,
+          dagangBotAllInOneKey: next.dagangBotAllInOneKey,
           dagangBotEndpointUrl: next.dagangBotEndpointUrl || '',
           dagangBotModel: next.dagangBotModel || '',
+          showSaldo: next.showSaldo,
+          minWordsTofu: next.minWordsTofu,
+          minWordsMofu: next.minWordsMofu,
+          minWordsBofu: next.minWordsBofu,
+          defaultTone: next.defaultTone,
+          batchSize: next.batchSize,
+          defaultFileFormat: next.defaultFileFormat,
+          defaultCategory: next.defaultCategory,
           defaultAuthorName: next.defaultAuthorName,
           defaultStatus: next.defaultStatus,
           autoPublishAllowed: next.autoPublishAllowed,
+          autoGenerateInlineImages: next.autoGenerateInlineImages,
+          autoGenerateThumbnail: next.autoGenerateThumbnail,
+          articleImageSource: next.articleImageSource,
+          thumbnailImageSource: next.thumbnailImageSource,
+          galleryMatchMode: next.galleryMatchMode,
+          imageRatio: next.imageRatio,
+          illustrationsPerArticle: next.illustrationsPerArticle,
+          imageModel: next.imageModel,
+          imageQuality: next.imageQuality,
+          imageStyle: next.imageStyle,
+          promptTemplate: next.promptTemplate,
           siteProfile: next.siteProfile,
           keywords: next.keywords,
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || 'Gagal menyimpan konfigurasi');
-      setConfig({
+      const saved: DagangBotConfig = {
         ...DEFAULT_CONFIG,
         ...json.data,
+        promptTemplate:
+          typeof json.data?.promptTemplate === 'string' && json.data.promptTemplate.trim()
+            ? json.data.promptTemplate
+            : DEFAULT_PROMPT_TEMPLATE,
+        imageStyle:
+          typeof json.data?.imageStyle === 'string' && json.data.imageStyle.trim()
+            ? json.data.imageStyle
+            : DEFAULT_IMAGE_STYLE,
+        defaultTone:
+          typeof json.data?.defaultTone === 'string' && json.data.defaultTone.trim()
+            ? json.data.defaultTone
+            : TONE_PRESETS[0],
         siteProfile: { ...DEFAULT_CONFIG.siteProfile, ...(json.data?.siteProfile || {}) },
         keywords: Array.isArray(json.data?.keywords) ? json.data.keywords : [],
-      });
+      };
+      setConfig(saved);
+      setBatchSize(saved.batchSize > 0 ? saved.batchSize : 10);
+      setAiFileFormat(saved.defaultFileFormat === 'single' ? 'single' : 'batch');
+      setPromptTone(saved.defaultTone || TONE_PRESETS[0]);
+      setPromptCategory(saved.defaultCategory || 'auto');
+      setUploadCategory(saved.defaultCategory || 'auto');
+      setImgModel(saved.imageModel || 'dagangbot');
+      setImgRatio(
+        saved.imageRatio === '1:1' || saved.imageRatio === '9:16' ? saved.imageRatio : '16:9'
+      );
+      setImgQuality(
+        saved.imageQuality === 'low' || saved.imageQuality === 'high' ? saved.imageQuality : 'medium'
+      );
       onNotify?.(successMsg);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi');
@@ -589,7 +858,15 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
+          textProvider: config.textProvider,
+          openAiApiKey: config.openAiApiKey,
+          openAiModel: config.openAiModel,
+          claudeApiKey: config.claudeApiKey,
+          claudeModel: config.claudeModel,
+          deepSeekApiKey: config.deepSeekApiKey,
+          deepSeekModel: config.deepSeekModel,
           dagangBotApiKey: config.dagangBotApiKey,
+          dagangBotAllInOneKey: config.dagangBotAllInOneKey,
           dagangBotEndpointUrl: config.dagangBotEndpointUrl || '',
           dagangBotModel: config.dagangBotModel || '',
         }),
@@ -603,6 +880,9 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
         return;
       }
       const d = json.data || {};
+      if (typeof d.balance === 'string' && d.balance.trim()) {
+        setConfig((prev) => ({ ...prev, dagangBotBalance: d.balance.trim() }));
+      }
       setConnectionTestResult({
         ok: Boolean(d.ok ?? true),
         message: d.message || 'Koneksi berhasil.',
@@ -621,47 +901,80 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     }
   };
 
+  const resolvedPromptInstructions = useMemo(() => {
+    const raw = (config.promptTemplate || DEFAULT_PROMPT_TEMPLATE).trim() || DEFAULT_PROMPT_TEMPLATE;
+    return raw
+      .replace(/\{\{MIN_TOFU\}\}/g, String(config.minWordsTofu || 800))
+      .replace(/\{\{MIN_MOFU\}\}/g, String(config.minWordsMofu || 1200))
+      .replace(/\{\{MIN_BOFU\}\}/g, String(config.minWordsBofu || 1000));
+  }, [config.promptTemplate, config.minWordsTofu, config.minWordsMofu, config.minWordsBofu]);
+
   const generatedPrompt = useMemo(() => {
     const p = config.siteProfile;
     const activeKws = config.keywords.filter((k) => k.status !== 'done').slice(0, 15);
+    const defaultCat = config.defaultCategory || 'Business Growth';
     const kwLines =
       activeKws.length > 0
         ? activeKws
-          .map(
-            (k, i) =>
-              `${i + 1}. Keyword: "${k.keyword}" | Funnel: ${k.funnel || 'TOFU'} | Kategori: "${k.category || 'Business Growth'
-              }"${k.title ? ` | Saran Judul: "${k.title}"` : ''}`
-          )
-          .join('\n')
-        : '1. Keyword: "contoh kata kunci seo" | Funnel: TOFU | Kategori: "Business Growth"';
+            .map(
+              (k, i) =>
+                `${i + 1}. Keyword: "${k.keyword}" | Funnel: ${k.funnel || 'TOFU'} | Kategori: "${
+                  k.category || defaultCat
+                }"${k.title ? ` | Saran Judul: "${k.title}"` : ''}`
+            )
+            .join('\n')
+        : `1. Keyword: "contoh kata kunci seo" | Funnel: TOFU | Kategori: "${defaultCat}"`;
 
-    return `Buatkan artikel SEO berbahasa ${p.language || 'Bahasa Indonesia'} untuk website "${p.siteName || 'Sardeka'
-      }" (${p.siteUrl || 'https://www.sardeka.my.id'}).
+    const imageBriefRule = config.autoGenerateInlineImages
+      ? `Sertakan instruksi singkat gambar ilustrasi (rasio ${config.imageRatio || '16:9'}, gaya: ${
+          config.imageStyle || DEFAULT_IMAGE_STYLE
+        }, jumlah ilustrasi: ${config.illustrationsPerArticle || 'auto'}) apabila dibutuhkan di dalam artikel.`
+      : 'Jangan menyertakan gambar ilustrasi tambahan di dalam isi artikel.';
+
+    return `Buatkan artikel SEO berbahasa ${p.language || 'Bahasa Indonesia'} untuk website "${
+      p.siteName || 'Sardeka'
+    }" (${p.siteUrl || 'https://www.sardeka.my.id'}).
+- Nama Brand Resmi (wajib disebut di artikel & minimal 1x di CTA): ${p.siteName || 'Sardeka'}
 - Niche/Topik: ${p.niche || 'Bisnis & Teknologi'}
 - Target Audiens: ${p.targetAudience || 'Pembaca umum & pelaku usaha'}
-- Gaya Bahasa: ${p.toneOfVoice || 'Profesional & mudah dipahami'}
+- Gaya Bahasa Bawaan: ${config.defaultTone || p.toneOfVoice || 'Profesional & mudah dipahami'}
 ${p.callToAction ? `- CTA Penutup: ${p.callToAction}\n` : ''}${
       p.companyProfile?.trim()
         ? `\nData Profil Perusahaan / Website (Acuan Konten & Internal Link):\n${p.companyProfile.trim()}\n`
         : ''
     }
-Daftar Kata Kunci & Funnel Target (TOFU=Edukasi, MOFU=Perbandingan/Solusi, BOFU=Konversi/Aksi):
+${resolvedPromptInstructions}
+
+Catatan Media & Visual:
+${imageBriefRule}
+
+Daftar Kata Kunci & Funnel Target:
 ${kwLines}
 
-Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan format persis seperti ini agar bisa langsung di-upload ke menu "5. Upload JSON":
+Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan format persis seperti ini agar bisa langsung di-upload ke menu "Upload JSON":
 [
   {
     "title": "Judul artikel SEO yang menarik",
     "summary": "Ringkasan 1-2 kalimat untuk preview beranda",
     "content": "<h2>Subjudul</h2><p>Isi artikel lengkap terstruktur dengan H2, H3, dan paragraf rapi...</p>",
-    "category": "Business Growth",
+    "category": "${defaultCat}",
     "tags": ["Tag1", "Tag2", "Tag3"],
     "focusKeyphrase": "kata kunci utama",
     "metaTitle": "Meta Title SEO (maks 60 karakter)",
     "metaDescription": "Meta Description SEO (maks 155 karakter)"
   }
 ]`;
-  }, [config.siteProfile, config.keywords]);
+  }, [
+    config.siteProfile,
+    config.keywords,
+    config.defaultCategory,
+    config.defaultTone,
+    config.autoGenerateInlineImages,
+    config.imageRatio,
+    config.imageStyle,
+    config.illustrationsPerArticle,
+    resolvedPromptInstructions,
+  ]);
 
   const parsedJsonPreview = useMemo<{ items: ParsedImportArticle[]; parseError: string }>(() => {
     const trimmed = rawJsonInput.trim();
@@ -710,9 +1023,31 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
           startISO = parsed.toISOString();
         }
       }
-      const articlesToSend = parsedJsonPreview.items.map((item) =>
-        uploadCategory !== 'auto' ? { ...item, category: uploadCategory } : item
-      );
+      const articlesToSend = parsedJsonPreview.items.map((item, idx) => {
+        const resolvedCat =
+          uploadCategory !== 'auto'
+            ? uploadCategory
+            : item.category?.trim() || config.defaultCategory || undefined;
+        let resolvedCover = item.coverImage;
+        if (
+          !resolvedCover &&
+          config.autoGenerateThumbnail &&
+          config.thumbnailImageSource === 'gallery' &&
+          mediaAssets.length > 0
+        ) {
+          resolvedCover = pickGalleryImageForArticle(
+            mediaAssets,
+            item,
+            config.galleryMatchMode || 'smart',
+            idx
+          );
+        }
+        return {
+          ...item,
+          ...(resolvedCat ? { category: resolvedCat } : {}),
+          ...(resolvedCover ? { coverImage: resolvedCover } : {}),
+        };
+      });
       const res = await fetch('/api/admin/integrations/dagangbot/import', {
         method: 'POST',
         headers: {
@@ -779,8 +1114,9 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
 
   const generatedImagePrompt = useMemo(() => {
     const topic = imgKeyword.trim() || config.keywords[0]?.keyword || config.siteProfile.niche;
-    return `Create a clean, modern 16:9 editorial blog cover image about "${topic}". Style: ${imgStyle}. No text or watermark inside the image, high contrast, crisp composition.`;
-  }, [imgKeyword, imgStyle, config.keywords, config.siteProfile.niche]);
+    const style = config.imageStyle?.trim() || DEFAULT_IMAGE_STYLE;
+    return `Create a clean, modern ${imgRatio} editorial blog cover image about "${topic}". Style: ${style}. No text or watermark inside the image, high contrast, crisp composition.`;
+  }, [imgKeyword, config.imageStyle, imgRatio, config.keywords, config.siteProfile.niche]);
 
   const formatDate = (iso?: string) => {
     if (!iso) return '—';
@@ -803,7 +1139,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
     [logs]
   );
 
-  if (loading && !config.updatedAt && !config.dagangBotApiKey) {
+  if (loading && !config.updatedAt && !activeAi.apiKey) {
     return (
       <div className="bg-white rounded-2xl border border-[#EAECF0] p-8 text-center text-sm text-[#667085]">
         Memuat DagangRank AI...
@@ -834,18 +1170,24 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
             </span>
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold border ${
-                config.dagangBotApiKey
+                activeAi.apiKey
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   : 'bg-slate-50 text-slate-600 border-slate-200'
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  config.dagangBotApiKey ? 'bg-emerald-500' : 'bg-slate-400'
+                  activeAi.apiKey ? 'bg-emerald-500' : 'bg-slate-400'
                 }`}
               />
-              DagangBot • {config.dagangBotApiKey ? 'Aktif' : 'Belum Diisi'}
+              {activeAi.shortLabel} • {activeAi.apiKey ? 'Aktif' : 'Belum Diisi'}
             </span>
+            {config.showSaldo && activeAi.provider === 'dagangbot' && config.dagangBotBalance && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                <Wallet className="w-3 h-3" />
+                Saldo: {formatSaldoIDR(config.dagangBotBalance)}
+              </span>
+            )}
           </div>
         </div>
 
@@ -927,15 +1269,15 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                 <span className="text-[11px] font-medium text-[#667085]">Provider AI Teks</span>
                 <Bot className="w-3.5 h-3.5 text-slate-400" />
               </div>
-              <div className="text-sm font-bold text-[#101828]">DagangBot (dagangbot)</div>
+              <div className="text-sm font-bold text-[#101828] truncate">{activeAi.label}</div>
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
                 className={`text-[11px] font-semibold cursor-pointer ${
-                  config.dagangBotApiKey ? 'text-emerald-600' : 'text-amber-600'
+                  activeAi.apiKey ? 'text-emerald-600' : 'text-amber-600'
                 }`}
               >
-                {config.dagangBotApiKey ? '✓ Siap dipakai' : 'Isi API Key di Pengaturan →'}
+                {activeAi.apiKey ? '✓ Siap dipakai' : 'Isi API Key di Pengaturan →'}
               </button>
             </div>
 
@@ -944,9 +1286,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                 <span className="text-[11px] font-medium text-[#667085]">Model AI Aktif</span>
                 <Sparkles className="w-3.5 h-3.5 text-slate-400" />
               </div>
-              <div className="text-sm font-bold text-[#101828] truncate">
-                {config.dagangBotModel?.trim() || 'Default (gpt-4o-mini)'}
-              </div>
+              <div className="text-sm font-bold text-[#101828] truncate">{activeAi.model}</div>
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
@@ -1121,19 +1461,25 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                     </span>
                   </div>
                   <div className="py-2 flex items-center justify-between gap-2">
-                    <span className="text-[#667085]">Model AI teks</span>
-                    <span className="font-semibold text-[#101828] font-mono text-[11px]">
-                      {config.dagangBotModel?.trim() || 'gpt-4o-mini'}
+                    <span className="text-[#667085]">Provider &amp; Model</span>
+                    <span className="font-semibold text-[#101828] font-mono text-[11px] truncate max-w-[190px]">
+                      {activeAi.shortLabel} · {activeAi.model}
                     </span>
                   </div>
                   <div className="py-2 flex items-center justify-between gap-2">
-                    <span className="text-[#667085]">Endpoint AI</span>
+                    <span className="text-[#667085]">Min kata (T/M/B)</span>
+                    <span className="font-semibold text-[#101828]">
+                      {config.minWordsTofu}/{config.minWordsMofu}/{config.minWordsBofu}
+                    </span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-2">
+                    <span className="text-[#667085]">Koneksi AI</span>
                     <span
                       className={`font-semibold ${
-                        config.dagangBotEndpointUrl ? 'text-emerald-600' : 'text-amber-600'
+                        activeAi.apiKey ? 'text-emerald-600' : 'text-amber-600'
                       }`}
                     >
-                      {config.dagangBotEndpointUrl ? '✓ Terisi' : 'Belum diisi'}
+                      {activeAi.apiKey ? '✓ Terisi' : 'Belum diisi'}
                     </span>
                   </div>
                   <div className="py-2 flex items-center justify-between gap-2">
@@ -2119,32 +2465,7 @@ Format output sebagai tabel markdown:
                     onChange={setPromptTone}
                     ariaLabel="Gaya bahasa artikel"
                     className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
-                    options={[
-                      {
-                        value:
-                          'Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.',
-                        label:
-                          'Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.',
-                      },
-                      {
-                        value:
-                          'Formal & Korporat — Tegas, terstruktur, dan berwibawa untuk segmen B2B.',
-                        label:
-                          'Formal & Korporat — Tegas, terstruktur, dan berwibawa untuk segmen B2B.',
-                      },
-                      {
-                        value:
-                          'Storytelling & Edukatif — Mengalir dengan studi kasus praktis dan contoh nyata.',
-                        label:
-                          'Storytelling & Edukatif — Mengalir dengan studi kasus praktis dan contoh nyata.',
-                      },
-                      {
-                        value:
-                          'Singkat, Padat & To-the-Point — Langsung ke inti solusi dan langkah aksi.',
-                        label:
-                          'Singkat, Padat & To-the-Point — Langsung ke inti solusi dan langkah aksi.',
-                      },
-                    ]}
+                    options={TONE_PRESETS.map((tone) => ({ value: tone, label: tone }))}
                   />
                   <p className="text-[11px] text-[#667085]">
                     Pilih karakter gaya penyampaian artikel untuk branding bisnis dan kenyamanan pembaca.
@@ -2570,26 +2891,61 @@ Format output sebagai tabel markdown:
                 )}
               </div>
 
-              {parsedJsonPreview.items.length > 0 && (
-                <div className="space-y-2 border-t border-[#EAECF0] pt-4">
-                  <div className="text-xs font-bold text-[#101828]">
-                    Pratinjau Siap Impor ({parsedJsonPreview.items.length} artikel)
+              {parsedJsonPreview.items.length > 0 && (() => {
+                const minWordFloor = Math.min(
+                  config.minWordsTofu || 800,
+                  config.minWordsMofu || 1200,
+                  config.minWordsBofu || 1000
+                );
+                return (
+                  <div className="space-y-2 border-t border-[#EAECF0] pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#101828]">
+                      <span>Pratinjau Siap Impor ({parsedJsonPreview.items.length} artikel)</span>
+                      <span className="text-[11px] font-normal text-[#667085]">
+                        Batas minimal kata: {minWordFloor} kata
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[#EAECF0] border border-[#EAECF0] rounded-xl overflow-hidden max-h-60 overflow-y-auto">
+                      {parsedJsonPreview.items.map((art, i) => {
+                        const words = countPlainWords(art.content);
+                        const isShort = words < minWordFloor;
+                        const usesGalleryThumb =
+                          !art.coverImage &&
+                          config.autoGenerateThumbnail &&
+                          config.thumbnailImageSource === 'gallery' &&
+                          mediaAssets.length > 0;
+                        return (
+                          <div key={i} className="px-4 py-2.5 text-xs flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-[#101828] truncate">{art.title}</p>
+                              <p className="text-[11px] text-[#667085] truncate">
+                                Kategori:{' '}
+                                {uploadCategory !== 'auto'
+                                  ? uploadCategory
+                                  : art.category || config.defaultCategory || 'Business Growth'}
+                                {art.focusKeyphrase ? ` • Keyphrase: ${art.focusKeyphrase}` : ''}
+                                {` • ${words} kata`}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {usesGalleryThumb && (
+                                <span className="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-[10px] font-semibold text-blue-700">
+                                  Thumb Galeri
+                                </span>
+                              )}
+                              {isShort && (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                                  &lt; {minWordFloor} kata
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="divide-y divide-[#EAECF0] border border-[#EAECF0] rounded-xl overflow-hidden max-h-60 overflow-y-auto">
-                    {parsedJsonPreview.items.map((art, i) => (
-                      <div key={i} className="px-4 py-2.5 text-xs flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#101828] truncate">{art.title}</p>
-                          <p className="text-[11px] text-[#667085] truncate">
-                            Kategori: {uploadCategory !== 'auto' ? uploadCategory : art.category || 'Business Growth'}
-                            {art.focusKeyphrase ? ` • Keyphrase: ${art.focusKeyphrase}` : ''}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           </div>
         );
@@ -2941,13 +3297,23 @@ Format output sebagai tabel markdown:
 
       {/* TAB 8: GENERATOR GAMBAR MANDIRI */}
       {activeTab === 'images' && (() => {
-        const rawKey = config.dagangBotApiKey || '';
+        const imgProviderLabel =
+          config.textProvider === 'openai' && config.openAiApiKey
+            ? 'OpenAI'
+            : config.dagangBotApiKey
+              ? 'DagangBot Gateway'
+              : 'OpenAI / DagangBot';
+        const rawKey =
+          config.textProvider === 'openai' && config.openAiApiKey
+            ? config.openAiApiKey
+            : config.dagangBotApiKey || config.openAiApiKey || '';
         const maskedKey =
           rawKey.length > 8
             ? `${rawKey.slice(0, 4)}••••${rawKey.slice(-4)}`
             : rawKey
               ? '••••••••'
               : '';
+        const activeImgStyle = config.imageStyle?.trim() || DEFAULT_IMAGE_STYLE;
 
         return (
           <div className="space-y-5">
@@ -2991,13 +3357,13 @@ Format output sebagai tabel markdown:
                       {rawKey ? (
                         <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
                           <span className="font-mono font-semibold">
-                            ✓ DagangBot · {maskedKey}
+                            ✓ {imgProviderLabel} · {maskedKey}
                           </span>
                           <span className="text-[11px] text-emerald-700">dari Pengaturan</span>
                         </div>
                       ) : (
                         <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
-                          Belum ada API Key DagangBot tersimpan di Pengaturan.
+                          Belum ada API Key DagangBot atau OpenAI tersimpan di Pengaturan.
                         </div>
                       )}
                       <button
@@ -3020,12 +3386,14 @@ Format output sebagai tabel markdown:
                         ariaLabel="Model gambar"
                         className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
                         options={[
-                          { value: 'dagangbot', label: 'Ikuti model DagangBot (dagangbot)' },
+                          { value: 'dagangbot', label: 'Otomatis ikuti Provider Aktif (Rekomendasi)' },
+                          { value: 'dall-e-3', label: 'DALL-E 3 (Kualitas Tinggi)' },
+                          { value: 'dall-e-2', label: 'DALL-E 2 (Hemat / Alternatif)' },
                           { value: 'manual', label: 'Mode Prompt Manual (Copy ke AI Eksternal)' },
                         ]}
                       />
                       <p className="text-[11px] text-[#667085]">
-                        Otomatis memakai konfigurasi DagangBot dari Pengaturan.
+                        Bawaan diambil dari pengaturan Gambar Otomatis. Gaya aktif: <em>{activeImgStyle}</em>.
                       </p>
                     </div>
                   </div>
@@ -3036,19 +3404,15 @@ Format output sebagai tabel markdown:
                     <div className="space-y-1">
                       <CustomSelect
                         value={imgRatio}
-                        onChange={setImgRatio}
+                        onChange={(v) =>
+                          setImgRatio(v === '1:1' || v === '9:16' ? v : '16:9')
+                        }
                         ariaLabel="Rasio & orientasi gambar"
                         className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
                         options={[
-                          {
-                            value: 'Landscape 16:9 (Rekomendasi Blog & Thumbnail)',
-                            label: 'Landscape 16:9 (Rekomendasi Blog & Thumbnail)',
-                          },
-                          { value: 'Square 1:1 (Sosial Media)', label: 'Square 1:1 (Sosial Media)' },
-                          {
-                            value: 'Portrait 4:5 (Mobile / Reels)',
-                            label: 'Portrait 4:5 (Mobile / Reels)',
-                          },
+                          { value: '16:9', label: 'Landscape 16:9 (Rekomendasi Blog & Thumbnail)' },
+                          { value: '1:1', label: 'Persegi 1:1 (Infografis & Standar)' },
+                          { value: '9:16', label: 'Portrait 9:16 (Vertikal & Mobile)' },
                         ]}
                       />
                       <p className="text-[11px] text-[#667085]">
@@ -3063,15 +3427,15 @@ Format output sebagai tabel markdown:
                     <span className="font-semibold text-[#344054] pt-2">Kualitas</span>
                     <CustomSelect
                       value={imgQuality}
-                      onChange={setImgQuality}
+                      onChange={(v) =>
+                        setImgQuality(v === 'low' || v === 'high' ? v : 'medium')
+                      }
                       ariaLabel="Kualitas gambar"
                       className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
                       options={[
-                        {
-                          value: 'Sedang (Rekomendasi - Cepat & Tajam)',
-                          label: 'Sedang (Rekomendasi - Cepat & Tajam)',
-                        },
-                        { value: 'Tinggi (Detail Maksimal)', label: 'Tinggi (Detail Maksimal)' },
+                        { value: 'low', label: 'Rendah (paling murah)' },
+                        { value: 'medium', label: 'Sedang (Rekomendasi — Cepat & Tajam)' },
+                        { value: 'high', label: 'Tinggi (Detail Maksimal)' },
                       ]}
                     />
                   </div>
@@ -3087,15 +3451,16 @@ Format output sebagai tabel markdown:
                         config.keywords[0]?.keyword ||
                         config.siteProfile.niche ||
                         'ilustrasi bisnis modern';
-                      const fullPrompt = `${desc}. Rasio: ${imgRatio}. Kualitas: ${imgQuality}. Gaya: ${imgStyle}. Tanpa teks, tanpa watermark, format WebP siap pakai.`;
+                      const fullPrompt = `${desc}. Rasio: ${imgRatio}. Kualitas: ${imgQuality}. Gaya: ${activeImgStyle}. Tanpa teks, tanpa watermark, format WebP siap pakai.`;
                       setImgGeneratedPromptOutput(fullPrompt);
 
                       if (hasLiveAiConfig && imgModel !== 'manual') {
-                        const size = imgRatio.includes('1:1')
-                          ? '1024x1024'
-                          : imgRatio.includes('4:5')
-                            ? '1024x1280'
-                            : '1792x1024';
+                        const size =
+                          imgRatio === '1:1'
+                            ? '1024x1024'
+                            : imgRatio === '9:16'
+                              ? '1024x1792'
+                              : '1792x1024';
                         try {
                           const res = await callAiExecute('generate_image', fullPrompt, undefined, size);
                           if (res.imageUrl) {
@@ -3216,121 +3581,652 @@ Format output sebagai tabel markdown:
         );
       })()}
 
-      {/* TAB 9: PENGATURAN (API KEY, ENDPOINT, MODEL & TEST KONEKSI) */}
+      {/* TAB 9: PENGATURAN LENGKAP (UMUM, SALDO, API MULTI-PROVIDER, GAMBAR, PROMPT) */}
       {activeTab === 'settings' && (
-        <div className="space-y-6">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void persistConfig(
-                {
-                  dagangBotApiKey: config.dagangBotApiKey,
-                  dagangBotEndpointUrl: config.dagangBotEndpointUrl,
-                  dagangBotModel: config.dagangBotModel,
-                  defaultAuthorName: config.defaultAuthorName,
-                  defaultStatus: config.defaultStatus,
-                  autoPublishAllowed: config.autoPublishAllowed,
-                },
-                'Pengaturan API Key, Model & default berhasil disimpan.'
-              );
-            }}
-            className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-5"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[var(--brand-accent)] flex items-center justify-center shrink-0">
-                  <Bot className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-[#101828]">
-                    Koneksi &amp; Model DagangRank AI
-                  </h2>
-                  <p className="text-xs text-[#667085] mt-0.5">
-                    Masukkan API Key, URL Endpoint AI (misal DagangBot AI Gateway atau provider OpenAI-compatible), dan nama Model yang dipakai.
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void persistConfig(
+              {
+                textProvider: config.textProvider,
+                openAiApiKey: config.openAiApiKey,
+                openAiModel: config.openAiModel,
+                claudeApiKey: config.claudeApiKey,
+                claudeModel: config.claudeModel,
+                deepSeekApiKey: config.deepSeekApiKey,
+                deepSeekModel: config.deepSeekModel,
+                dagangBotApiKey: config.dagangBotApiKey,
+                dagangBotAllInOneKey: config.dagangBotAllInOneKey,
+                dagangBotEndpointUrl: config.dagangBotEndpointUrl,
+                dagangBotModel: config.dagangBotModel,
+                showSaldo: config.showSaldo,
+                minWordsTofu: config.minWordsTofu,
+                minWordsMofu: config.minWordsMofu,
+                minWordsBofu: config.minWordsBofu,
+                defaultTone: config.defaultTone,
+                batchSize: config.batchSize,
+                defaultFileFormat: config.defaultFileFormat,
+                defaultCategory: config.defaultCategory,
+                defaultAuthorName: config.defaultAuthorName,
+                defaultStatus: config.defaultStatus,
+                autoPublishAllowed: config.autoPublishAllowed,
+                autoGenerateInlineImages: config.autoGenerateInlineImages,
+                autoGenerateThumbnail: config.autoGenerateThumbnail,
+                articleImageSource: config.articleImageSource,
+                thumbnailImageSource: config.thumbnailImageSource,
+                galleryMatchMode: config.galleryMatchMode,
+                imageRatio: config.imageRatio,
+                illustrationsPerArticle: config.illustrationsPerArticle,
+                imageModel: config.imageModel,
+                imageQuality: config.imageQuality,
+                imageStyle: config.imageStyle,
+                promptTemplate: config.promptTemplate,
+                siteProfile: config.siteProfile,
+              },
+              'Semua pengaturan DagangRank AI berhasil disimpan.'
+            );
+          }}
+          className="space-y-5"
+        >
+          <div>
+            <h2 className="text-xl font-extrabold tracking-tight text-[#101828]">Pengaturan</h2>
+            <p className="text-xs text-[#667085] mt-0.5">
+              Atur default artikel, koneksi multi-provider API, tampilan saldo, media gambar, dan template prompt.
+            </p>
+          </div>
+
+          {/* SECTION 1: UMUM */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6">
+            <h3 className="text-sm font-bold text-[#101828] pb-3 border-b border-[#EAECF0]">
+              Umum
+            </h3>
+            <div className="divide-y divide-[#EAECF0] text-xs">
+              {/* Minimal jumlah kata */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Minimal jumlah kata</span>
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-3 gap-3 max-w-sm">
+                    <div>
+                      <span className="block text-[11px] font-semibold text-[#667085] mb-1">
+                        TOFU
+                      </span>
+                      <input
+                        type="number"
+                        min={200}
+                        max={5000}
+                        value={config.minWordsTofu}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            minWordsTofu: Math.max(200, Number(e.target.value) || 800),
+                          }))
+                        }
+                        className="w-full min-h-[38px] px-3 py-1.5 text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold text-[#667085] mb-1">
+                        MOFU
+                      </span>
+                      <input
+                        type="number"
+                        min={200}
+                        max={5000}
+                        value={config.minWordsMofu}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            minWordsMofu: Math.max(200, Number(e.target.value) || 1200),
+                          }))
+                        }
+                        className="w-full min-h-[38px] px-3 py-1.5 text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold text-[#667085] mb-1">
+                        BOFU
+                      </span>
+                      <input
+                        type="number"
+                        min={200}
+                        max={5000}
+                        value={config.minWordsBofu}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            minWordsBofu: Math.max(200, Number(e.target.value) || 1000),
+                          }))
+                        }
+                        className="w-full min-h-[38px] px-3 py-1.5 text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Dipakai otomatis pada placeholder prompt artikel dan pemeriksaan pratinjau Upload JSON.
                   </p>
                 </div>
               </div>
-              <span
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${config.dagangBotApiKey
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-slate-50 text-slate-600 border-slate-200'
-                  }`}
-              >
-                {config.dagangBotApiKey ? 'Tersimpan' : 'Belum Diisi'}
-              </span>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#344054]">
-                  API Key / Token AI
-                </label>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1 min-w-0">
-                    <input
-                      type={showDagangKey ? 'text' : 'password'}
-                      value={config.dagangBotApiKey}
-                      onChange={(e) => {
-                        setConnectionTestResult(null);
-                        setConfig((prev) => ({ ...prev, dagangBotApiKey: e.target.value }));
-                      }}
-                      placeholder="dgb_ai_... atau sk-..."
-                      className="w-full min-h-[42px] pl-3.5 pr-10 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowDagangKey((v) => !v)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#667085] hover:text-[#101828] cursor-pointer"
-                      title={showDagangKey ? 'Sembunyikan' : 'Tampilkan'}
-                    >
-                      {showDagangKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!config.dagangBotApiKey}
-                    onClick={() => void handleCopy(config.dagangBotApiKey, 'dagang')}
-                    className="min-h-[42px] px-3 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
-                  >
-                    {copiedField === 'dagang' ? (
-                      <Check className="w-4 h-4 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                    <span className="hidden sm:inline">Copy</span>
-                  </button>
+              {/* Nama Brand / Bisnis */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Nama Brand / Bisnis</span>
+                <div className="space-y-1.5 max-w-lg">
+                  <input
+                    type="text"
+                    value={config.siteProfile.siteName}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        siteProfile: { ...prev.siteProfile, siteName: e.target.value },
+                      }))
+                    }
+                    placeholder="Sardeka"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Nama brand resmi yang wajib disebut dalam artikel dan minimal 1 kali di dalam Call to Action (CTA).
+                  </p>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#344054]">
-                  URL Endpoint API
-                </label>
-                <input
-                  type="url"
-                  value={config.dagangBotEndpointUrl || ''}
-                  onChange={(e) => {
-                    setConnectionTestResult(null);
-                    setConfig((prev) => ({ ...prev, dagangBotEndpointUrl: e.target.value }));
-                  }}
-                  placeholder="https://dagangbot.co.id/api/v1/ai"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
-                />
+              {/* Default Gaya Bahasa */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Default Gaya Bahasa</span>
+                <div className="space-y-1.5 max-w-lg">
+                  <CustomSelect
+                    value={config.defaultTone}
+                    onChange={(val) =>
+                      setConfig((prev) => ({ ...prev, defaultTone: val }))
+                    }
+                    ariaLabel="Default Gaya Bahasa"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={TONE_PRESETS.map((tone) => ({ value: tone, label: tone }))}
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Gaya bahasa bawaan saat menyusun prompt atau membuat artikel baru.
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#344054]">
-                  Model AI
-                </label>
-                <input
-                  type="text"
-                  value={config.dagangBotModel || ''}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, dagangBotModel: e.target.value }))
-                  }
-                  placeholder="conversational-v1 / gpt-4o-mini"
-                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
-                />
+              {/* Artikel per batch */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Artikel per batch</span>
+                <div className="space-y-1.5 max-w-[140px]">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={config.batchSize}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        batchSize: Math.max(1, Math.min(50, Number(e.target.value) || 10)),
+                      }))
+                    }
+                    className="w-full min-h-[38px] px-3 py-1.5 text-sm bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                </div>
+              </div>
+
+              {/* Format file default */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Format file default</span>
+                <div className="max-w-lg">
+                  <CustomSelect
+                    value={config.defaultFileFormat}
+                    onChange={(val) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        defaultFileFormat: val === 'single' ? 'single' : 'batch',
+                      }))
+                    }
+                    ariaLabel="Format file default"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={[
+                      { value: 'batch', label: '1 file berisi semua artikel per batch' },
+                      { value: 'single', label: '1 file per artikel' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* Kategori default */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Kategori default</span>
+                <div className="space-y-1.5 max-w-lg">
+                  <CustomSelect
+                    value={config.defaultCategory}
+                    onChange={(val) =>
+                      setConfig((prev) => ({ ...prev, defaultCategory: val }))
+                    }
+                    ariaLabel="Kategori default"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={[
+                      { value: '', label: '— Otomatis / Ikuti kategori JSON —' },
+                      ...categoryOptions.map((cat) => ({ value: cat, label: cat })),
+                    ]}
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Dipakai jika JSON tidak menyebutkan kategori atau menjadi kategori awal Prompt &amp; Upload JSON.
+                  </p>
+                </div>
+              </div>
+
+              {/* Penulis & Publish Default */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Penulis &amp; status masuk</span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center max-w-2xl">
+                  <input
+                    type="text"
+                    value={config.defaultAuthorName}
+                    onChange={(e) =>
+                      setConfig((prev) => ({ ...prev, defaultAuthorName: e.target.value }))
+                    }
+                    placeholder="DagangRank AI"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <CustomSelect
+                    value={config.autoPublishAllowed ? config.defaultStatus : 'draft'}
+                    disabled={!config.autoPublishAllowed}
+                    onChange={(val) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        defaultStatus: val === 'published' ? 'published' : 'draft',
+                      }))
+                    }
+                    ariaLabel="Status Default Artikel Masuk"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none disabled:opacity-60"
+                    options={[
+                      { value: 'draft', label: 'Draf (Review dulu)' },
+                      { value: 'published', label: 'Langsung Terbit (Published)' },
+                    ]}
+                  />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={config.autoPublishAllowed}
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        autoPublishAllowed: !prev.autoPublishAllowed,
+                        defaultStatus: !prev.autoPublishAllowed ? prev.defaultStatus : 'draft',
+                      }))
+                    }
+                    className="inline-flex items-center gap-2.5 text-xs font-semibold text-[#344054] cursor-pointer"
+                  >
+                    <span
+                      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
+                        config.autoPublishAllowed ? 'bg-[#B45309]' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform mt-0.5 ${
+                          config.autoPublishAllowed ? 'translate-x-4 ml-0.5' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </span>
+                    <span>Izinkan Auto-Publish</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 2: TAMPILAN STATUS & SALDO */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6">
+            <h3 className="text-sm font-bold text-[#101828] pb-3 border-b border-[#EAECF0]">
+              Tampilan Status &amp; Saldo
+            </h3>
+            <div className="divide-y divide-[#EAECF0] text-xs">
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-0.5">Saldo di header studio</span>
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={config.showSaldo}
+                      onClick={() =>
+                        setConfig((prev) => ({ ...prev, showSaldo: !prev.showSaldo }))
+                      }
+                      className="inline-flex items-center gap-2.5 text-xs font-semibold text-[#101828] cursor-pointer"
+                    >
+                      <span
+                        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
+                          config.showSaldo ? 'bg-[#B45309]' : 'bg-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform mt-0.5 ${
+                            config.showSaldo ? 'translate-x-4 ml-0.5' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </span>
+                      <span>Tampilkan sisa saldo DagangBot di header Studio DagangRank AI</span>
+                    </button>
+                    {config.dagangBotBalance && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
+                        <Wallet className="w-3 h-3" />
+                        Saldo terakhir: {formatSaldoIDR(config.dagangBotBalance)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Hanya berlaku jika provider DagangBot aktif. Saldo diperbarui otomatis saat Tes Koneksi atau setiap ada pemakaian API AI.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 3: MODE OTOMATIS (API) */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#EAECF0]">
+              <div>
+                <h3 className="text-sm font-bold text-[#101828]">Mode Otomatis (API)</h3>
+                <p className="text-[11px] text-[#667085] mt-0.5">
+                  Isi API key provider pilihan untuk mengaktifkan penulisan dan pembuatan gambar otomatis langsung dari panel.
+                </p>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                  activeAi.apiKey
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-50 text-slate-600 border-slate-200'
+                }`}
+              >
+                {activeAi.shortLabel}: {activeAi.apiKey ? 'Key Tersimpan' : 'Belum Diisi'}
+              </span>
+            </div>
+
+            <div className="divide-y divide-[#EAECF0] text-xs">
+              {/* Provider teks */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-1">Provider teks</span>
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                    {(
+                      [
+                        { id: 'openai', label: 'OpenAI' },
+                        { id: 'claude', label: 'Claude (Anthropic)' },
+                        { id: 'deepseek', label: 'DeepSeek' },
+                        { id: 'dagangbot', label: 'DagangBot AI Gateway (All-in-One)' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = config.textProvider === opt.id;
+                      return (
+                        <label
+                          key={opt.id}
+                          className="inline-flex items-center gap-2 cursor-pointer font-medium text-[#101828]"
+                        >
+                          <input
+                            type="radio"
+                            name="textProvider"
+                            checked={active}
+                            onChange={() => {
+                              setConnectionTestResult(null);
+                              setConfig((prev) => ({ ...prev, textProvider: opt.id }));
+                            }}
+                            className="accent-[var(--brand-accent)]"
+                          />
+                          <span className={active ? 'font-bold text-[#101828]' : 'text-[#475467]'}>
+                            {opt.label}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Provider teks utama yang dipakai untuk analisa website, riset kata kunci, dan generate artikel otomatis.
+                  </p>
+                </div>
+              </div>
+
+              {/* OpenAI API Key */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">OpenAI API key</span>
+                <div className="space-y-1.5 max-w-xl">
+                  <div className="relative">
+                    <input
+                      type={showOpenAIKey ? 'text' : 'password'}
+                      value={config.openAiApiKey}
+                      onChange={(e) => {
+                        setConnectionTestResult(null);
+                        setConfig((prev) => ({ ...prev, openAiApiKey: e.target.value }));
+                      }}
+                      placeholder="sk-..."
+                      className="w-full min-h-[38px] pl-3 pr-9 py-1.5 text-xs font-mono bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowOpenAIKey((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#667085] hover:text-[#101828] cursor-pointer"
+                    >
+                      {showOpenAIKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Untuk teks (jika provider OpenAI) dan gambar OpenAI DALL-E. Buat di platform.openai.com.
+                  </p>
+                </div>
+              </div>
+
+              {/* Claude API Key */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Claude API key</span>
+                <div className="space-y-1.5 max-w-xl">
+                  <div className="relative">
+                    <input
+                      type={showClaudeKey ? 'text' : 'password'}
+                      value={config.claudeApiKey}
+                      onChange={(e) => {
+                        setConnectionTestResult(null);
+                        setConfig((prev) => ({ ...prev, claudeApiKey: e.target.value }));
+                      }}
+                      placeholder="sk-ant-..."
+                      className="w-full min-h-[38px] pl-3 pr-9 py-1.5 text-xs font-mono bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowClaudeKey((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#667085] hover:text-[#101828] cursor-pointer"
+                    >
+                      {showClaudeKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Hanya jika provider teks Claude. Buat di console.anthropic.com.
+                  </p>
+                </div>
+              </div>
+
+              {/* DeepSeek API Key */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">DeepSeek API key</span>
+                <div className="space-y-1.5 max-w-xl">
+                  <div className="relative">
+                    <input
+                      type={showDeepSeekKey ? 'text' : 'password'}
+                      value={config.deepSeekApiKey}
+                      onChange={(e) => {
+                        setConnectionTestResult(null);
+                        setConfig((prev) => ({ ...prev, deepSeekApiKey: e.target.value }));
+                      }}
+                      placeholder="sk-..."
+                      className="w-full min-h-[38px] pl-3 pr-9 py-1.5 text-xs font-mono bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowDeepSeekKey((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#667085] hover:text-[#101828] cursor-pointer"
+                    >
+                      {showDeepSeekKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Hanya jika provider teks DeepSeek. Buat di platform.deepseek.com.
+                  </p>
+                </div>
+              </div>
+
+              {/* DagangBot API Key */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">DagangBot API key</span>
+                <div className="space-y-1.5 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        type={showDagangKey ? 'text' : 'password'}
+                        value={config.dagangBotApiKey}
+                        onChange={(e) => {
+                          setConnectionTestResult(null);
+                          setConfig((prev) => ({ ...prev, dagangBotApiKey: e.target.value }));
+                        }}
+                        placeholder="dgb_ai_..."
+                        className="w-full min-h-[38px] pl-3 pr-9 py-1.5 text-xs font-mono bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowDagangKey((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#667085] hover:text-[#101828] cursor-pointer"
+                      >
+                        {showDagangKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                    {config.dagangBotApiKey && (
+                      <button
+                        type="button"
+                        disabled={saving || testingConnection}
+                        onClick={() =>
+                          void persistConfig({ dagangBotApiKey: '' }, 'DagangBot API key dihapus.')
+                        }
+                        className="min-h-[38px] px-3 rounded-xl border border-[#D0D5DD] bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs font-semibold text-[#344054] cursor-pointer shrink-0"
+                      >
+                        Hapus key
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    API Key AI Gateway dari dasbor DagangBot (<code className="px-1 bg-slate-100 rounded">dgb_ai_...</code>).
+                  </p>
+                </div>
+              </div>
+
+              {/* DagangBot All-in-One Key & Endpoint */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">
+                  Key All-in-One &amp; Endpoint
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
+                  <div className="space-y-1">
+                    <div className="relative">
+                      <input
+                        type={showAllInOneKey ? 'text' : 'password'}
+                        value={config.dagangBotAllInOneKey}
+                        onChange={(e) =>
+                          setConfig((prev) => ({ ...prev, dagangBotAllInOneKey: e.target.value }))
+                        }
+                        placeholder="dgb_all_... (opsional cek saldo)"
+                        className="w-full min-h-[38px] pl-3 pr-9 py-1.5 text-xs font-mono bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAllInOneKey((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#667085] hover:text-[#101828] cursor-pointer"
+                      >
+                        {showAllInOneKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-[#667085]">
+                      Dipakai opsional untuk mengambil sisa saldo All-in-One API saat Tes Koneksi.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <input
+                      type="url"
+                      value={config.dagangBotEndpointUrl || ''}
+                      onChange={(e) => {
+                        setConnectionTestResult(null);
+                        setConfig((prev) => ({ ...prev, dagangBotEndpointUrl: e.target.value }));
+                      }}
+                      placeholder="https://dagangbot.co.id/api/v1/ai"
+                      className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                    />
+                    <p className="text-[11px] text-[#667085]">
+                      Endpoint DagangBot AI Gateway (default: https://dagangbot.co.id/api/v1/ai).
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Per-Provider Model Inputs */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Model OpenAI (teks)</span>
+                <div className="max-w-md space-y-1">
+                  <input
+                    type="text"
+                    value={config.openAiModel}
+                    onChange={(e) =>
+                      setConfig((prev) => ({ ...prev, openAiModel: e.target.value }))
+                    }
+                    placeholder="gpt-4o-mini"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                </div>
+              </div>
+
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Model Claude (teks)</span>
+                <div className="max-w-md space-y-1">
+                  <input
+                    type="text"
+                    value={config.claudeModel}
+                    onChange={(e) =>
+                      setConfig((prev) => ({ ...prev, claudeModel: e.target.value }))
+                    }
+                    placeholder="claude-3-5-sonnet-latest"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Ganti nama model jika tidak tersedia di akun Anthropic Anda.
+                  </p>
+                </div>
+              </div>
+
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Model DeepSeek (teks)</span>
+                <div className="max-w-md space-y-1">
+                  <input
+                    type="text"
+                    value={config.deepSeekModel}
+                    onChange={(e) =>
+                      setConfig((prev) => ({ ...prev, deepSeekModel: e.target.value }))
+                    }
+                    placeholder="deepseek-chat"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Contoh: deepseek-chat (V3) atau deepseek-reasoner (R1).
+                  </p>
+                </div>
+              </div>
+
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Model DagangBot (teks)</span>
+                <div className="max-w-md space-y-1">
+                  <input
+                    type="text"
+                    value={config.dagangBotModel || ''}
+                    onChange={(e) =>
+                      setConfig((prev) => ({ ...prev, dagangBotModel: e.target.value }))
+                    }
+                    placeholder="gpt-4o-mini"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Pilihan model di DagangBot Gateway, contoh: gpt-4o-mini, claude-3-5-sonnet, deepseek-chat, atau conversational-v1.
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -3360,17 +4256,28 @@ Format output sebagai tabel markdown:
                 {connectionTestResult.models && connectionTestResult.models.length > 0 && (
                   <div className="pt-1 border-t border-emerald-200/70 space-y-1.5">
                     <div className="text-[11px] font-semibold text-emerald-800">
-                      Klik model untuk langsung memilih:
+                      Klik model untuk memilih bagi provider {activeAi.shortLabel}:
                     </div>
                     <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
                       {connectionTestResult.models.map((modelId) => {
-                        const isPicked = (config.dagangBotModel || '').trim() === modelId;
+                        const isPicked = activeAi.model.trim() === modelId;
                         return (
                           <button
                             key={modelId}
                             type="button"
                             onClick={() =>
-                              setConfig((prev) => ({ ...prev, dagangBotModel: modelId }))
+                              setConfig((prev) => {
+                                if (prev.textProvider === 'openai') {
+                                  return { ...prev, openAiModel: modelId };
+                                }
+                                if (prev.textProvider === 'claude') {
+                                  return { ...prev, claudeModel: modelId };
+                                }
+                                if (prev.textProvider === 'deepseek') {
+                                  return { ...prev, deepSeekModel: modelId };
+                                }
+                                return { ...prev, dagangBotModel: modelId };
+                              })
                             }
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-mono border transition-colors cursor-pointer ${
                               isPicked
@@ -3387,108 +4294,348 @@ Format output sebagai tabel markdown:
                 )}
               </div>
             )}
+          </div>
 
-            <div className="pt-4 border-t border-[#EAECF0] grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#344054]">
-                  Nama Penulis Default (Artikel Bot)
-                </label>
-                <input
-                  type="text"
-                  value={config.defaultAuthorName}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, defaultAuthorName: e.target.value }))
-                  }
-                  placeholder="DagangRank AI"
-                  className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
-                />
+          {/* SECTION 4: GAMBAR OTOMATIS & MEDIA */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6">
+            <h3 className="text-sm font-bold text-[#101828] pb-3 border-b border-[#EAECF0]">
+              Gambar Otomatis &amp; Media
+            </h3>
+            <div className="divide-y divide-[#EAECF0] text-xs">
+              {/* Gambar otomatis checkboxes */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-0.5">Gambar otomatis</span>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-5">
+                    <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-[#101828]">
+                      <input
+                        type="checkbox"
+                        checked={config.autoGenerateInlineImages}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            autoGenerateInlineImages: e.target.checked,
+                          }))
+                        }
+                        className="rounded border-slate-300 accent-[var(--brand-accent)]"
+                      />
+                      <span>Buat gambar ilustrasi di dalam artikel</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-[#101828]">
+                      <input
+                        type="checkbox"
+                        checked={config.autoGenerateThumbnail}
+                        onChange={(e) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            autoGenerateThumbnail: e.target.checked,
+                          }))
+                        }
+                        className="rounded border-slate-300 accent-[var(--brand-accent)]"
+                      />
+                      <span>Buat thumbnail (featured image)</span>
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-[#667085]">
+                    Brief yang ditandai foto asli perusahaan tidak dibuat AI dan tetap berupa catatan brief.
+                  </p>
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#344054]">
-                  Status Default Artikel Masuk
-                </label>
-                <CustomSelect
-                  value={config.autoPublishAllowed ? config.defaultStatus : 'draft'}
-                  disabled={!config.autoPublishAllowed}
-                  onChange={(val) =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      defaultStatus: val === 'published' ? 'published' : 'draft',
-                    }))
-                  }
-                  ariaLabel="Status Default Artikel Masuk"
-                  className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none disabled:opacity-60"
-                  options={[
-                    { value: 'draft', label: 'Draf (Review dulu)' },
-                    { value: 'published', label: 'Langsung Terbit (Published)' },
-                  ]}
-                />
-              </div>
-
-              <label className="flex items-center gap-2.5 min-h-[40px] px-3 py-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] cursor-pointer text-xs font-semibold text-[#344054]">
-                <input
-                  type="checkbox"
-                  checked={config.autoPublishAllowed}
-                  onChange={(e) =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      autoPublishAllowed: e.target.checked,
-                      defaultStatus: e.target.checked ? prev.defaultStatus : 'draft',
-                    }))
-                  }
-                  className="rounded border-slate-300 text-[var(--brand-accent)]"
-                />
-                <span>Izinkan Auto-Publish</span>
-              </label>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <span className="text-[11px] text-[#667085]">
-                Terakhir diperbarui: <strong className="text-[#344054]">{formatDate(config.updatedAt)}</strong>
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {config.dagangBotApiKey && (
-                  <button
-                    type="button"
-                    disabled={saving || testingConnection}
-                    onClick={() =>
-                      void persistConfig(
-                        { dagangBotApiKey: '' },
-                        'API Key DagangRank dihapus.'
-                      )
+              {/* Sumber gambar artikel */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Sumber gambar artikel</span>
+                <div className="space-y-1.5 max-w-lg">
+                  <CustomSelect
+                    value={config.articleImageSource}
+                    onChange={(val) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        articleImageSource: val === 'gallery' ? 'gallery' : 'ai',
+                      }))
                     }
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Hapus API Key
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={testingConnection || saving}
-                  onClick={() => void handleTestConnection()}
-                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {testingConnection ? (
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <PlugZap className="w-3.5 h-3.5" />
-                  )}
-                  {testingConnection ? 'Menguji...' : 'Test Koneksi'}
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || testingConnection}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Save className="w-4 h-4" />
-                  {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
-                </button>
+                    ariaLabel="Sumber gambar artikel"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={[
+                      { value: 'ai', label: 'Generate via AI (OpenAI / DagangBot)' },
+                      { value: 'gallery', label: 'Ambil dari Galeri Media CMS' },
+                    ]}
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Pilih Galeri Media CMS ({mediaAssets.length} aset tersedia) untuk memakai foto aset perusahaan dan menghemat saldo API.
+                  </p>
+                </div>
+              </div>
+
+              {/* Sumber thumbnail */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Sumber thumbnail</span>
+                <div className="space-y-1.5 max-w-lg">
+                  <CustomSelect
+                    value={config.thumbnailImageSource}
+                    onChange={(val) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        thumbnailImageSource: val === 'gallery' ? 'gallery' : 'ai',
+                      }))
+                    }
+                    ariaLabel="Sumber thumbnail"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={[
+                      { value: 'ai', label: 'Generate via AI (Unik per Judul Artikel)' },
+                      { value: 'gallery', label: 'Ambil otomatis dari Galeri Media CMS' },
+                    ]}
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Bisa diatur agar thumbnail diambil otomatis dari Galeri Media saat impor JSON tanpa memanggil AI.
+                  </p>
+                </div>
+              </div>
+
+              {/* Pencocokan foto galeri */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Pencocokan foto galeri</span>
+                <div className="space-y-1.5 max-w-lg">
+                  <CustomSelect
+                    value={config.galleryMatchMode}
+                    onChange={(val) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        galleryMatchMode: val === 'random' ? 'random' : 'smart',
+                      }))
+                    }
+                    ariaLabel="Pencocokan foto galeri"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={[
+                      { value: 'smart', label: 'Pencocokan Cerdas (Smart Match relevansi judul & Alt foto)' },
+                      { value: 'random', label: 'Bergilir dari Galeri Media (Anti-duplikasi per batch)' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* Rasio & resolusi default */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Rasio &amp; resolusi default</span>
+                <div className="max-w-lg">
+                  <CustomSelect
+                    value={config.imageRatio}
+                    onChange={(val) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        imageRatio: val === '1:1' || val === '9:16' ? val : '16:9',
+                      }))
+                    }
+                    ariaLabel="Rasio & resolusi default"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={[
+                      { value: '16:9', label: 'Landscape 16:9 (Rekomendasi Blog & Thumbnail)' },
+                      { value: '1:1', label: 'Persegi 1:1 (Infografis & Standar)' },
+                      { value: '9:16', label: 'Portrait 9:16 (Vertikal & Mobile)' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* Ilustrasi per artikel */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Ilustrasi per artikel</span>
+                <div className="space-y-1.5 max-w-lg">
+                  <CustomSelect
+                    value={config.illustrationsPerArticle}
+                    onChange={(val) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        illustrationsPerArticle:
+                          val === '0' || val === '1' || val === '2' || val === '3' || val === '4'
+                            ? val
+                            : 'auto',
+                      }))
+                    }
+                    ariaLabel="Ilustrasi per artikel"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={[
+                      { value: 'auto', label: 'Sesuaikan otomatis dengan kebutuhan artikel (1–3 ilustrasi)' },
+                      { value: '0', label: '0 — Hanya Thumbnail (tanpa ilustrasi di dalam artikel)' },
+                      { value: '1', label: 'Maksimal 1 ilustrasi di dalam artikel' },
+                      { value: '2', label: 'Maksimal 2 ilustrasi di dalam artikel' },
+                      { value: '3', label: 'Maksimal 3 ilustrasi di dalam artikel' },
+                      { value: '4', label: 'Maksimal 4 ilustrasi di dalam artikel' },
+                    ]}
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Thumbnail tidak termasuk hitungan ilustrasi di dalam isi artikel.
+                  </p>
+                </div>
+              </div>
+
+              {/* Model gambar */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Model gambar</span>
+                <div className="max-w-lg">
+                  <CustomSelect
+                    value={config.imageModel}
+                    onChange={(val) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        imageModel:
+                          val === 'dall-e-3' || val === 'dall-e-2' || val === 'manual'
+                            ? val
+                            : 'dagangbot',
+                      }))
+                    }
+                    ariaLabel="Model gambar"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={[
+                      { value: 'dagangbot', label: 'Otomatis ikuti Provider Aktif (dagangbot / openai)' },
+                      { value: 'dall-e-3', label: 'DALL-E 3 (Rekomendasi)' },
+                      { value: 'dall-e-2', label: 'DALL-E 2 (Alternatif hemat)' },
+                      { value: 'manual', label: 'Mode Prompt Manual' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* Kualitas gambar */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Kualitas gambar</span>
+                <div className="max-w-lg">
+                  <CustomSelect
+                    value={config.imageQuality}
+                    onChange={(val) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        imageQuality: val === 'low' || val === 'high' ? val : 'medium',
+                      }))
+                    }
+                    ariaLabel="Kualitas gambar"
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none"
+                    options={[
+                      { value: 'low', label: 'Rendah (paling murah)' },
+                      { value: 'medium', label: 'Sedang (rekomendasi)' },
+                      { value: 'high', label: 'Tinggi (paling detail)' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              {/* Gaya gambar */}
+              <div className="py-4 grid grid-cols-1 md:grid-cols-[210px_minmax(0,1fr)] gap-3 items-start">
+                <span className="font-semibold text-[#344054] pt-2">Gaya gambar</span>
+                <div className="space-y-1.5 max-w-xl">
+                  <input
+                    type="text"
+                    value={config.imageStyle}
+                    onChange={(e) =>
+                      setConfig((prev) => ({ ...prev, imageStyle: e.target.value }))
+                    }
+                    placeholder={DEFAULT_IMAGE_STYLE}
+                    className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#D0D5DD] rounded-xl outline-none focus:border-[var(--brand-accent)]"
+                  />
+                  <p className="text-[11px] text-[#667085]">
+                    Disamakan untuk semua gambar agar tampilan artikel dan cover website konsisten.
+                  </p>
+                </div>
               </div>
             </div>
-          </form>
-        </div>
+          </div>
+
+          {/* SECTION 5: TEMPLATE PROMPT ARTIKEL */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#101828]">Template Prompt Artikel</h3>
+              <p className="text-[11px] text-[#667085] mt-1">
+                Bagian Tujuan Artikel, Gaya Funnel, dan Instruksi Penulisan bisa diedit. Placeholder yang tersedia:{' '}
+                <code className="px-1 bg-slate-100 rounded">{'{{MIN_TOFU}}'}</code>,{' '}
+                <code className="px-1 bg-slate-100 rounded">{'{{MIN_MOFU}}'}</code>,{' '}
+                <code className="px-1 bg-slate-100 rounded">{'{{MIN_BOFU}}'}</code>.
+              </p>
+            </div>
+
+            <textarea
+              rows={9}
+              value={config.promptTemplate}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, promptTemplate: e.target.value }))
+              }
+              className="w-full p-3.5 text-xs font-mono leading-relaxed bg-[#F9FAFB] border border-[#D0D5DD] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
+            />
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowLockedPrompt((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5 text-[#667085]" />
+                Lihat bagian yang dikunci (Gambar, SEO Data, Format Output JSON)
+              </button>
+              <p className="text-[11px] text-[#667085]">
+                Bagian ini tidak bisa diubah agar file JSON dari AI selalu valid saat di-upload ke CMS.
+              </p>
+              {showLockedPrompt && (
+                <pre className="p-3.5 rounded-xl bg-[#0C111D] text-slate-200 text-[11px] font-mono overflow-x-auto leading-relaxed">
+{`[
+  {
+    "title": "Judul artikel SEO yang menarik",
+    "summary": "Ringkasan 1-2 kalimat untuk preview beranda",
+    "content": "<h2>Subjudul</h2><p>Isi artikel lengkap terstruktur dengan H2, H3, dan paragraf rapi...</p>",
+    "category": "${config.defaultCategory || 'Business Growth'}",
+    "tags": ["Tag1", "Tag2", "Tag3"],
+    "focusKeyphrase": "kata kunci utama",
+    "metaTitle": "Meta Title SEO (maks 60 karakter)",
+    "metaDescription": "Meta Description SEO (maks 155 karakter)"
+  }
+]`}
+                </pre>
+              )}
+            </div>
+          </div>
+
+          {/* BOTTOM ACTION BAR */}
+          <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="submit"
+                disabled={saving || testingConnection}
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                {saving ? 'Menyimpan...' : 'Simpan Pengaturan'}
+              </button>
+              <button
+                type="button"
+                disabled={testingConnection || saving}
+                onClick={() => void handleTestConnection()}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {testingConnection ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <PlugZap className="w-3.5 h-3.5" />
+                )}
+                {testingConnection ? 'Menguji...' : 'Tes Koneksi API'}
+              </button>
+              <button
+                type="button"
+                disabled={saving || testingConnection}
+                onClick={() =>
+                  void persistConfig(
+                    { promptTemplate: DEFAULT_PROMPT_TEMPLATE },
+                    'Template prompt dikembalikan ke default.'
+                  )
+                }
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Kembalikan Template Prompt ke Default
+              </button>
+            </div>
+            <span className="text-[11px] text-[#667085]">
+              Terakhir diperbarui: <strong className="text-[#344054]">{formatDate(config.updatedAt)}</strong>
+            </span>
+          </div>
+        </form>
       )}
 
       <ConfirmModal
