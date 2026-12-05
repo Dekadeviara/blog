@@ -213,13 +213,20 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
       scheduleRepeatWakeup(remMs);
       return;
     }
-    setVisible(true);
-    const key = `${ad.id}|${placement}|${articleSlug}|${recheckTick}`;
-    if (trackedRef.current !== key) {
-      trackedRef.current = key;
-      trackAdEvent(ad.id, 'impression', placement, articleSlug);
+    const showAd = () => {
+      setVisible(true);
+      const key = `${ad.id}|${placement}|${articleSlug}|${recheckTick}`;
+      if (trackedRef.current !== key) {
+        trackedRef.current = key;
+        trackAdEvent(ad.id, 'impression', placement, articleSlug);
+      }
+    };
+    if (isPopupMode) {
+      const delayTimer = window.setTimeout(showAd, 1500);
+      return () => window.clearTimeout(delayTimer);
     }
-  }, [ad?.id, ad?.frequency, placement, articleSlug, recheckTick]);
+    showAd();
+  }, [ad?.id, ad?.frequency, placement, articleSlug, recheckTick, isPopupMode]);
 
   useEffect(() => {
     if (!visible || !ad) return;
@@ -360,24 +367,24 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
           title={`Buka ${safeUrl}`}
           className="group relative flex-1 min-h-0 block overflow-hidden cursor-pointer bg-white"
         >
-          <img
-            src={ad.mobileImageUrl || ad.imageUrl}
-            alt={ad.title}
-            className={`md:hidden w-full h-auto ${
-              showBackdrop ? 'max-h-[76vh]' : 'max-h-[220px]'
-            } block object-cover object-top`}
-          />
-          <img
-            src={ad.imageUrl}
-            alt={ad.title}
-            className={
-              isAutoHeight
-                ? 'hidden md:block w-full h-auto max-h-[80vh] object-cover object-top'
-                : `hidden md:block w-full h-full ${
-                    ad.objectFit === 'contain' ? 'object-contain' : 'object-cover object-top'
-                  }`
-            }
-          />
+          <picture className="block w-full h-full">
+            {ad.mobileImageUrl && (
+              <source media="(max-width: 767px)" srcSet={ad.mobileImageUrl} />
+            )}
+            <img
+              src={ad.imageUrl}
+              alt={ad.title}
+              width={640}
+              height={400}
+              loading="lazy"
+              decoding="async"
+              className={`w-full ${
+                isAutoHeight
+                  ? `${showBackdrop ? 'max-h-[76vh] md:max-h-[80vh]' : 'max-h-[220px] md:max-h-[80vh]'} h-auto object-cover object-top`
+                  : `h-auto md:h-full ${ad.objectFit === 'contain' ? 'md:object-contain object-cover object-top' : 'object-cover object-top'}`
+              } block`}
+            />
+          </picture>
         </a>
       </div>
     </div>
@@ -528,20 +535,22 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({
             Iklan
           </span>
           <div className="w-full h-[76px] sm:h-[100px] md:h-[var(--ad-h)] overflow-hidden bg-[#F9FAFB] flex items-center justify-center">
-            <img
-              src={ad.mobileImageUrl || ad.imageUrl}
-              alt={ad.title}
-              className={`md:hidden w-full h-full ${
-                ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
-              } transition-transform duration-300 group-hover:scale-[1.008]`}
-            />
-            <img
-              src={ad.imageUrl}
-              alt={ad.title}
-              className={`hidden md:block w-full h-full ${
-                ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
-              } transition-transform duration-300 group-hover:scale-[1.008]`}
-            />
+            <picture className="w-full h-full block">
+              {ad.mobileImageUrl && (
+                <source media="(max-width: 767px)" srcSet={ad.mobileImageUrl} />
+              )}
+              <img
+                src={ad.imageUrl}
+                alt={ad.title}
+                width={970}
+                height={120}
+                loading="lazy"
+                decoding="async"
+                className={`w-full h-full ${
+                  ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
+                } transition-transform duration-300 group-hover:scale-[1.008]`}
+              />
+            </picture>
           </div>
         </a>
       </div>
@@ -562,7 +571,7 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({
           <span className="text-[10px] font-bold uppercase tracking-wider text-[#667085]">
             Sponsored
           </span>
-          <span className="text-[10px] font-medium text-[#98A2B3] truncate max-w-[60%]">
+          <span className="text-[10px] font-medium text-[#475467] truncate max-w-[60%]">
             {ad.targetUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}
           </span>
         </div>
@@ -576,20 +585,22 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({
                 : 'h-[150px] md:h-[var(--ad-h)]'
           }`}
         >
-          <img
-            src={ad.mobileImageUrl || ad.imageUrl}
-            alt={ad.title}
-            className={`md:hidden w-full h-full ${
-              ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
-            } transition-transform duration-300 group-hover:scale-[1.008]`}
-          />
-          <img
-            src={ad.imageUrl}
-            alt={ad.title}
-            className={`hidden md:block w-full h-full ${
-              ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
-            } transition-transform duration-300 group-hover:scale-[1.008]`}
-          />
+          <picture className="w-full h-full block">
+            {ad.mobileImageUrl && (
+              <source media="(max-width: 767px)" srcSet={ad.mobileImageUrl} />
+            )}
+            <img
+              src={ad.imageUrl}
+              alt={ad.title}
+              width={640}
+              height={320}
+              loading="lazy"
+              decoding="async"
+              className={`w-full h-full ${
+                ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
+              } transition-transform duration-300 group-hover:scale-[1.008]`}
+            />
+          </picture>
         </div>
 
         <div className="px-4 py-2.5 bg-[#F9FAFB] border-t border-[#EAECF0] flex items-center justify-between gap-3">
@@ -663,6 +674,10 @@ export const DesktopFloatingAd: React.FC<DesktopFloatingAdProps> = ({ ads }) => 
           <img
             src={ad.imageUrl}
             alt={ad.title}
+            width={320}
+            height={144}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform"
           />
           <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#0C111D]/75 text-[10px] font-semibold text-white">
@@ -815,18 +830,22 @@ export const BottomStickyAd: React.FC<BottomStickyAdProps> = ({
           title={ad.title}
           className="block w-full h-full cursor-pointer"
         >
-          <img
-            src={ad.mobileImageUrl || ad.imageUrl}
-            alt={ad.title}
-            className="md:hidden w-full h-full object-cover"
-          />
-          <img
-            src={ad.imageUrl}
-            alt={ad.title}
-            className={`hidden md:block w-full h-full ${
-              ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
-            }`}
-          />
+          <picture className="block w-full h-full">
+            {ad.mobileImageUrl && (
+              <source media="(max-width: 767px)" srcSet={ad.mobileImageUrl} />
+            )}
+            <img
+              src={ad.imageUrl}
+              alt={ad.title}
+              width={728}
+              height={90}
+              loading="lazy"
+              decoding="async"
+              className={`w-full h-full ${
+                ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
+              }`}
+            />
+          </picture>
         </a>
       </div>
     </div>

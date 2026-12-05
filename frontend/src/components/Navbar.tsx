@@ -283,17 +283,26 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : 'h-8 min-w-[32px]'
               }`}
             >
-              <img
-                src={isCollapsed ? cms.brand.faviconUrl || '/favicon.png' : cms.brand.logoUrl || '/logo.png'}
-                alt={`Logo ${cms.brand.siteName}`}
-                className={`object-contain drop-shadow-xs transition-transform duration-300 ${
-                  isCollapsed
-                    ? 'w-full h-full group-hover:rotate-12 group-hover:scale-105'
-                    : cms.brand.logoMode === 'wide'
-                      ? 'h-10 sm:h-12 w-auto max-w-[205px] sm:max-w-[250px] hover:scale-105'
-                      : 'h-8 w-auto max-w-[120px] hover:scale-105'
-                }`}
-              />
+              {(isCollapsed ? cms.brand.faviconUrl : cms.brand.logoUrl) ? (
+                <img
+                  src={isCollapsed ? cms.brand.faviconUrl : cms.brand.logoUrl}
+                  alt={`Logo ${cms.brand.siteName}`}
+                  width={isCollapsed ? 32 : cms.brand.logoMode === 'wide' ? 180 : 32}
+                  height={isCollapsed ? 32 : 48}
+                  decoding="async"
+                  className={`object-contain drop-shadow-xs transition-transform duration-300 ${
+                    isCollapsed
+                      ? 'w-full h-full group-hover:rotate-12 group-hover:scale-105'
+                      : cms.brand.logoMode === 'wide'
+                        ? 'h-10 sm:h-12 w-auto max-w-[205px] sm:max-w-[250px] hover:scale-105'
+                        : 'h-8 w-auto max-w-[120px] hover:scale-105'
+                  }`}
+                />
+              ) : (
+                <span className="font-extrabold text-sm sm:text-base tracking-tight text-[#101828]">
+                  {cms.brand.siteName}
+                </span>
+              )}
             </div>
             {cms.brand.logoMode !== 'wide' && (
               <div

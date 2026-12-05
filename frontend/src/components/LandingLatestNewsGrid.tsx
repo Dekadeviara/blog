@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import type { Article } from '../types';
 import { formatRelativeTimeID } from '../utils/dateFormat';
+import { optimizeImageUrl, buildImageSrcSet } from '../utils/imageOptimize';
 
 const INITIAL_VISIBLE_COUNT = 20; // 5 baris x 4 kolom desktop
 
@@ -79,13 +80,18 @@ export const LandingLatestNewsGrid: React.FC<LandingLatestNewsGridProps> = ({
                 <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#F2F4F7] mb-3">
                   {art.coverImage ? (
                     <img
-                      src={art.coverImage}
+                      src={optimizeImageUrl(art.coverImage, 480, 72)}
+                      srcSet={buildImageSrcSet(art.coverImage, [320, 480], 72)}
+                      sizes="(max-width: 640px) 100vw, 320px"
                       alt={art.coverAlt || art.title}
+                      width={480}
+                      height={300}
                       loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[#98A2B3]">
+                    <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[#475467]">
                       {art.category}
                     </div>
                   )}

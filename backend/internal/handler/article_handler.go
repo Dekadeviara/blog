@@ -233,7 +233,7 @@ func isUserVerified(u *model.User, _ int) bool {
 	return u.Verified
 }
 
-func (h *APIHandler) buildAuthorHydrator(publishedArticles []model.Article) func(a *model.Article) {
+func (h *APIHandler) buildAuthorHydratorWithSlim(publishedArticles []model.Article, slimAvatars bool) func(a *model.Article) {
 	users, err := h.store.ListUsers()
 	if err != nil || len(users) == 0 {
 		return func(a *model.Article) {
@@ -283,33 +283,67 @@ func (h *APIHandler) buildAuthorHydrator(publishedArticles []model.Article) func
 		if avatar := strings.TrimSpace(u.Avatar); avatar != "" {
 			a.Author.Avatar = avatar
 		}
+		if slimAvatars && isDataImageURL(a.Author.Avatar) {
+			a.Author.Avatar = buildVersionedAvatarURL(u.ID, a.Author.Avatar)
+		}
 	}
+}
+
+func (h *APIHandler) buildAuthorHydrator(publishedArticles []model.Article) func(a *model.Article) {
+	return h.buildAuthorHydratorWithSlim(publishedArticles, false)
+}
+
+func (h *APIHandler) buildPublicArticleList(
+	query, category string,
+	slim bool,
+	viewer *model.User,
+	actorKey string,
+) ([]model.Article, error) {
+	articles, err := h.store.ListArticles(query, category)
+	if err != nil {
+		return nil, err
+	}
+
+	var likedMap map[string]bool
+	if actorKey != "" {
+		likedMap, _ = h.store.GetLikedArticleIDs(actorKey)
+	}
+
+	paywall, _ := h.store.GetPaywallSettings()
+	allPublished := articles
+	if query != "" || category != "" {
+		allPublished, _ = h.store.ListArticles("", "")
+	}
+	hydrateAuthor := h.buildAuthorHydratorWithSlim(allPublished, slim)
+	for i := range articles {
+		if likedMap != nil && likedMap[articles[i].ID] {
+			articles[i].LikedByMe = true
+		}
+		hydrateAuthor(&articles[i])
+		prepareArticleForViewer(&articles[i], viewer, paywall, false, true)
+		if slim {
+			articles[i].Content = ""
+			articles[i].KeyPoints = nil
+		}
+	}
+	if articles == nil {
+		articles = []model.Article{}
+	}
+	return articles, nil
 }
 
 func (h *APIHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
 	_, _ = h.store.PublishDueScheduledArticles()
 	query := r.URL.Query().Get("q")
 	category := r.URL.Query().Get("category")
-
-	articles, err := h.store.ListArticles(query, category)
-	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat daftar artikel"})
-		return
-	}
+	slim := r.URL.Query().Get("slim") == "1"
 
 	viewer, _, _ := h.extractUser(r)
 	actorKey := h.resolveLikeActorKeyForViewer(r, viewer, "")
-	likedMap, _ := h.store.GetLikedArticleIDs(actorKey)
-
-	paywall, _ := h.store.GetPaywallSettings()
-	allPublished, _ := h.store.ListArticles("", "")
-	hydrateAuthor := h.buildAuthorHydrator(allPublished)
-	for i := range articles {
-		if likedMap[articles[i].ID] {
-			articles[i].LikedByMe = true
-		}
-		hydrateAuthor(&articles[i])
-		prepareArticleForViewer(&articles[i], viewer, paywall, false, true)
+	articles, err := h.buildPublicArticleList(query, category, slim, viewer, actorKey)
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memuat daftar artikel"})
+		return
 	}
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
@@ -770,7 +804,7 @@ func (h *APIHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 func (h *APIHandler) HealthCheck(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, map[string]string{
 		"status": "ok",
-		"build":  "20261205-dagangbot-v18",
+		"build":  "20261205-perf-v19",
 	})
 }
 
@@ -1181,12 +1215,21 @@ func (h *APIHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 func (h *APIHandler) Me(w http.ResponseWriter, r *http.Request) {
 	user, code, msg := h.extractUser(r)
 	if user == nil {
+		if r.URL.Query().Get("optional") == "1" {
+			h.writeJSON(w, http.StatusOK, map[string]interface{}{
+				"success":       true,
+				"authenticated": false,
+				"data":          nil,
+			})
+			return
+		}
 		h.writeJSON(w, code, map[string]string{"error": msg})
 		return
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
-		"success": true,
-		"data":    h.withUserPermissions(user),
+		"success":       true,
+		"authenticated": true,
+		"data":          h.withUserPermissions(user),
 	})
 }
 

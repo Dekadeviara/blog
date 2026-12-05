@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
 import type { Article, Category, HeroBannerSettings } from '../types';
 import { AuthorAvatar } from './AuthorAvatar';
+import { optimizeImageUrl, buildImageSrcSet } from '../utils/imageOptimize';
 
 const DEFAULT_HERO_SETTINGS: HeroBannerSettings = {
   maxSlides: 5,
@@ -172,7 +173,7 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
         className="flex transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform"
         style={{ transform: `translateX(-${safeIndex * 100}%)` }}
       >
-        {slides.map((slide) => {
+        {slides.map((slide, idx) => {
           const formattedDate = new Date(slide.article.publishedAt).toLocaleDateString(
             'id-ID',
             {
@@ -181,6 +182,11 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
               year: 'numeric',
             }
           );
+          const isPrimarySlide = idx === 0;
+          const shouldRenderImg =
+            idx === safeIndex ||
+            idx === (safeIndex + 1) % totalSlides ||
+            idx === (safeIndex - 1 + totalSlides) % totalSlides;
 
           return (
             <div
@@ -189,11 +195,20 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
             >
               {/* Slide Background Image + Clear Gradient Scrim */}
               <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-                <img
-                  src={slide.article.coverImage}
-                  alt={slide.article.title}
-                  className="w-full h-full object-cover object-center"
-                />
+                {shouldRenderImg && slide.article.coverImage && (
+                  <img
+                    src={optimizeImageUrl(slide.article.coverImage, 800, 75)}
+                    srcSet={buildImageSrcSet(slide.article.coverImage, [480, 800, 1200], 75)}
+                    sizes="(max-width: 768px) 100vw, 1200px"
+                    alt={slide.article.title}
+                    width={800}
+                    height={500}
+                    loading={isPrimarySlide || idx === safeIndex ? 'eager' : 'lazy'}
+                    decoding={isPrimarySlide ? 'sync' : 'async'}
+                    fetchPriority={isPrimarySlide ? 'high' : 'low'}
+                    className="w-full h-full object-cover object-center"
+                  />
+                )}
                 <div
                   className="absolute inset-0"
                   style={{
@@ -209,7 +224,7 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectCategory(slide.category)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#101828] hover:bg-slate-100 text-xs font-bold tracking-tight transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[28px] px-3 py-1 rounded-full bg-white text-[#101828] hover:bg-slate-100 text-xs font-bold tracking-tight transition-colors cursor-pointer"
                   >
                     <span>{slide.category}</span>
                   </button>
@@ -225,11 +240,19 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
                   </span>
                 </div>
 
-                <h2
-                  onClick={() => onSelectArticle(slide.article.slug)}
-                  className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white leading-snug line-clamp-2 cursor-pointer hover:underline drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
-                >
-                  {slide.article.title}
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white leading-snug line-clamp-2 drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]">
+                  <a
+                    href={`/${slide.article.slug}/`}
+                    onClick={(e) => {
+                      if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                        e.preventDefault();
+                        onSelectArticle(slide.article.slug);
+                      }
+                    }}
+                    className="hover:underline"
+                  >
+                    {slide.article.title}
+                  </a>
                 </h2>
 
                 <p className="text-sm sm:text-base text-white/90 leading-relaxed line-clamp-2 max-w-2xl drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
@@ -264,18 +287,17 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
 
       {/* Bottom Slider Controls pinned cleanly near bottom */}
       <div className="absolute inset-x-0 bottom-0 z-20 px-4 py-2.5 sm:px-10 sm:py-3.5 lg:px-12 border-t border-white/15 bg-[#0C111D]/35 backdrop-blur-xs flex items-center justify-between gap-4">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0" role="tablist" aria-label="Pilih banner kategori">
+        <div className="flex items-center gap-1 min-w-0" role="group" aria-label="Pilih banner kategori">
           {slides.map((slide, idx) => {
             const isActive = idx === safeIndex;
             return (
               <button
                 key={`${slide.article.slug}-${idx}`}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
+                aria-pressed={isActive}
                 aria-label={`Banner ${idx + 1}: ${slide.category}`}
                 onClick={() => setActiveIndex(idx)}
-                className="py-1.5 px-0.5 cursor-pointer flex items-center shrink-0"
+                className="min-w-[24px] min-h-[24px] px-0.5 cursor-pointer flex items-center justify-center shrink-0"
               >
                 <span
                   className={`block h-1.5 rounded-full transition-all duration-300 ${isActive ? 'w-5 sm:w-7 bg-white' : 'w-2 sm:w-2.5 bg-white/40 hover:bg-white/75'

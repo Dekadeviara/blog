@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"blog-backend/internal/auth"
@@ -1330,6 +1331,8 @@ func (fs *FileStore) GetUserByID(id string) (*model.User, error) {
 	return nil, errors.New("akun tidak ditemukan")
 }
 
+var fileStoreUserSeq uint64
+
 func (fs *FileStore) CreateUser(user model.User) (*model.User, error) {
 	fs.mu.Lock()
 	defer fs.mu.Unlock()
@@ -1342,7 +1345,7 @@ func (fs *FileStore) CreateUser(user model.User) (*model.User, error) {
 	}
 
 	if user.ID == "" {
-		user.ID = fmt.Sprintf("usr-%d", time.Now().UnixNano())
+		user.ID = fmt.Sprintf("usr-%d-%d", time.Now().UnixNano(), atomic.AddUint64(&fileStoreUserSeq, 1))
 	}
 	user.Email = email
 	user.Role = normalizeRoleForMatrix(user.Role, fs.rbac)

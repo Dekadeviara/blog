@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PenSquare, Mail, MessageCircle, Link as LinkIcon, Check } from 'lucide-react';
-import { INFO_PAGES } from './InfoPage';
+import { INFO_PAGES } from '../data/infoPages';
 import { useSiteCMS } from '../context/SiteCMSContext';
 
 interface FooterProps {
@@ -16,7 +16,7 @@ interface FooterProps {
 }
 
 const linkClass = 'hover:text-[#101828] transition-colors';
-const headingClass = 'text-xs sm:text-sm font-semibold text-[#98A2B3] tracking-wider mb-4';
+const headingClass = 'text-xs sm:text-sm font-semibold text-[#475467] tracking-wider mb-4';
 const listClass = 'space-y-3 text-sm sm:text-[15px] font-semibold text-[#475467]';
 
 const PERUSAHAAN = ['tentang-kami', 'redaksi', 'kontak', 'panduan-kontributor'];
@@ -84,15 +84,23 @@ export const Footer: React.FC<FooterProps> = ({
                   cms.brand.logoMode === 'wide' ? 'h-11 sm:h-12' : 'h-8'
                 }`}
               >
-                <img
-                  src={cms.brand.logoUrl || '/logo.png'}
-                  alt={cms.brand.siteName}
-                  className={
-                    cms.brand.logoMode === 'wide'
-                      ? 'h-11 sm:h-12 w-auto max-w-[240px] object-contain'
-                      : 'h-8 w-auto max-w-[120px] object-contain'
-                  }
-                />
+                {cms.brand.logoUrl ? (
+                  <img
+                    src={cms.brand.logoUrl}
+                    alt={cms.brand.siteName}
+                    width={cms.brand.logoMode === 'wide' ? 180 : 32}
+                    height={cms.brand.logoMode === 'wide' ? 48 : 32}
+                    loading="lazy"
+                    decoding="async"
+                    className={
+                      cms.brand.logoMode === 'wide'
+                        ? 'h-11 sm:h-12 w-auto max-w-[240px] object-contain'
+                        : 'h-8 w-auto max-w-[120px] object-contain'
+                    }
+                  />
+                ) : (
+                  <span className="font-bold text-base text-[#101828]">{cms.brand.siteName}</span>
+                )}
               </div>
               {cms.brand.logoMode !== 'wide' && (
                 <span className="font-bold text-[18px] text-[#101828] tracking-tight">{cms.brand.siteName}</span>
@@ -113,7 +121,7 @@ export const Footer: React.FC<FooterProps> = ({
 
           {/* Kanal */}
           <div>
-            <h4 className={headingClass}>{cms.footer.col1Title}</h4>
+            <h2 className={headingClass}>{cms.footer.col1Title}</h2>
             <ul className={listClass}>
               {categories.slice(0, 6).map((cat) => (
                 <li key={cat}>
@@ -132,7 +140,7 @@ export const Footer: React.FC<FooterProps> = ({
 
           {/* Jelajahi */}
           <div>
-            <h4 className={headingClass}>{cms.footer.col2Title}</h4>
+            <h2 className={headingClass}>{cms.footer.col2Title}</h2>
             <ul className={listClass}>
               <li>
                 <a {...routeLink('/', onGoHome)} className={linkClass}>
@@ -173,7 +181,7 @@ export const Footer: React.FC<FooterProps> = ({
 
           {/* Perusahaan */}
           <div>
-            <h4 className={headingClass}>{cms.footer.col3Title}</h4>
+            <h2 className={headingClass}>{cms.footer.col3Title}</h2>
             <ul className={listClass}>
               {PERUSAHAAN.map(pageLink)}
               {onOpenApplyAd && (
@@ -203,7 +211,7 @@ export const Footer: React.FC<FooterProps> = ({
 
           {/* Kebijakan */}
           <div>
-            <h4 className={headingClass}>{cms.footer.col4Title}</h4>
+            <h2 className={headingClass}>{cms.footer.col4Title}</h2>
             <ul className={listClass}>{KEBIJAKAN.map(pageLink)}</ul>
           </div>
         </div>

@@ -9,6 +9,7 @@ import {
 
 interface LandingReelsShelfProps {
   authToken?: string;
+  initialReels?: Reel[] | null;
   onSelectReel: (reelId: string) => void;
   onOpenAllReels: () => void;
 }
@@ -31,11 +32,14 @@ function formatViewsID(views: number): string {
 
 export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
   authToken = '',
+  initialReels,
   onSelectReel,
   onOpenAllReels,
 }) => {
-  const [reels, setReels] = useState<Reel[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [reels, setReels] = useState<Reel[]>(() =>
+    Array.isArray(initialReels) ? initialReels.slice(0, 12) : []
+  );
+  const [loading, setLoading] = useState(() => initialReels === undefined || initialReels === null);
   const [resolvedMedia, setResolvedMedia] = useState<Record<string, ResolvedPreviewMedia>>({});
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -43,6 +47,16 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
   const requestedPreviewIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    if (initialReels === null) {
+      setLoading(true);
+      return;
+    }
+    if (Array.isArray(initialReels)) {
+      setReels(initialReels.slice(0, 12));
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     const headers: Record<string, string> = {};
     if (authToken) headers.Authorization = `Bearer ${authToken}`;
@@ -62,7 +76,7 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
       });
 
     return () => controller.abort();
-  }, [authToken]);
+  }, [authToken, initialReels]);
 
   useEffect(() => {
     const candidates = reels
@@ -211,7 +225,10 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
                     <img
                       src={thumbSrc}
                       alt={displayTitle}
+                      width={228}
+                      height={405}
                       loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
                     />
                   ) : previewVideoSrc ? (

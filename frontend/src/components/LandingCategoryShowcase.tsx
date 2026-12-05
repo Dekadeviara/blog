@@ -4,6 +4,7 @@ import type { Article, Category } from '../types';
 import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
 import { AuthorAvatar } from './AuthorAvatar';
 import { formatRelativeTimeID } from '../utils/dateFormat';
+import { optimizeImageUrl, buildImageSrcSet } from '../utils/imageOptimize';
 
 interface LandingCategoryShowcaseProps {
   articles: Article[];
@@ -121,7 +122,7 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
             e.stopPropagation();
             onSelectAuthor(art.submittedBy || art.author.name);
           }}
-          className="text-xs sm:text-[13px] font-semibold text-[#101828] hover:underline truncate cursor-pointer text-left"
+          className="min-h-[24px] inline-flex items-center text-xs sm:text-[13px] font-semibold text-[#101828] hover:underline truncate cursor-pointer text-left"
         >
           {art.author.name}
         </button>
@@ -140,12 +141,18 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
       <div className={`relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#F2F4F7] ${extraClass}`}>
         {art.coverImage ? (
           <img
-            src={art.coverImage}
+            src={optimizeImageUrl(art.coverImage, 720, 75)}
+            srcSet={buildImageSrcSet(art.coverImage, [400, 720, 960], 75)}
+            sizes="(max-width: 1024px) 100vw, 680px"
             alt={art.coverAlt || art.title}
+            width={720}
+            height={450}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[#98A2B3]">
+          <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[#475467]">
             {art.category}
           </div>
         )}
@@ -241,12 +248,16 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
                           <div className="w-24 sm:w-[118px] aspect-[16/10] rounded-lg overflow-hidden bg-[#F2F4F7] shrink-0">
                             {art.coverImage ? (
                               <img
-                                src={art.coverImage}
+                                src={optimizeImageUrl(art.coverImage, 320, 72)}
                                 alt={art.coverAlt || art.title}
+                                width={240}
+                                height={150}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[10px] text-[#98A2B3]">
+                              <div className="w-full h-full flex items-center justify-center text-[10px] text-[#475467]">
                                 {art.category}
                               </div>
                             )}

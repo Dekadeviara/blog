@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { Article, Category, User, AdBanner, HeroBannerSettings, SeriesPartSummary } from './types';
+import type { Article, Category, User, AdBanner, HeroBannerSettings, SeriesPartSummary, Reel } from './types';
 import { hasPermission } from './types';
 import type { SiteCMSConfig } from './types';
 import {
@@ -12,12 +12,6 @@ import {
 import { Navbar } from './components/Navbar';
 import { CategoryFilter, type ArticleSortOption } from './components/CategoryFilter';
 import { ArticleCard } from './components/ArticleCard';
-import { ArticleDetail } from './components/ArticleDetail';
-import { LoginPage } from './components/LoginPage';
-import { RegisterPage } from './components/RegisterPage';
-import { AdminDashboard } from './components/AdminDashboard';
-import { ReaderDashboard } from './components/ReaderDashboard';
-import { ArticleEditor } from './components/ArticleEditor';
 import { HeroBannerSlider } from './components/HeroBannerSlider';
 import { LandingCategoryShowcase } from './components/LandingCategoryShowcase';
 import { LandingLatestNewsGrid } from './components/LandingLatestNewsGrid';
@@ -32,26 +26,41 @@ import {
 } from './components/AdSlots';
 import { CampaignAdSlot } from './components/CampaignAdSlot';
 import { Footer } from './components/Footer';
-import { InfoPage, INFO_PAGES } from './components/InfoPage';
-import { ProfilePage } from './components/ProfilePage';
-import { PublicProfilePage } from './components/PublicProfilePage';
-import { ReelsPage } from './components/ReelsPage';
-import { InteractiveSitemapPage } from './components/InteractiveSitemapPage';
+import { INFO_PAGES } from './data/infoPages';
 import { ReadingQuotaBadge } from './components/ReadingQuotaBadge';
 import { syncInterestsFromServer } from './utils/interestTracker';
 import {
   ShortcutPromptBanner,
   shouldSuppressShortcutPrompt,
 } from './components/ShortcutPromptBanner';
-import { AdminSettingsModal } from './components/AdminSettingsModal';
-import { ApplyAdModal } from './components/ApplyAdModal';
-import { AdReportModal } from './components/AdReportModal';
-import { AdminAdManagerModal } from './components/AdminAdManagerModal';
-import { SetPasswordModal } from './components/SetPasswordModal';
-import { UpgradePremiumModal } from './components/UpgradePremiumModal';
 import { useReadingQuota } from './hooks/useReadingQuota';
 import { getOrCreateVisitorId } from './utils/visitorId';
 import { COOKIE_SESSION_MARKER } from './utils/authSession';
+import { consumeBootstrapPrefetch, type PublicBootstrapPayload } from './utils/bootstrap';
+
+const ArticleDetail = lazy(() => import('./components/ArticleDetail').then((m) => ({ default: m.ArticleDetail })));
+const LoginPage = lazy(() => import('./components/LoginPage').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./components/RegisterPage').then((m) => ({ default: m.RegisterPage })));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const ReaderDashboard = lazy(() => import('./components/ReaderDashboard').then((m) => ({ default: m.ReaderDashboard })));
+const ArticleEditor = lazy(() => import('./components/ArticleEditor').then((m) => ({ default: m.ArticleEditor })));
+const InfoPage = lazy(() => import('./components/InfoPage').then((m) => ({ default: m.InfoPage })));
+const ProfilePage = lazy(() => import('./components/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const PublicProfilePage = lazy(() => import('./components/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage })));
+const ReelsPage = lazy(() => import('./components/ReelsPage').then((m) => ({ default: m.ReelsPage })));
+const InteractiveSitemapPage = lazy(() => import('./components/InteractiveSitemapPage').then((m) => ({ default: m.InteractiveSitemapPage })));
+const AdminSettingsModal = lazy(() => import('./components/AdminSettingsModal').then((m) => ({ default: m.AdminSettingsModal })));
+const ApplyAdModal = lazy(() => import('./components/ApplyAdModal').then((m) => ({ default: m.ApplyAdModal })));
+const AdReportModal = lazy(() => import('./components/AdReportModal').then((m) => ({ default: m.AdReportModal })));
+const AdminAdManagerModal = lazy(() => import('./components/AdminAdManagerModal').then((m) => ({ default: m.AdminAdManagerModal })));
+const SetPasswordModal = lazy(() => import('./components/SetPasswordModal').then((m) => ({ default: m.SetPasswordModal })));
+const UpgradePremiumModal = lazy(() => import('./components/UpgradePremiumModal').then((m) => ({ default: m.UpgradePremiumModal })));
+
+const RouteFallback: React.FC = () => (
+  <div className="min-h-[45vh] flex items-center justify-center text-sm font-medium text-[#475467]">
+    Memuat halaman...
+  </div>
+);
 
 const LEGACY_TOKEN_STORAGE_KEY = 'polindra_auth_token';
 const USER_STORAGE_KEY = 'polindra_auth_user';
@@ -80,6 +89,15 @@ function readInitialSiteCMS(): SiteCMSConfig {
 
 export default function App() {
   const [siteCMS, setSiteCMS] = useState<SiteCMSConfig>(readInitialSiteCMS);
+  const [bootstrapData, setBootstrapData] = useState<PublicBootstrapPayload | false | null>(() => {
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname;
+      if (p.startsWith('/admin') || p.startsWith('/super-admin')) {
+        return false;
+      }
+    }
+    return null;
+  });
   const [previewRoute, setPreviewRoute] = useState<string | null>(null);
   const isCmsPreview =
     typeof window !== 'undefined' &&
@@ -111,8 +129,23 @@ export default function App() {
   }, [saveAndSetCMS]);
 
   useEffect(() => {
-    void fetchSiteCMS();
-  }, [fetchSiteCMS]);
+    let active = true;
+    void (async () => {
+      const boot = await consumeBootstrapPrefetch();
+      if (!active) return;
+      if (boot) {
+        if (boot.cms) saveAndSetCMS(boot.cms);
+        else setSiteCMS((prev) => (prev.brand.logoUrl ? prev : DEFAULT_SITE_CMS));
+        setBootstrapData(boot);
+        return;
+      }
+      setBootstrapData(false);
+      void fetchSiteCMS();
+    })();
+    return () => {
+      active = false;
+    };
+  }, [fetchSiteCMS, saveAndSetCMS]);
 
   useEffect(() => {
     if (!isCmsPreview) return;
@@ -169,6 +202,7 @@ export default function App() {
     <SiteCMSProvider value={siteCMS}>
       <AppContent
         siteCMS={siteCMS}
+        bootstrapData={bootstrapData}
         previewRoute={previewRoute}
         isCmsPreview={isCmsPreview}
         onCMSUpdated={(next) => {
@@ -182,11 +216,13 @@ export default function App() {
 
 function AppContent({
   siteCMS,
+  bootstrapData,
   previewRoute,
   isCmsPreview = false,
   onCMSUpdated,
 }: {
   siteCMS: SiteCMSConfig;
+  bootstrapData: PublicBootstrapPayload | false | null;
   previewRoute?: string | null;
   isCmsPreview?: boolean;
   onCMSUpdated: (next?: SiteCMSConfig) => void;
@@ -272,10 +308,12 @@ function AppContent({
     paywallSettings,
     settingsLoaded,
     setPaywallSettings,
+    applyPaywallSettings,
     refreshPaywallSettings,
     isQuotaExceededForSlug,
     recordArticleRead,
-  } = useReadingQuota(Boolean(currentUser));
+  } = useReadingQuota(Boolean(currentUser), bootstrapData !== false);
+  const [bootstrapReels, setBootstrapReels] = useState<Reel[] | null>(null);
   const [heroSettings, setHeroSettings] = useState<HeroBannerSettings>({
     maxSlides: 5,
     sortBy: 'latest',
@@ -560,6 +598,8 @@ function AppContent({
     setLoading(true);
     try {
       const params = new URLSearchParams();
+      params.set('slim', '1');
+      if (authToken) params.set('auth', '1');
       if (query) params.append('q', query);
       if (normCat) {
         params.append('category', normCat);
@@ -588,7 +628,7 @@ function AppContent({
 
   const fetchBannerArticles = async () => {
     try {
-      const res = await fetch('/api/articles');
+      const res = await fetch('/api/articles?slim=1');
       if (!res.ok) return;
       const data = await res.json();
       setBannerArticles(data.data || []);
@@ -609,14 +649,42 @@ function AppContent({
     }
   };
 
+  const bootstrapConsumedRef = useRef(false);
   useEffect(() => {
-    fetchCategories();
-    fetchActiveAds();
-    fetchHeroSettings();
-  }, [fetchActiveAds, fetchHeroSettings]);
+    if (bootstrapData === null) return;
+    if (bootstrapData === false) {
+      if (!bootstrapConsumedRef.current) {
+        bootstrapConsumedRef.current = true;
+        void fetchCategories();
+        void fetchActiveAds();
+        void fetchHeroSettings();
+        void refreshPaywallSettings();
+        void fetchArticles(searchQuery, selectedCategory);
+      }
+      return;
+    }
+    if (bootstrapConsumedRef.current) return;
+    bootstrapConsumedRef.current = true;
+    const bootList = Array.isArray(bootstrapData.articles) ? bootstrapData.articles : [];
+    const baseKey = `||${authToken ? currentUser?.id || 'auth' : 'guest'}`;
+    articlesListCacheRef.current.set(baseKey, { items: bootList, cachedAt: Date.now() });
+    setArticles(bootList);
+    setBannerArticles(bootList);
+    setCategories(Array.isArray(bootstrapData.categories) ? bootstrapData.categories : []);
+    if (bootstrapData.heroSettings) {
+      setHeroSettings(bootstrapData.heroSettings);
+    }
+    if (Array.isArray(bootstrapData.ads)) {
+      setActiveAds(bootstrapData.ads);
+      lastAdsFetchAtRef.current = Date.now();
+    }
+    applyPaywallSettings(bootstrapData.paywall ?? null);
+    setBootstrapReels(Array.isArray(bootstrapData.reels) ? bootstrapData.reels : []);
+    setLoading(false);
+  }, [bootstrapData, applyPaywallSettings, fetchActiveAds, fetchHeroSettings, refreshPaywallSettings]);
 
   useEffect(() => {
-    if (!currentRoute.startsWith('/admin') && !currentRoute.startsWith('/super-admin')) {
+    if (!currentRoute.startsWith('/admin') && !currentRoute.startsWith('/super-admin') && bootstrapConsumedRef.current) {
       fetchActiveAds();
     }
   }, [currentRoute, fetchActiveAds]);
@@ -625,7 +693,6 @@ function AppContent({
   useEffect(() => {
     if (!initialArticlesFetchedRef.current) {
       initialArticlesFetchedRef.current = true;
-      void fetchArticles(searchQuery, selectedCategory);
       return;
     }
     const timer = setTimeout(() => {
@@ -738,15 +805,20 @@ function AppContent({
   }, [authToken, currentRoute]);
 
   const refreshCurrentUser = () => {
-    fetch('/api/auth/me', {
+    fetch('/api/auth/me?optional=1', {
       credentials: 'same-origin',
     })
       .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((json) => {
-        if (json.data) {
+        if (json?.authenticated && json.data) {
           setAuthToken(COOKIE_SESSION_MARKER);
           setCurrentUser(json.data);
           localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(json.data));
+        } else {
+          setAuthToken('');
+          setCurrentUser(null);
+          localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+          localStorage.removeItem(USER_STORAGE_KEY);
         }
       })
       .catch(() => {
@@ -1038,23 +1110,27 @@ function AppContent({
 
   if (currentRoute === '/login' || currentRoute.startsWith('/login')) {
     return (
-      <LoginPage
-        onNavigate={navigate}
-        onLoginSuccess={handleAuthSuccess}
-        onBack={handleAuthExit}
-        returnTo={authReturnTo}
-      />
+      <Suspense fallback={<RouteFallback />}>
+        <LoginPage
+          onNavigate={navigate}
+          onLoginSuccess={handleAuthSuccess}
+          onBack={handleAuthExit}
+          returnTo={authReturnTo}
+        />
+      </Suspense>
     );
   }
 
   if (currentRoute === '/register' || currentRoute.startsWith('/register')) {
     return (
-      <RegisterPage
-        onNavigate={navigate}
-        onRegisterSuccess={handleAuthSuccess}
-        onBack={handleAuthExit}
-        returnTo={authReturnTo}
-      />
+      <Suspense fallback={<RouteFallback />}>
+        <RegisterPage
+          onNavigate={navigate}
+          onRegisterSuccess={handleAuthSuccess}
+          onBack={handleAuthExit}
+          returnTo={authReturnTo}
+        />
+      </Suspense>
     );
   }
 
@@ -1065,24 +1141,26 @@ function AppContent({
     currentRoute.startsWith('/super-admin')
   ) {
     return (
-      <AdminDashboard
-        token={authToken}
-        currentUser={currentUser}
-        onNavigate={navigate}
-        onLogout={handleLogout}
-        onPermissionsChanged={refreshCurrentUser}
-        onAdsChanged={() => fetchActiveAds(true)}
-        onHeroSettingsChanged={fetchHeroSettings}
-        onCMSUpdated={onCMSUpdated}
-        onPaywallSettingsChanged={() => {
-          refreshPaywallSettings();
-        }}
-        onArticlesChanged={() => {
-          fetchArticles(searchQuery, selectedCategory, true);
-          fetchBannerArticles();
-          fetchCategories();
-        }}
-      />
+      <Suspense fallback={<RouteFallback />}>
+        <AdminDashboard
+          token={authToken}
+          currentUser={currentUser}
+          onNavigate={navigate}
+          onLogout={handleLogout}
+          onPermissionsChanged={refreshCurrentUser}
+          onAdsChanged={() => fetchActiveAds(true)}
+          onHeroSettingsChanged={fetchHeroSettings}
+          onCMSUpdated={onCMSUpdated}
+          onPaywallSettingsChanged={() => {
+            refreshPaywallSettings();
+          }}
+          onArticlesChanged={() => {
+            fetchArticles(searchQuery, selectedCategory, true);
+            fetchBannerArticles();
+            fetchCategories();
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -1091,17 +1169,19 @@ function AppContent({
       ? currentRoute.replace('/reels/', '').split('/')[0] || null
       : null;
     return (
-      <ReelsPage
-        initialReelId={initialReelId}
-        currentUser={currentUser}
-        authToken={authToken}
-        categories={categories}
-        articles={articles}
-        brand={siteCMS.brand}
-        onBack={handleGoHome}
-        onNavigate={navigate}
-        onRequireLogin={() => navigate('/login')}
-      />
+      <Suspense fallback={<RouteFallback />}>
+        <ReelsPage
+          initialReelId={initialReelId}
+          currentUser={currentUser}
+          authToken={authToken}
+          categories={categories}
+          articles={articles}
+          brand={siteCMS.brand}
+          onBack={handleGoHome}
+          onNavigate={navigate}
+          onRequireLogin={() => navigate('/login')}
+        />
+      </Suspense>
     );
   }
 
@@ -1112,7 +1192,7 @@ function AppContent({
     currentRoute.startsWith('/reader')
   ) {
     return (
-      <>
+      <Suspense fallback={<RouteFallback />}>
         <ReaderDashboard
           token={authToken}
           currentUser={currentUser}
@@ -1127,15 +1207,17 @@ function AppContent({
             fetchCategories();
           }}
         />
-        <UpgradePremiumModal
-          isOpen={upgradeModalOpen}
-          authToken={authToken}
-          currentUser={currentUser}
-          onClose={() => setUpgradeModalOpen(false)}
-          onLoginClick={() => navigate('/login')}
-          onUpgraded={handleUserUpgraded}
-        />
-      </>
+        {upgradeModalOpen && (
+          <UpgradePremiumModal
+            isOpen={upgradeModalOpen}
+            authToken={authToken}
+            currentUser={currentUser}
+            onClose={() => setUpgradeModalOpen(false)}
+            onLoginClick={() => navigate('/login')}
+            onUpgraded={handleUserUpgraded}
+          />
+        )}
+      </Suspense>
     );
   }
 
@@ -1222,58 +1304,66 @@ function AppContent({
       {/* Main Body with top padding for floating navbar */}
       <main className="flex-1 pt-20 sm:pt-28">
         {currentRoute === '/profile' || currentRoute.startsWith('/profile') ? (
-          <ProfilePage
-            currentUser={currentUser}
-            authToken={authToken}
-            myArticles={myArticles}
-            onUserUpdated={(updatedUser) => {
-              setCurrentUser(updatedUser);
-              localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
-              fetchArticles(searchQuery, selectedCategory, true);
-              fetchBannerArticles();
-            }}
-            onOpenUpgrade={() => setUpgradeModalOpen(true)}
-            onNavigate={navigate}
-            onSelectArticle={handleSelectArticle}
-            onLogout={handleLogout}
-          />
+          <Suspense fallback={<RouteFallback />}>
+            <ProfilePage
+              currentUser={currentUser}
+              authToken={authToken}
+              myArticles={myArticles}
+              onUserUpdated={(updatedUser) => {
+                setCurrentUser(updatedUser);
+                localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
+                fetchArticles(searchQuery, selectedCategory, true);
+                fetchBannerArticles();
+              }}
+              onOpenUpgrade={() => setUpgradeModalOpen(true)}
+              onNavigate={navigate}
+              onSelectArticle={handleSelectArticle}
+              onLogout={handleLogout}
+            />
+          </Suspense>
         ) : activeProfileIdentifier ? (
-          <PublicProfilePage
-            identifier={activeProfileIdentifier}
-            currentUser={currentUser}
-            authToken={authToken}
-            onBack={handleGoHome}
-            onSelectArticle={handleSelectArticle}
-            onSelectReel={(reelId) => navigate(`/reels/${reelId}`)}
-            onSelectProfile={handleSelectAuthor}
-            onRequireLogin={() => navigate('/login')}
-            onProfileUpdated={(updatedUser) => {
-              setCurrentUser(updatedUser);
-              localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
-              fetchArticles(searchQuery, selectedCategory, true);
-              fetchBannerArticles();
-            }}
-          />
+          <Suspense fallback={<RouteFallback />}>
+            <PublicProfilePage
+              identifier={activeProfileIdentifier}
+              currentUser={currentUser}
+              authToken={authToken}
+              onBack={handleGoHome}
+              onSelectArticle={handleSelectArticle}
+              onSelectReel={(reelId) => navigate(`/reels/${reelId}`)}
+              onSelectProfile={handleSelectAuthor}
+              onRequireLogin={() => navigate('/login')}
+              onProfileUpdated={(updatedUser) => {
+                setCurrentUser(updatedUser);
+                localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
+                fetchArticles(searchQuery, selectedCategory, true);
+                fetchBannerArticles();
+              }}
+            />
+          </Suspense>
         ) : currentRoute === '/peta-situs' || currentRoute.startsWith('/peta-situs') ? (
-          <InteractiveSitemapPage
-            articles={articles}
-            categories={categories}
-            onBack={handleGoHome}
-            onSelectArticle={handleSelectArticle}
-            onSelectCategory={(cat) => {
-              setSelectedCategory(cat);
-              navigate('/');
-            }}
-            onSelectAuthor={handleSelectAuthor}
-            onNavigate={navigate}
-          />
+          <Suspense fallback={<RouteFallback />}>
+            <InteractiveSitemapPage
+              articles={articles}
+              categories={categories}
+              onBack={handleGoHome}
+              onSelectArticle={handleSelectArticle}
+              onSelectCategory={(cat) => {
+                setSelectedCategory(cat);
+                navigate('/');
+              }}
+              onSelectAuthor={handleSelectAuthor}
+              onNavigate={navigate}
+            />
+          </Suspense>
         ) : infoPageSlug !== null ? (
-          <InfoPage
-            slug={infoPageSlug}
-            onBack={handleGoHome}
-            onNavigate={navigate}
-            onOpenCreate={handleOpenCreate}
-          />
+          <Suspense fallback={<RouteFallback />}>
+            <InfoPage
+              slug={infoPageSlug}
+              onBack={handleGoHome}
+              onNavigate={navigate}
+              onOpenCreate={handleOpenCreate}
+            />
+          </Suspense>
         ) : currentRoute === '/write' || currentRoute.startsWith('/write') ? (
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-10 space-y-5 sm:space-y-8">
             {!currentUser ? (
@@ -1374,15 +1464,17 @@ function AppContent({
                 )}
 
                 {writeTab === 'compose' || myArticles.length === 0 ? (
-                  <ArticleEditor
-                    currentUser={currentUser}
-                    authToken={authToken}
-                    categories={navCategories}
-                    backLabel="Kembali ke Beranda"
-                    onCancel={handleGoHome}
-                    onSaved={(newArt) => handleArticleCreated(newArt)}
-                    onOpenTerms={() => navigate('/halaman/syarat-ketentuan')}
-                  />
+                  <Suspense fallback={<RouteFallback />}>
+                    <ArticleEditor
+                      currentUser={currentUser}
+                      authToken={authToken}
+                      categories={navCategories}
+                      backLabel="Kembali ke Beranda"
+                      onCancel={handleGoHome}
+                      onSaved={(newArt) => handleArticleCreated(newArt)}
+                      onOpenTerms={() => navigate('/halaman/syarat-ketentuan')}
+                    />
+                  </Suspense>
                 ) : (
                   <div className="bg-white rounded-2xl border border-[#EAECF0] overflow-hidden">
                     <div className="px-5 py-4 border-b border-[#EAECF0] flex flex-wrap items-center justify-between gap-3">
@@ -1470,46 +1562,48 @@ function AppContent({
           </div>
         ) : activeArticleSlug ? (
           activeArticle ? (
-            <ArticleDetail
-              article={activeArticle}
-              onBack={handleGoHome}
-              onSelectArticle={handleSelectArticle}
-              onSelectAuthor={handleSelectAuthor}
-              onSelectTag={(tag) => {
-                setSearchQuery(tag);
-                setSelectedCategory('View all');
-                setSelectedArticleSlug(null);
-                setDirectArticle(null);
-                navigate('/');
-              }}
-              allArticles={
-                articles.length >= 4
-                  ? articles
-                  : bannerArticles.length > 0
-                    ? bannerArticles
-                    : articles
-              }
-              readSlugs={readSlugs}
-              activeAds={visibleAds}
-              paywallLimit={freeLimit}
-              seriesParts={seriesParts}
-              currentUser={currentUser}
-              authToken={authToken}
-              onLoginClick={() => navigate('/login')}
-              onRegisterClick={() => navigate('/register')}
-              onUpgradeClick={() => setUpgradeModalOpen(true)}
-              onArticleLiked={(articleId, likes, likedByMe) => {
-                setDirectArticle((prev) =>
-                  prev && prev.id === articleId ? { ...prev, likes, likedByMe } : prev
-                );
-                setArticles((prev) =>
-                  prev.map((a) => (a.id === articleId ? { ...a, likes, likedByMe } : a))
-                );
-                setBannerArticles((prev) =>
-                  prev.map((a) => (a.id === articleId ? { ...a, likes, likedByMe } : a))
-                );
-              }}
-            />
+            <Suspense fallback={<RouteFallback />}>
+              <ArticleDetail
+                article={activeArticle}
+                onBack={handleGoHome}
+                onSelectArticle={handleSelectArticle}
+                onSelectAuthor={handleSelectAuthor}
+                onSelectTag={(tag) => {
+                  setSearchQuery(tag);
+                  setSelectedCategory('View all');
+                  setSelectedArticleSlug(null);
+                  setDirectArticle(null);
+                  navigate('/');
+                }}
+                allArticles={
+                  articles.length >= 4
+                    ? articles
+                    : bannerArticles.length > 0
+                      ? bannerArticles
+                      : articles
+                }
+                readSlugs={readSlugs}
+                activeAds={visibleAds}
+                paywallLimit={freeLimit}
+                seriesParts={seriesParts}
+                currentUser={currentUser}
+                authToken={authToken}
+                onLoginClick={() => navigate('/login')}
+                onRegisterClick={() => navigate('/register')}
+                onUpgradeClick={() => setUpgradeModalOpen(true)}
+                onArticleLiked={(articleId, likes, likedByMe) => {
+                  setDirectArticle((prev) =>
+                    prev && prev.id === articleId ? { ...prev, likes, likedByMe } : prev
+                  );
+                  setArticles((prev) =>
+                    prev.map((a) => (a.id === articleId ? { ...a, likes, likedByMe } : a))
+                  );
+                  setBannerArticles((prev) =>
+                    prev.map((a) => (a.id === articleId ? { ...a, likes, likedByMe } : a))
+                  );
+                }}
+              />
+            </Suspense>
           ) : articleLoading ? (
             <div
               aria-busy="true"
@@ -1573,6 +1667,9 @@ function AppContent({
           )
         ) : (
           <>
+            <h1 className="sr-only">
+              {siteCMS.brand.siteName} — {siteCMS.brand.siteTagline}
+            </h1>
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4">
 
             <AdBannerSlot
@@ -1871,6 +1968,7 @@ function AppContent({
 
             <LandingReelsShelf
               authToken={authToken}
+              initialReels={bootstrapData === false ? undefined : bootstrapReels}
               onSelectReel={(reelId) => navigate(`/reels/${reelId}`)}
               onOpenAllReels={() => navigate('/reels')}
             />
@@ -1946,75 +2044,87 @@ function AppContent({
           );
         })()}
 
-      <AdminSettingsModal
-        isOpen={paywallModalOpen}
-        token={authToken}
-        initialSettings={paywallSettings}
-        onClose={() => setPaywallModalOpen(false)}
-        onSaved={(next) => {
-          setPaywallSettings(next);
-        }}
-      />
+      <Suspense fallback={null}>
+        {paywallModalOpen && (
+          <AdminSettingsModal
+            isOpen={paywallModalOpen}
+            token={authToken}
+            initialSettings={paywallSettings}
+            onClose={() => setPaywallModalOpen(false)}
+            onSaved={(next) => {
+              setPaywallSettings(next);
+            }}
+          />
+        )}
 
-      <ApplyAdModal
-        isOpen={applyAdOpen}
-        authToken={authToken}
-        onClose={() => setApplyAdOpen(false)}
-        onActivated={() => {
-          fetchActiveAds();
-        }}
-        onOpenReport={(secretToken) => {
-          setAdReportToken(secretToken);
-          setAdReportOpen(true);
-        }}
-      />
+        {applyAdOpen && (
+          <ApplyAdModal
+            isOpen={applyAdOpen}
+            authToken={authToken}
+            onClose={() => setApplyAdOpen(false)}
+            onActivated={() => {
+              fetchActiveAds();
+            }}
+            onOpenReport={(secretToken) => {
+              setAdReportToken(secretToken);
+              setAdReportOpen(true);
+            }}
+          />
+        )}
 
-      <AdReportModal
-        isOpen={adReportOpen}
-        initialToken={adReportToken}
-        onClose={() => {
-          setAdReportOpen(false);
-          if (currentRoute.startsWith('/sponsor/report')) {
-            navigate('/');
-          }
-        }}
-      />
+        {adReportOpen && (
+          <AdReportModal
+            isOpen={adReportOpen}
+            initialToken={adReportToken}
+            onClose={() => {
+              setAdReportOpen(false);
+              if (currentRoute.startsWith('/sponsor/report')) {
+                navigate('/');
+              }
+            }}
+          />
+        )}
 
-      <UpgradePremiumModal
-        isOpen={upgradeModalOpen}
-        authToken={authToken}
-        currentUser={currentUser}
-        onClose={() => setUpgradeModalOpen(false)}
-        onLoginClick={() => navigate('/login')}
-        onUpgraded={handleUserUpgraded}
-      />
+        {upgradeModalOpen && (
+          <UpgradePremiumModal
+            isOpen={upgradeModalOpen}
+            authToken={authToken}
+            currentUser={currentUser}
+            onClose={() => setUpgradeModalOpen(false)}
+            onLoginClick={() => navigate('/login')}
+            onUpgraded={handleUserUpgraded}
+          />
+        )}
 
-      <AdminAdManagerModal
-        isOpen={adminAdManagerOpen}
-        token={authToken}
-        onClose={() => setAdminAdManagerOpen(false)}
-        onChanged={() => {
-          fetchActiveAds();
-        }}
-        onOpenReport={(secretToken) => {
-          setAdReportToken(secretToken);
-          setAdReportOpen(true);
-        }}
-      />
+        {adminAdManagerOpen && (
+          <AdminAdManagerModal
+            isOpen={adminAdManagerOpen}
+            token={authToken}
+            onClose={() => setAdminAdManagerOpen(false)}
+            onChanged={() => {
+              fetchActiveAds();
+            }}
+            onOpenReport={(secretToken) => {
+              setAdReportToken(secretToken);
+              setAdReportOpen(true);
+            }}
+          />
+        )}
 
-      {currentUser && (
-        <SetPasswordModal
-          isOpen={setPasswordModalOpen}
-          authToken={authToken}
-          user={currentUser}
-          onComplete={(updatedUser) => {
-            setCurrentUser(updatedUser);
-            localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
-            setSetPasswordModalOpen(false);
-          }}
-          onSkip={() => setSetPasswordModalOpen(false)}
-        />
-      )}
+        {currentUser && setPasswordModalOpen && (
+          <SetPasswordModal
+            isOpen={setPasswordModalOpen}
+            authToken={authToken}
+            user={currentUser}
+            onComplete={(updatedUser) => {
+              setCurrentUser(updatedUser);
+              localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(updatedUser));
+              setSetPasswordModalOpen(false);
+            }}
+            onSkip={() => setSetPasswordModalOpen(false)}
+          />
+        )}
+      </Suspense>
       {/* Footer */}
       <Footer
         categories={navCategories}

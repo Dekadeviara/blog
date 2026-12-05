@@ -29,13 +29,25 @@ function saveReadHistory(slugs: string[]) {
   }
 }
 
-export function useReadingQuota(isAuthenticated: boolean) {
+export function useReadingQuota(isAuthenticated: boolean, skipInitialFetch = false) {
   const [readSlugs, setReadSlugs] = useState<string[]>(loadReadHistory);
   const [paywallSettings, setPaywallSettings] = useState<PaywallSettings>({
     enabled: true,
     freeLimit: 10,
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+
+  const applyPaywallSettings = useCallback((next?: Partial<PaywallSettings> | null) => {
+    if (next) {
+      setPaywallSettings({
+        enabled: next.enabled ?? true,
+        freeLimit: Number.isFinite(Number(next.freeLimit))
+          ? Math.max(0, Number(next.freeLimit))
+          : 10,
+      });
+    }
+    setSettingsLoaded(true);
+  }, []);
 
   const refreshPaywallSettings = useCallback(async (): Promise<PaywallSettings | null> => {
     try {
@@ -58,10 +70,12 @@ export function useReadingQuota(isAuthenticated: boolean) {
   }, []);
 
   useEffect(() => {
-    refreshPaywallSettings();
+    if (!skipInitialFetch) {
+      void refreshPaywallSettings();
+    }
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
-        refreshPaywallSettings();
+        void refreshPaywallSettings();
       }
     };
     window.addEventListener('focus', refreshPaywallSettings);
@@ -70,7 +84,7 @@ export function useReadingQuota(isAuthenticated: boolean) {
       window.removeEventListener('focus', refreshPaywallSettings);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [refreshPaywallSettings]);
+  }, [refreshPaywallSettings, skipInitialFetch]);
 
   const isQuotaExceededForSlug = useCallback(
     (
@@ -128,6 +142,7 @@ export function useReadingQuota(isAuthenticated: boolean) {
     paywallSettings,
     settingsLoaded,
     setPaywallSettings,
+    applyPaywallSettings,
     refreshPaywallSettings,
     isQuotaExceededForSlug,
     recordArticleRead,

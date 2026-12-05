@@ -2,6 +2,7 @@ import React from 'react';
 import type { Article } from '../types';
 import { ArrowUpRight, BookOpen, Eye, Heart } from 'lucide-react';
 import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
+import { optimizeImageUrl, buildImageSrcSet } from '../utils/imageOptimize';
 
 interface ArticleCardProps {
   article: Article;
@@ -36,8 +37,14 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
       {/* Cover image container with frosted glass overlay */}
       <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-gray-100 mb-4 sm:mb-5 shadow-xs">
         <img 
-          src={article.coverImage} 
+          src={optimizeImageUrl(article.coverImage, 640, 75)} 
+          srcSet={buildImageSrcSet(article.coverImage, [400, 640, 960], 75)}
+          sizes="(max-width: 768px) 100vw, 560px"
           alt={article.title}
+          width={640}
+          height={400}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" 
         />
 
@@ -66,7 +73,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
                     e.stopPropagation();
                     onSelectAuthor(article.submittedBy || article.author.name);
                   }}
-                  className="text-left text-sm sm:text-[15px] font-semibold text-white hover:underline drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)] leading-tight truncate cursor-pointer"
+                  className="min-h-[24px] inline-flex items-center text-left text-sm sm:text-[15px] font-semibold text-white hover:underline drop-shadow-[0_1px_2px_rgba(0,0,0,0.4)] leading-tight truncate cursor-pointer"
                 >
                   {article.author.name}
                 </button>

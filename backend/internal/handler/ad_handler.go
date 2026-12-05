@@ -296,11 +296,10 @@ func redactAdForPublic(ad model.AdBanner) model.AdBanner {
 	return ad
 }
 
-func (h *APIHandler) ListActiveAds(w http.ResponseWriter, r *http.Request) {
+func (h *APIHandler) collectActivePublicAds() ([]model.AdBanner, string, error) {
 	ads, err := h.store.ListAds(true)
 	if err != nil {
-		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
+		return nil, "", err
 	}
 	now := time.Now()
 	eligible := make([]model.AdBanner, 0, len(ads))
@@ -320,6 +319,15 @@ func (h *APIHandler) ListActiveAds(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	mode, _ := h.store.GetAdRotationMode()
+	return eligible, mode, nil
+}
+
+func (h *APIHandler) ListActiveAds(w http.ResponseWriter, r *http.Request) {
+	eligible, mode, err := h.collectActivePublicAds()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success":      true,
 		"rotationMode": mode,

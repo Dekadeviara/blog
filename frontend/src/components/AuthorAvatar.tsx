@@ -31,6 +31,10 @@ export const AuthorAvatar: React.FC<AuthorAvatarProps> = ({
       <img
         src={trimmed}
         alt={name}
+        width={32}
+        height={32}
+        loading="lazy"
+        decoding="async"
         onError={() => setFailedSrc(trimmed)}
         className={`${sizeClass} rounded-full object-cover shrink-0 ${
           darkSurface ? 'ring-1 ring-white/40 bg-white/10' : 'ring-1 ring-black/5 bg-[#EAECF0]'

@@ -82,6 +82,38 @@ func isAllowedCORSOrigin(origin string, host string) bool {
 	return false
 }
 
+func hasRequestAuthCredentials(r *http.Request) bool {
+	if strings.TrimSpace(r.Header.Get("Authorization")) != "" {
+		return true
+	}
+	if c, err := r.Cookie("auth_token"); err == nil && strings.TrimSpace(c.Value) != "" {
+		return true
+	}
+	if c, err := r.Cookie("token"); err == nil && strings.TrimSpace(c.Value) != "" {
+		return true
+	}
+	return false
+}
+
+func isPublicCacheableAPIGET(r *http.Request) bool {
+	if r.Method != http.MethodGet || hasRequestAuthCredentials(r) {
+		return false
+	}
+	switch r.URL.Path {
+	case "/api/bootstrap",
+		"/api/cms",
+		"/api/articles",
+		"/api/categories",
+		"/api/hero-settings",
+		"/api/ads/active",
+		"/api/settings/paywall",
+		"/api/reels",
+		"/api/tags":
+		return true
+	}
+	return strings.HasPrefix(r.URL.Path, "/api/brand/")
+}
+
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := strings.TrimSpace(r.Header.Get("Origin"))
@@ -108,12 +140,20 @@ func corsMiddleware(next http.Handler) http.Handler {
 			!strings.HasPrefix(r.URL.Path, "/api/sitemap") &&
 			r.URL.Path != "/api/robots.txt" &&
 			r.URL.Path != "/api/brand/favicon" &&
+			r.URL.Path != "/api/brand/logo" &&
+			!strings.HasPrefix(r.URL.Path, "/api/brand/avatar/") &&
 			r.URL.Path != "/api/manifest.webmanifest" {
-			w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate")
-			w.Header().Set("Pragma", "no-cache")
-			w.Header().Set("Expires", "0")
-			w.Header().Set("CDN-Cache-Control", "no-store")
-			w.Header().Set("Vercel-CDN-Cache-Control", "no-store")
+			if isPublicCacheableAPIGET(r) {
+				w.Header().Set("Cache-Control", "public, max-age=15, s-maxage=45, stale-while-revalidate=180")
+				w.Header().Set("CDN-Cache-Control", "public, s-maxage=45, stale-while-revalidate=180")
+				w.Header().Set("Vercel-CDN-Cache-Control", "public, s-maxage=45, stale-while-revalidate=180")
+			} else {
+				w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate")
+				w.Header().Set("Pragma", "no-cache")
+				w.Header().Set("Expires", "0")
+				w.Header().Set("CDN-Cache-Control", "no-store")
+				w.Header().Set("Vercel-CDN-Cache-Control", "no-store")
+			}
 		}
 
 		if r.Method == http.MethodOptions {
@@ -403,6 +443,9 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("GET /manifest.webmanifest", api.ServeWebManifest)
 	mux.HandleFunc("GET /api/manifest.webmanifest", api.ServeWebManifest)
 	mux.HandleFunc("GET /api/brand/favicon", api.ServeBrandFavicon)
+	mux.HandleFunc("GET /api/brand/logo", api.ServeBrandLogo)
+	mux.HandleFunc("GET /api/brand/avatar/{id}", api.ServeBrandAvatar)
+	mux.HandleFunc("GET /api/bootstrap", api.GetPublicBootstrap)
 	mux.HandleFunc("GET /api/cms", api.GetPublicCMS)
 	mux.HandleFunc("GET /api/admin/cms", api.AdminGetCMS)
 	mux.HandleFunc("PUT /api/admin/cms", api.AdminUpdateCMS)

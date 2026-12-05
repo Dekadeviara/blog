@@ -545,6 +545,7 @@ func TestBrandManifestAndFaviconEndpoints(t *testing.T) {
 	}
 	curCMS.Brand.SiteName = "Sardeka Custom"
 	curCMS.Brand.FaviconURL = "data:image/png;base64,iVBORw0KGgo="
+	curCMS.Brand.LogoURL = "data:image/png;base64,iVBORw0KGgo="
 	if _, err := st.UpdateSiteCMS(*curCMS); err != nil {
 		t.Fatalf("UpdateSiteCMS failed: %v", err)
 	}
@@ -554,6 +555,37 @@ func TestBrandManifestAndFaviconEndpoints(t *testing.T) {
 	h.ServeBrandFavicon(favRR, favReq)
 	if favRR.Code != http.StatusOK || favRR.Header().Get("Content-Type") != "image/png" {
 		t.Fatalf("expected 200 image/png from ServeBrandFavicon, got %d (%s)", favRR.Code, favRR.Header().Get("Content-Type"))
+	}
+
+	logoReq := httptest.NewRequest(http.MethodGet, "/api/brand/logo?v=abc123", nil)
+	logoRR := httptest.NewRecorder()
+	h.ServeBrandLogo(logoRR, logoReq)
+	if logoRR.Code != http.StatusOK || logoRR.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("expected 200 image/png from ServeBrandLogo, got %d (%s)", logoRR.Code, logoRR.Header().Get("Content-Type"))
+	}
+	if !strings.Contains(logoRR.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf("expected immutable Cache-Control on versioned brand logo, got %q", logoRR.Header().Get("Cache-Control"))
+	}
+
+	cmsReq := httptest.NewRequest(http.MethodGet, "/api/cms", nil)
+	cmsRR := httptest.NewRecorder()
+	h.GetPublicCMS(cmsRR, cmsReq)
+	if cmsRR.Code != http.StatusOK || strings.Contains(cmsRR.Body.String(), "data:image/") || !strings.Contains(cmsRR.Body.String(), "/api/brand/logo") {
+		t.Fatalf("expected GetPublicCMS to rewrite inline data assets to /api/brand/* URLs, got %s", cmsRR.Body.String())
+	}
+
+	bootReq := httptest.NewRequest(http.MethodGet, "/api/bootstrap", nil)
+	bootRR := httptest.NewRecorder()
+	h.GetPublicBootstrap(bootRR, bootReq)
+	if bootRR.Code != http.StatusOK || strings.Contains(bootRR.Body.String(), "data:image/") {
+		t.Fatalf("expected GetPublicBootstrap 200 without base64 blobs, got %d (%s)", bootRR.Code, bootRR.Body.String())
+	}
+
+	optMeReq := httptest.NewRequest(http.MethodGet, "/api/auth/me?optional=1", nil)
+	optMeRR := httptest.NewRecorder()
+	h.Me(optMeRR, optMeReq)
+	if optMeRR.Code != http.StatusOK || !strings.Contains(optMeRR.Body.String(), `"authenticated":false`) {
+		t.Fatalf("expected optional Me endpoint to return 200 unauthenticated for guests, got %d (%s)", optMeRR.Code, optMeRR.Body.String())
 	}
 
 	manReq := httptest.NewRequest(http.MethodGet, "/api/manifest.webmanifest", nil)
