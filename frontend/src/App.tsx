@@ -20,6 +20,7 @@ import { ReaderDashboard } from './components/ReaderDashboard';
 import { ArticleEditor } from './components/ArticleEditor';
 import { HeroBannerSlider } from './components/HeroBannerSlider';
 import { LandingCategoryShowcase } from './components/LandingCategoryShowcase';
+import { LandingLatestNewsGrid } from './components/LandingLatestNewsGrid';
 import { LandingReelsShelf } from './components/LandingReelsShelf';
 import {
   LandingPopupAd,
@@ -1873,6 +1874,14 @@ function AppContent({
               onSelectReel={(reelId) => navigate(`/reels/${reelId}`)}
               onOpenAllReels={() => navigate('/reels')}
             />
+
+            {!loading && isDefaultCategoryLanding && (
+              <LandingLatestNewsGrid
+                articles={articles}
+                seriesCountMap={seriesCountMap}
+                onSelectArticle={handleSelectArticle}
+              />
+            )}
           </>
         )}
       </main>
