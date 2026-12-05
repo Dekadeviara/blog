@@ -10,6 +10,10 @@ export default defineConfig({
   ],
   build: {
     sourcemap: true,
+    modulePreload: {
+      resolveDependencies: (_filename, deps) =>
+        deps.filter((dep) => !dep.includes('vendor-editor')),
+    },
     rolldownOptions: {
       output: {
         manualChunks(id) {

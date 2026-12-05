@@ -18,6 +18,12 @@ export interface PublicBootstrapPayload {
   reels?: Reel[];
 }
 
+declare global {
+  interface Window {
+    __adtBootstrapPromise?: Promise<PublicBootstrapPayload | null>;
+  }
+}
+
 let cachedPromise: Promise<PublicBootstrapPayload | null> | null = null;
 
 function hasStoredUserSession(): boolean {
@@ -31,6 +37,10 @@ function hasStoredUserSession(): boolean {
 export function startBootstrapPrefetch(): Promise<PublicBootstrapPayload | null> {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (cachedPromise) return cachedPromise;
+  if (window.__adtBootstrapPromise) {
+    cachedPromise = window.__adtBootstrapPromise;
+    return cachedPromise;
+  }
 
   const path = window.location.pathname;
   if (path.startsWith('/admin') || path.startsWith('/super-admin')) {

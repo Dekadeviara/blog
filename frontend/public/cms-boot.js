@@ -1,5 +1,23 @@
 (function () {
   try {
+    var path = window.location && window.location.pathname ? window.location.pathname : '/';
+    if (path.indexOf('/admin') !== 0 && path.indexOf('/super-admin') !== 0) {
+      var ep = '/api/bootstrap';
+      try {
+        if (localStorage.getItem('polindra_auth_user')) ep = '/api/bootstrap?auth=1';
+      } catch (_) {}
+      window.__adtBootstrapPromise = fetch(ep, { credentials: 'same-origin' })
+        .then(function (r) {
+          return r.ok ? r.json() : null;
+        })
+        .then(function (j) {
+          return j && j.success ? j : null;
+        })
+        .catch(function () {
+          return null;
+        });
+    }
+
     var raw = localStorage.getItem('adt_site_cms_v1');
     if (!raw) return;
     var cms = JSON.parse(raw);

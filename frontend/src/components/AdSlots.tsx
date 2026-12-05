@@ -222,7 +222,7 @@ const FloatingAdOverlay: React.FC<FloatingOverlayProps> = ({
       }
     };
     if (isPopupMode) {
-      const delayTimer = window.setTimeout(showAd, 1500);
+      const delayTimer = window.setTimeout(showAd, 3800);
       return () => window.clearTimeout(delayTimer);
     }
     showAd();

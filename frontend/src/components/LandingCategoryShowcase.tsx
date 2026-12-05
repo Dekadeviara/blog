@@ -141,12 +141,12 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
       <div className={`relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#F2F4F7] ${extraClass}`}>
         {art.coverImage ? (
           <img
-            src={optimizeImageUrl(art.coverImage, 720, 75)}
-            srcSet={buildImageSrcSet(art.coverImage, [400, 720, 960], 75)}
-            sizes="(max-width: 1024px) 100vw, 680px"
+            src={optimizeImageUrl(art.coverImage, 600, 65)}
+            srcSet={buildImageSrcSet(art.coverImage, [360, 600, 840], 65)}
+            sizes="(max-width: 768px) 360px, (max-width: 1024px) 600px, 680px"
             alt={art.coverAlt || art.title}
-            width={720}
-            height={450}
+            width={600}
+            height={375}
             loading="lazy"
             decoding="async"
             className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500 ease-out"
@@ -248,7 +248,7 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
                           <div className="w-24 sm:w-[118px] aspect-[16/10] rounded-lg overflow-hidden bg-[#F2F4F7] shrink-0">
                             {art.coverImage ? (
                               <img
-                                src={optimizeImageUrl(art.coverImage, 320, 72)}
+                                src={optimizeImageUrl(art.coverImage, 240, 65)}
                                 alt={art.coverAlt || art.title}
                                 width={240}
                                 height={150}

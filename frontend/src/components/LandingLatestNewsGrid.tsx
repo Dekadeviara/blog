@@ -80,12 +80,12 @@ export const LandingLatestNewsGrid: React.FC<LandingLatestNewsGridProps> = ({
                 <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-[#F2F4F7] mb-3">
                   {art.coverImage ? (
                     <img
-                      src={optimizeImageUrl(art.coverImage, 480, 72)}
-                      srcSet={buildImageSrcSet(art.coverImage, [320, 480], 72)}
-                      sizes="(max-width: 640px) 100vw, 320px"
+                      src={optimizeImageUrl(art.coverImage, 400, 65)}
+                      srcSet={buildImageSrcSet(art.coverImage, [280, 400], 65)}
+                      sizes="(max-width: 640px) 340px, 320px"
                       alt={art.coverAlt || art.title}
-                      width={480}
-                      height={300}
+                      width={400}
+                      height={250}
                       loading="lazy"
                       decoding="async"
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"

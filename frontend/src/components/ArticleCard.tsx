@@ -37,12 +37,12 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
       {/* Cover image container with frosted glass overlay */}
       <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-gray-100 mb-4 sm:mb-5 shadow-xs">
         <img 
-          src={optimizeImageUrl(article.coverImage, 640, 75)} 
-          srcSet={buildImageSrcSet(article.coverImage, [400, 640, 960], 75)}
-          sizes="(max-width: 768px) 100vw, 560px"
+          src={optimizeImageUrl(article.coverImage, 560, 68)} 
+          srcSet={buildImageSrcSet(article.coverImage, [360, 560, 800], 68)}
+          sizes="(max-width: 768px) 360px, 560px"
           alt={article.title}
-          width={640}
-          height={400}
+          width={560}
+          height={350}
           loading="lazy"
           decoding="async"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" 

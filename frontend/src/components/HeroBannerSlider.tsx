@@ -122,7 +122,7 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
 
     const timer = setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % totalSlides);
-    }, 3000);
+    }, 6000);
 
     return () => clearInterval(timer);
   }, [isPaused, totalSlides]);
@@ -197,13 +197,13 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
               <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
                 {shouldRenderImg && slide.article.coverImage && (
                   <img
-                    src={optimizeImageUrl(slide.article.coverImage, 800, 75)}
-                    srcSet={buildImageSrcSet(slide.article.coverImage, [480, 800, 1200], 75)}
-                    sizes="(max-width: 768px) 100vw, 1200px"
+                    src={optimizeImageUrl(slide.article.coverImage, 680, 68)}
+                    srcSet={buildImageSrcSet(slide.article.coverImage, [420, 680, 1000], 68)}
+                    sizes="(max-width: 768px) 380px, 1000px"
                     alt={slide.article.title}
-                    width={800}
-                    height={500}
-                    loading={isPrimarySlide || idx === safeIndex ? 'eager' : 'lazy'}
+                    width={680}
+                    height={425}
+                    loading={isPrimarySlide ? 'eager' : 'lazy'}
                     decoding={isPrimarySlide ? 'sync' : 'async'}
                     fetchPriority={isPrimarySlide ? 'high' : 'low'}
                     className="w-full h-full object-cover object-center"

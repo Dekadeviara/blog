@@ -258,7 +258,7 @@ func resolvePublicLogoURL(cfg *model.SiteCMSConfig) string {
 	}
 	lower := strings.ToLower(raw)
 	if strings.HasPrefix(lower, "data:") || strings.HasPrefix(lower, "/api/brand/logo") {
-		return "/api/brand/logo?w=480&v=" + shortAssetVersionHash(raw)
+		return "/api/brand/logo?w=320&v=" + shortAssetVersionHash(raw)
 	}
 	if (strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//")) ||
 		strings.HasPrefix(lower, "https://") ||
