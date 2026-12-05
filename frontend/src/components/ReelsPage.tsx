@@ -73,6 +73,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const touchLastYRef = useRef<number | null>(null);
   const didSwipeRef = useRef(false);
   const [swipeOffsetY, setSwipeOffsetY] = useState(0);
+  const [swipeSnapping, setSwipeSnapping] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
@@ -303,6 +304,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         const { activeIndex: idx, total } = touchStateRef.current;
         const atBoundary = (dy > 0 && idx <= 0) || (dy < 0 && idx >= total - 1);
         const damped = Math.max(-72, Math.min(72, dy * (atBoundary ? 0.2 : 0.55)));
+        setSwipeSnapping(false);
         setSwipeOffsetY(damped);
       }
     };
@@ -322,22 +324,30 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     touchStartYRef.current = null;
     touchLastXRef.current = null;
     touchLastYRef.current = null;
-    setSwipeOffsetY(0);
 
-    if (startY === null || touchStateRef.current.blocked) return;
+    if (startY === null || touchStateRef.current.blocked) {
+      setSwipeSnapping(false);
+      setSwipeOffsetY(0);
+      return;
+    }
     const endY = endYInput ?? lastY ?? startY;
     const endX = endXInput ?? lastX ?? startX;
     const deltaY = startY - endY;
     const absDy = Math.abs(deltaY);
     const absDx = Math.abs(endX - startX);
 
+    let switched = false;
     if (absDy >= 40 && absDy >= absDx * 0.75) {
       if (deltaY > 0 && activeIndex < reels.length - 1) {
+        switched = true;
         setActiveIndex((i) => Math.min(reels.length - 1, i + 1));
       } else if (deltaY < 0 && activeIndex > 0) {
+        switched = true;
         setActiveIndex((i) => Math.max(0, i - 1));
       }
     }
+    setSwipeSnapping(!switched);
+    setSwipeOffsetY(0);
   };
 
   useEffect(() => {
@@ -1152,11 +1162,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       )}
 
       {/* Main Content */}
-      <main
-        className={`relative flex-1 min-h-0 min-w-0 w-full p-0 md:px-6 md:py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center lg:h-screen lg:overflow-hidden transition-all duration-300 ease-out ${
-          commentsOpen ? 'lg:gap-6' : 'gap-0'
-        }`}
-      >
+      <main className="relative flex-1 min-h-0 min-w-0 w-full p-0 md:px-6 lg:px-10 xl:px-16 md:py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center lg:h-screen lg:overflow-hidden">
         {/* Mobile Floating Top Overlay Bar (Reels) */}
         <div className="md:hidden absolute inset-x-0 top-0 z-30 px-3 pt-3 pb-8 bg-gradient-to-b from-black/70 via-black/25 to-transparent flex items-center justify-between gap-2 pointer-events-none">
           <div className="flex items-center gap-2 pointer-events-auto">
@@ -1228,15 +1234,22 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
         ) : (
           <>
             {/* Center Stage: Bottom-Left Caption (desktop) + 9:16 Video (full-bleed on mobile) + Side Action Rail (tablet/desktop) */}
-            <div className="flex-1 min-h-0 min-w-0 w-full h-full flex flex-col lg:flex-row items-center justify-center gap-0 md:gap-4 lg:gap-5 transition-all duration-300 ease-out">
+            <div className="flex-1 min-h-0 min-w-0 w-full h-full flex flex-col lg:flex-row items-center justify-center gap-0 md:gap-4 lg:gap-5">
               <div
-                className={`hidden lg:flex flex-col justify-end self-end pb-4 space-y-2 transition-all duration-300 ease-out overflow-hidden ${
+                aria-hidden={commentsOpen}
+                className={`hidden lg:flex flex-col items-end justify-end self-end pb-4 min-w-0 overflow-hidden transition-[flex-grow,opacity] duration-300 ease-out ${
                   !commentsOpen
-                    ? 'flex-1 items-end opacity-100'
-                    : 'flex-[0_0_0px] w-0 opacity-0 pointer-events-none'
+                    ? 'flex-1 opacity-100'
+                    : 'flex-[0_0_0px] opacity-0 pointer-events-none'
                 }`}
               >
-                <div className="max-w-[270px] w-full space-y-2">
+                <div
+                  className={`w-[210px] xl:w-[270px] shrink-0 space-y-2 transition-all ease-out ${
+                    !commentsOpen
+                      ? 'opacity-100 translate-x-0 duration-200 delay-75'
+                      : 'opacity-0 -translate-x-2 duration-150'
+                  }`}
+                >
                   <div className="flex items-center gap-2 min-w-0">
                     <button
                       type="button"
@@ -1316,7 +1329,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   transform: swipeOffsetY !== 0 ? `translateY(${swipeOffsetY}px)` : undefined,
                 }}
                 className={`relative w-full h-full md:h-auto md:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] md:aspect-[9/16] rounded-none md:rounded-3xl overflow-hidden bg-black border-0 md:border md:border-[#EAECF0] shadow-none md:shadow-xl flex items-center justify-center lg:justify-self-center touch-none overscroll-none ${
-                  swipeOffsetY === 0 ? 'transition-transform duration-200 ease-out' : ''
+                  swipeSnapping ? 'transition-transform duration-200 ease-out' : ''
                 }`}
               >
                 {isResolvingDirectVideo ? (
@@ -1706,8 +1719,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               </div>
 
               <div
-                className={`hidden lg:block transition-all duration-300 ease-out ${
-                  !commentsOpen ? 'flex-1' : 'flex-[0_0_0px] w-0'
+                className={`hidden lg:block min-w-0 transition-[flex-grow] duration-300 ease-out ${
+                  !commentsOpen ? 'flex-1' : 'flex-[0_0_0px]'
                 }`}
               />
 
@@ -1757,14 +1770,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               )}
             </div>
 
-            {/* Desktop Up/Down Scroll Buttons (far-right when closed, left of comments when open) */}
-            <div
-              className={
-                commentsOpen
-                  ? 'hidden lg:flex flex-col justify-center gap-2.5 shrink-0'
-                  : 'hidden lg:flex flex-col gap-2.5 fixed right-5 top-1/2 -translate-y-1/2 z-20'
-              }
-            >
+            {/* Desktop Up/Down Scroll Buttons */}
+            <div className="hidden lg:flex flex-col gap-2.5 fixed right-5 top-1/2 -translate-y-1/2 z-20">
               <button
                 type="button"
                 disabled={activeIndex <= 0}
@@ -1798,12 +1805,13 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
             {/* Right Column on Desktop / Slide-up Bottom Sheet on Mobile */}
             <aside
               aria-hidden={!commentsOpen}
-              className={`shrink-0 bg-white text-[#101828] shadow-xl lg:shadow-xs flex flex-col overflow-hidden transition-all duration-300 ease-out fixed inset-x-0 bottom-0 z-50 h-[72dvh] rounded-t-3xl border-t border-x lg:border lg:static lg:inset-auto lg:z-auto lg:rounded-2xl ${
+              className={`shrink-0 bg-white text-[#101828] shadow-xl lg:shadow-xs overflow-hidden transition-[width,margin,opacity,transform] duration-300 ease-out fixed inset-x-0 bottom-0 z-50 h-[72dvh] rounded-t-3xl border-t border-x lg:border lg:static lg:inset-auto lg:z-auto lg:rounded-2xl ${
                 commentsOpen
-                  ? 'translate-y-0 opacity-100 pointer-events-auto border-[#EAECF0] lg:w-[360px] xl:w-[390px] lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] lg:translate-x-0'
-                  : 'translate-y-full opacity-0 pointer-events-none border-transparent lg:translate-y-0 lg:w-0 lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] lg:translate-x-6'
+                  ? 'translate-y-0 opacity-100 pointer-events-auto border-[#EAECF0] lg:w-[360px] xl:w-[390px] lg:ml-6 lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] lg:translate-x-0'
+                  : 'translate-y-full opacity-0 pointer-events-none border-transparent lg:translate-y-0 lg:w-0 lg:ml-0 lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] lg:translate-x-4'
               }`}
             >
+              <div className="w-full lg:w-[360px] xl:w-[390px] h-full flex flex-col">
                 <div className="px-4 py-3 border-b border-[#EAECF0] flex items-center justify-between gap-2 bg-[#F9FAFB]">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-bold text-[#101828]">
@@ -2019,7 +2027,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                     </div>
                   )}
                 </>
-              </aside>
+              </div>
+            </aside>
           </>
         )}
       </main>
