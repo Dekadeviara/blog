@@ -205,6 +205,7 @@ func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *h
 	var body struct {
 		DagangBotAPIKey      *string                      `json:"dagangBotApiKey"`
 		DagangBotEndpointURL *string                      `json:"dagangBotEndpointUrl"`
+		DagangBotModel       *string                      `json:"dagangBotModel"`
 		DefaultAuthorName    *string                      `json:"defaultAuthorName"`
 		DefaultStatus        *string                      `json:"defaultStatus"`
 		AutoPublishAllowed   *bool                        `json:"autoPublishAllowed"`
@@ -230,6 +231,9 @@ func (h *APIHandler) AdminUpdateDagangBotIntegration(w http.ResponseWriter, r *h
 	}
 	if body.DagangBotEndpointURL != nil {
 		current.DagangBotEndpointURL = strings.TrimSpace(*body.DagangBotEndpointURL)
+	}
+	if body.DagangBotModel != nil {
+		current.DagangBotModel = strings.TrimSpace(*body.DagangBotModel)
 	}
 	if body.DefaultAuthorName != nil {
 		current.DefaultAuthorName = strings.TrimSpace(*body.DefaultAuthorName)
@@ -617,15 +621,110 @@ func resolveDagangBotEndpoint(rawURL, task string) string {
 		if strings.HasSuffix(trimmed, "/chat/completions") {
 			return strings.TrimSuffix(trimmed, "/chat/completions") + "/images/generations"
 		}
-		if strings.HasSuffix(trimmed, "/v1") {
+		if strings.HasSuffix(trimmed, "/v1") || strings.HasSuffix(trimmed, "/api/v1/ai") {
 			return trimmed + "/images/generations"
 		}
 		return trimmed
 	}
-	if strings.HasSuffix(trimmed, "/v1") {
+	if strings.HasSuffix(trimmed, "/v1") || strings.HasSuffix(trimmed, "/api/v1/ai") {
 		return trimmed + "/chat/completions"
 	}
 	return trimmed
+}
+
+func resolveDagangBotModelsURL(rawURL string) string {
+	trimmed := strings.TrimRight(strings.TrimSpace(rawURL), "/")
+	for _, suffix := range []string{"/chat/completions", "/images/generations", "/models"} {
+		if strings.HasSuffix(trimmed, suffix) {
+			trimmed = strings.TrimSuffix(trimmed, suffix)
+			break
+		}
+	}
+	if trimmed == "" {
+		return ""
+	}
+	return trimmed + "/models"
+}
+
+func (h *APIHandler) getSafeDagangBotHTTPClient(ctx context.Context, targetURL string) (*http.Client, error) {
+	if h.dagangBotHTTPClient != nil {
+		return h.dagangBotHTTPClient, nil
+	}
+	if _, urlErr := validatePublicHTTPURL(ctx, targetURL); urlErr != nil {
+		return nil, urlErr
+	}
+	dialer := &net.Dialer{Timeout: 8 * time.Second}
+	transport := &http.Transport{
+		DialContext: func(dCtx context.Context, network, addr string) (net.Conn, error) {
+			host, port, splitErr := net.SplitHostPort(addr)
+			if splitErr != nil {
+				return nil, splitErr
+			}
+			ips, lookupErr := net.DefaultResolver.LookupIPAddr(dCtx, host)
+			if lookupErr != nil || len(ips) == 0 {
+				return nil, errors.New("Domain endpoint AI tidak dapat diakses")
+			}
+			for _, ipAddr := range ips {
+				if isSafePublicIP(ipAddr.IP) {
+					return dialer.DialContext(dCtx, network, net.JoinHostPort(ipAddr.IP.String(), port))
+				}
+			}
+			return nil, errors.New("Alamat endpoint AI tidak diizinkan (SSRF protection)")
+		},
+	}
+	return &http.Client{
+		Timeout:   60 * time.Second,
+		Transport: transport,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 3 {
+				return errors.New("Terlalu banyak redirect")
+			}
+			_, redirErr := validatePublicHTTPURL(req.Context(), req.URL.String())
+			return redirErr
+		},
+	}, nil
+}
+
+func extractDagangBotUpstreamError(raw []byte, fallbackStatus int) string {
+	var m map[string]interface{}
+	if err := json.Unmarshal(raw, &m); err == nil {
+		if errObj, ok := m["error"].(map[string]interface{}); ok {
+			if msg, ok := errObj["message"].(string); ok && strings.TrimSpace(msg) != "" {
+				return fmt.Sprintf("HTTP %d: %s", fallbackStatus, strings.TrimSpace(msg))
+			}
+		}
+		if msg, ok := m["error"].(string); ok && strings.TrimSpace(msg) != "" {
+			return fmt.Sprintf("HTTP %d: %s", fallbackStatus, strings.TrimSpace(msg))
+		}
+		if msg, ok := m["message"].(string); ok && strings.TrimSpace(msg) != "" {
+			return fmt.Sprintf("HTTP %d: %s", fallbackStatus, strings.TrimSpace(msg))
+		}
+	}
+	return fmt.Sprintf("Endpoint AI mengembalikan HTTP %d. Periksa API Key, URL Endpoint, atau Model.", fallbackStatus)
+}
+
+func extractModelsFromResponse(raw []byte) []string {
+	var parsed struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil
+	}
+	seen := make(map[string]bool)
+	models := make([]string, 0, len(parsed.Data))
+	for _, item := range parsed.Data {
+		id := strings.TrimSpace(item.ID)
+		if id != "" && !seen[id] {
+			seen[id] = true
+			models = append(models, id)
+			if len(models) >= 50 {
+				break
+			}
+		}
+	}
+	return models
 }
 
 func extractAIContentFromResponse(raw []byte, task string) (content string, imageURL string) {
@@ -742,42 +841,10 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 	}
 
 	targetURL := resolveDagangBotEndpoint(endpointRaw, task)
-	client := h.dagangBotHTTPClient
-	if client == nil {
-		if _, urlErr := validatePublicHTTPURL(r.Context(), targetURL); urlErr != nil {
-			h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": urlErr.Error()})
-			return
-		}
-		dialer := &net.Dialer{Timeout: 8 * time.Second}
-		transport := &http.Transport{
-			DialContext: func(dCtx context.Context, network, addr string) (net.Conn, error) {
-				host, port, splitErr := net.SplitHostPort(addr)
-				if splitErr != nil {
-					return nil, splitErr
-				}
-				ips, lookupErr := net.DefaultResolver.LookupIPAddr(dCtx, host)
-				if lookupErr != nil || len(ips) == 0 {
-					return nil, errors.New("Domain endpoint AI tidak dapat diakses")
-				}
-				for _, ipAddr := range ips {
-					if isSafePublicIP(ipAddr.IP) {
-						return dialer.DialContext(dCtx, network, net.JoinHostPort(ipAddr.IP.String(), port))
-					}
-				}
-				return nil, errors.New("Alamat endpoint AI tidak diizinkan (SSRF protection)")
-			},
-		}
-		client = &http.Client{
-			Timeout:   60 * time.Second,
-			Transport: transport,
-			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if len(via) >= 3 {
-					return errors.New("Terlalu banyak redirect")
-				}
-				_, redirErr := validatePublicHTTPURL(req.Context(), req.URL.String())
-				return redirErr
-			},
-		}
+	client, clientErr := h.getSafeDagangBotHTTPClient(r.Context(), targetURL)
+	if clientErr != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": clientErr.Error()})
+		return
 	}
 
 	var reqPayload interface{}
@@ -794,6 +861,9 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 		}
 	} else {
 		modelName := strings.TrimSpace(body.Model)
+		if modelName == "" {
+			modelName = strings.TrimSpace(cfg.DagangBotModel)
+		}
 		if modelName == "" {
 			modelName = "gpt-4o-mini"
 		}
@@ -842,16 +912,15 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 
 	respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		errMsg := extractDagangBotUpstreamError(respBytes, resp.StatusCode)
 		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
 			ID:         newDagangBotLogID(),
 			Source:     "ai_execute",
 			StatusCode: resp.StatusCode,
 			Success:    false,
-			Message:    fmt.Sprintf("Endpoint AI mengembalikan HTTP %d untuk task %s.", resp.StatusCode, task),
+			Message:    fmt.Sprintf("Endpoint AI gagal (%s): %s", task, errMsg),
 		})
-		h.writeJSON(w, http.StatusBadGateway, map[string]string{
-			"error": fmt.Sprintf("Endpoint AI mengembalikan HTTP %d. Periksa kembali API Key atau URL Endpoint.", resp.StatusCode),
-		})
+		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": errMsg})
 		return
 	}
 
@@ -877,6 +946,187 @@ func (h *APIHandler) AdminExecuteDagangBotAI(w http.ResponseWriter, r *http.Requ
 			"task":     task,
 			"content":  content,
 			"imageUrl": imageURL,
+		},
+	})
+}
+
+// AdminTestDagangBotConnection validates the configured (or unsaved draft) AI API key, endpoint URL, and optional model.
+func (h *APIHandler) AdminTestDagangBotConnection(w http.ResponseWriter, r *http.Request) {
+	admin, ok := h.requirePermission(w, r, "articles:manage")
+	if !ok {
+		return
+	}
+	var body struct {
+		DagangBotAPIKey      string `json:"dagangBotApiKey"`
+		DagangBotEndpointURL string `json:"dagangBotEndpointUrl"`
+		DagangBotModel       string `json:"dagangBotModel"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+
+	cfg, err := h.store.GetDagangBotConfig()
+	if err != nil {
+		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+
+	apiKey := strings.TrimSpace(body.DagangBotAPIKey)
+	if apiKey == "" || strings.Contains(apiKey, "••••") {
+		apiKey = strings.TrimSpace(cfg.DagangBotAPIKey)
+	}
+	endpointRaw := strings.TrimSpace(body.DagangBotEndpointURL)
+	if endpointRaw == "" {
+		endpointRaw = strings.TrimSpace(cfg.DagangBotEndpointURL)
+	}
+	modelName := strings.TrimSpace(body.DagangBotModel)
+	if modelName == "" {
+		modelName = strings.TrimSpace(cfg.DagangBotModel)
+	}
+	if modelName == "" {
+		modelName = "gpt-4o-mini"
+	}
+
+	if apiKey == "" || endpointRaw == "" {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "Isi API Key dan URL Endpoint AI terlebih dahulu untuk mengetes koneksi.",
+		})
+		return
+	}
+	lowerURL := strings.ToLower(endpointRaw)
+	if !strings.HasPrefix(lowerURL, "https://") && !strings.HasPrefix(lowerURL, "http://") {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "URL Endpoint AI harus diawali https:// atau http://",
+		})
+		return
+	}
+
+	modelsURL := resolveDagangBotModelsURL(endpointRaw)
+	client, clientErr := h.getSafeDagangBotHTTPClient(r.Context(), modelsURL)
+	if clientErr != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": clientErr.Error()})
+		return
+	}
+
+	started := time.Now()
+	mReq, reqErr := http.NewRequestWithContext(r.Context(), http.MethodGet, modelsURL, nil)
+	if reqErr != nil {
+		h.writeJSON(w, http.StatusBadRequest, map[string]string{"error": "URL Endpoint AI tidak valid"})
+		return
+	}
+	mReq.Header.Set("Authorization", "Bearer "+apiKey)
+	mReq.Header.Set("X-API-Key", apiKey)
+
+	mResp, mErr := client.Do(mReq)
+	if mErr != nil {
+		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
+			ID:         newDagangBotLogID(),
+			Source:     "connection_test",
+			StatusCode: http.StatusBadGateway,
+			Success:    false,
+			Message:    fmt.Sprintf("Test koneksi gagal (%s): %v", modelsURL, mErr),
+		})
+		h.writeJSON(w, http.StatusBadGateway, map[string]string{
+			"error": fmt.Sprintf("Tidak dapat menghubungi endpoint: %v", mErr),
+		})
+		return
+	}
+	mBytes, _ := io.ReadAll(io.LimitReader(mResp.Body, 2<<20))
+	mResp.Body.Close()
+	latencyMs := time.Since(started).Milliseconds()
+
+	if mResp.StatusCode >= 200 && mResp.StatusCode < 300 {
+		models := extractModelsFromResponse(mBytes)
+		msg := fmt.Sprintf("Koneksi berhasil! Terhubung ke %s (%d ms).", modelsURL, latencyMs)
+		if len(models) > 0 {
+			msg = fmt.Sprintf("Koneksi berhasil! Ditemukan %d model aktif (%d ms).", len(models), latencyMs)
+		}
+		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
+			ID:         newDagangBotLogID(),
+			Source:     "connection_test",
+			StatusCode: mResp.StatusCode,
+			Success:    true,
+			Message:    fmt.Sprintf("Test koneksi berhasil oleh %s (%d model).", admin.Name, len(models)),
+		})
+		h.writeJSON(w, http.StatusOK, map[string]interface{}{
+			"success": true,
+			"data": map[string]interface{}{
+				"ok":        true,
+				"method":    "models",
+				"endpoint":  modelsURL,
+				"latencyMs": latencyMs,
+				"models":    models,
+				"message":   msg,
+			},
+		})
+		return
+	}
+
+	// Some custom AI endpoints only expose /chat/completions and return 404/405 for GET /models
+	if mResp.StatusCode != http.StatusNotFound && mResp.StatusCode != http.StatusMethodNotAllowed {
+		errMsg := extractDagangBotUpstreamError(mBytes, mResp.StatusCode)
+		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
+			ID:         newDagangBotLogID(),
+			Source:     "connection_test",
+			StatusCode: mResp.StatusCode,
+			Success:    false,
+			Message:    fmt.Sprintf("Test koneksi ditolak: %s", errMsg),
+		})
+		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": errMsg})
+		return
+	}
+
+	chatURL := resolveDagangBotEndpoint(endpointRaw, "analyze_site")
+	probePayload, _ := json.Marshal(map[string]interface{}{
+		"model": modelName,
+		"messages": []map[string]string{
+			{"role": "user", "content": "Balas OK"},
+		},
+		"max_tokens": 5,
+	})
+	cReq, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, chatURL, bytes.NewReader(probePayload))
+	cReq.Header.Set("Content-Type", "application/json")
+	cReq.Header.Set("Authorization", "Bearer "+apiKey)
+	cReq.Header.Set("X-API-Key", apiKey)
+
+	cResp, cErr := client.Do(cReq)
+	if cErr != nil {
+		h.writeJSON(w, http.StatusBadGateway, map[string]string{
+			"error": fmt.Sprintf("Tidak dapat menghubungi endpoint chat: %v", cErr),
+		})
+		return
+	}
+	cBytes, _ := io.ReadAll(io.LimitReader(cResp.Body, 2<<20))
+	cResp.Body.Close()
+	latencyMs = time.Since(started).Milliseconds()
+
+	if cResp.StatusCode < 200 || cResp.StatusCode >= 300 {
+		errMsg := extractDagangBotUpstreamError(cBytes, cResp.StatusCode)
+		_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
+			ID:         newDagangBotLogID(),
+			Source:     "connection_test",
+			StatusCode: cResp.StatusCode,
+			Success:    false,
+			Message:    fmt.Sprintf("Test koneksi chat gagal: %s", errMsg),
+		})
+		h.writeJSON(w, http.StatusBadGateway, map[string]string{"error": errMsg})
+		return
+	}
+
+	_ = h.store.AppendDagangBotLog(model.DagangBotRequestLog{
+		ID:         newDagangBotLogID(),
+		Source:     "connection_test",
+		StatusCode: cResp.StatusCode,
+		Success:    true,
+		Message:    fmt.Sprintf("Test koneksi chat (model: %s) berhasil oleh %s.", modelName, admin.Name),
+	})
+	h.writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data": map[string]interface{}{
+			"ok":        true,
+			"method":    "chat",
+			"endpoint":  chatURL,
+			"latencyMs": latencyMs,
+			"models":    []string{modelName},
+			"message":   fmt.Sprintf("Koneksi berhasil! Model \"%s\" merespons (%d ms).", modelName, latencyMs),
 		},
 	})
 }

@@ -18,6 +18,7 @@ func normalizeDagangBotConfig(cfg model.DagangBotConfig) model.DagangBotConfig {
 	cfg.BlogTokenLastUsedAt = strings.TrimSpace(cfg.BlogTokenLastUsedAt)
 	cfg.DagangBotAPIKey = strings.TrimSpace(cfg.DagangBotAPIKey)
 	cfg.DagangBotEndpointURL = strings.TrimSpace(cfg.DagangBotEndpointURL)
+	cfg.DagangBotModel = strings.TrimSpace(cfg.DagangBotModel)
 	cfg.DefaultAuthorName = strings.TrimSpace(cfg.DefaultAuthorName)
 	if cfg.DefaultAuthorName == "" {
 		cfg.DefaultAuthorName = "Dagang Bot"

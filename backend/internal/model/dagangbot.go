@@ -29,6 +29,7 @@ type DagangBotConfig struct {
 	BlogTokenLastUsedAt  string                 `json:"blogTokenLastUsedAt,omitempty"`
 	DagangBotAPIKey      string                 `json:"dagangBotApiKey"`
 	DagangBotEndpointURL string                 `json:"dagangBotEndpointUrl,omitempty"`
+	DagangBotModel       string                 `json:"dagangBotModel,omitempty"`
 	DefaultAuthorName    string                 `json:"defaultAuthorName"`
 	DefaultStatus        string                 `json:"defaultStatus"`
 	AutoPublishAllowed   bool                   `json:"autoPublishAllowed"`

@@ -418,6 +418,7 @@ func NewHandler(serveSPA bool) http.Handler {
 	mux.HandleFunc("DELETE /api/admin/integrations/dagangbot/token", api.AdminRevokeDagangBotToken)
 	mux.HandleFunc("POST /api/admin/integrations/dagangbot/import", api.AdminImportDagangBotArticles)
 	mux.HandleFunc("POST /api/admin/integrations/dagangbot/ai-execute", api.AdminExecuteDagangBotAI)
+	mux.HandleFunc("POST /api/admin/integrations/dagangbot/test", api.AdminTestDagangBotConnection)
 	mux.HandleFunc("POST /api/integrations/dagangbot/articles", api.DagangBotCreateArticle)
 
 	if serveSPA {

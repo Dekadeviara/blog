@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Bot,
-  KeyRound,
   Eye,
   EyeOff,
   Copy,
@@ -9,9 +8,6 @@ import {
   RefreshCw,
   Trash2,
   Save,
-  ShieldCheck,
-  Terminal,
-  Clock,
   CheckCircle2,
   AlertCircle,
   Globe,
@@ -27,6 +23,7 @@ import {
   GitBranch,
   Image as ImageIcon,
   Download,
+  PlugZap,
 } from 'lucide-react';
 import { fileFromDataUrl, uploadImageAsWebP } from '../utils/imageUpload';
 import { CustomSelect } from './CustomSelect';
@@ -71,6 +68,7 @@ interface DagangBotConfig {
   blogTokenLastUsedAt?: string;
   dagangBotApiKey: string;
   dagangBotEndpointUrl?: string;
+  dagangBotModel?: string;
   defaultAuthorName: string;
   defaultStatus: 'draft' | 'published';
   autoPublishAllowed: boolean;
@@ -199,6 +197,7 @@ const DEFAULT_CONFIG: DagangBotConfig = {
   blogApiToken: '',
   dagangBotApiKey: '',
   dagangBotEndpointUrl: '',
+  dagangBotModel: '',
   defaultAuthorName: 'DagangRank AI',
   defaultStatus: 'draft',
   autoPublishAllowed: false,
@@ -234,8 +233,14 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   const [logs, setLogs] = useState<DagangBotRequestLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [generating, setGenerating] = useState(false);
-  const [revoking, setRevoking] = useState(false);
+  const [testingConnection, setTestingConnection] = useState(false);
+  const [connectionTestResult, setConnectionTestResult] = useState<{
+    ok: boolean;
+    message: string;
+    endpoint?: string;
+    latencyMs?: number;
+    models?: string[];
+  } | null>(null);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
   const [confirmState, setConfirmState] = useState<{
@@ -247,7 +252,6 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   } | null>(null);
 
   const [showDagangKey, setShowDagangKey] = useState(false);
-  const [showBlogToken, setShowBlogToken] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const [bulkKeywordsInput, setBulkKeywordsInput] = useState('');
@@ -392,6 +396,7 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
         body: JSON.stringify({
           dagangBotApiKey: next.dagangBotApiKey,
           dagangBotEndpointUrl: next.dagangBotEndpointUrl || '',
+          dagangBotModel: next.dagangBotModel || '',
           defaultAuthorName: next.defaultAuthorName,
           defaultStatus: next.defaultStatus,
           autoPublishAllowed: next.autoPublishAllowed,
@@ -572,72 +577,48 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     });
   };
 
-  const executeGenerateToken = async () => {
-    setGenerating(true);
+  const handleTestConnection = async () => {
+    setTestingConnection(true);
+    setConnectionTestResult(null);
     setError('');
     try {
-      const res = await fetch('/api/admin/integrations/dagangbot/token/generate', {
+      const res = await fetch('/api/admin/integrations/dagangbot/test', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          dagangBotApiKey: config.dagangBotApiKey,
+          dagangBotEndpointUrl: config.dagangBotEndpointUrl || '',
+          dagangBotModel: config.dagangBotModel || '',
+        }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Gagal membuat token baru');
-      setConfig((prev) => ({ ...prev, ...json.data }));
-      setShowBlogToken(true);
-      onNotify?.('Token API Blog berhasil dibuat.');
-      void loadIntegration();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Gagal membuat token baru');
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  const handleGenerateToken = () => {
-    if (config.blogApiToken) {
-      setConfirmState({
-        title: 'Generate Token API Baru',
-        description: 'Generate token baru akan menonaktifkan token lama. Lanjutkan?',
-        confirmLabel: 'Ya, Generate Token',
-        tone: 'warning',
-        onConfirm: executeGenerateToken,
+      if (!res.ok) {
+        setConnectionTestResult({
+          ok: false,
+          message: json.error || `Gagal mengetes koneksi (HTTP ${res.status}).`,
+        });
+        return;
+      }
+      const d = json.data || {};
+      setConnectionTestResult({
+        ok: Boolean(d.ok ?? true),
+        message: d.message || 'Koneksi berhasil.',
+        endpoint: d.endpoint,
+        latencyMs: d.latencyMs,
+        models: Array.isArray(d.models) ? d.models : [],
       });
-      return;
-    }
-    void executeGenerateToken();
-  };
-
-  const executeRevokeToken = async () => {
-    if (!config.blogApiToken) return;
-    setRevoking(true);
-    setError('');
-    try {
-      const res = await fetch('/api/admin/integrations/dagangbot/token', {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Gagal mencabut token');
-      setConfig((prev) => ({ ...prev, ...json.data }));
-      onNotify?.('Token API Blog berhasil dicabut.');
-      void loadIntegration();
+      onNotify?.('Koneksi endpoint AI berhasil terverifikasi.');
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Gagal mencabut token');
+      setConnectionTestResult({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Gagal menghubungi server test koneksi.',
+      });
     } finally {
-      setRevoking(false);
+      setTestingConnection(false);
     }
-  };
-
-  const handleRevokeToken = () => {
-    if (!config.blogApiToken) return;
-    setConfirmState({
-      title: 'Cabut Token API Blog',
-      description:
-        'Cabut (revoke) Token API Blog ini? DagangRank AI tidak akan bisa kirim artikel sebelum dibuat token baru.',
-      confirmLabel: 'Ya, Cabut Token',
-      tone: 'danger',
-      onConfirm: executeRevokeToken,
-    });
   };
 
   const generatedPrompt = useMemo(() => {
@@ -801,19 +782,6 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
     return `Create a clean, modern 16:9 editorial blog cover image about "${topic}". Style: ${imgStyle}. No text or watermark inside the image, high contrast, crisp composition.`;
   }, [imgKeyword, imgStyle, config.keywords, config.siteProfile.niche]);
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.sardeka.my.id';
-  const curlSnippet = `curl -X POST "${origin}/api/integrations/dagangbot/articles" \\
-  -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer ${config.blogApiToken || 'TOKEN_BLOG_ANDA'}" \\
-  -d '{
-    "title": "Judul Artikel Otomatis",
-    "summary": "Ringkasan singkat artikel.",
-    "content": "<p>Isi artikel lengkap dalam HTML atau teks.</p>",
-    "category": "Business Growth",
-    "tags": ["DagangRank", "Otomasi"],
-    "status": "${config.autoPublishAllowed ? config.defaultStatus : 'draft'}"
-  }'`;
-
   const formatDate = (iso?: string) => {
     if (!iso) return '—';
     const d = new Date(iso);
@@ -835,7 +803,7 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
     [logs]
   );
 
-  if (loading && !config.updatedAt && !config.blogApiToken && !config.dagangBotApiKey) {
+  if (loading && !config.updatedAt && !config.dagangBotApiKey) {
     return (
       <div className="bg-white rounded-2xl border border-[#EAECF0] p-8 text-center text-sm text-[#667085]">
         Memuat DagangRank AI...
@@ -973,18 +941,18 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
 
             <div className="bg-white rounded-2xl border border-[#EAECF0] p-4 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[#667085]">Token API Blog</span>
-                <KeyRound className="w-3.5 h-3.5 text-slate-400" />
+                <span className="text-[11px] font-medium text-[#667085]">Model AI Aktif</span>
+                <Sparkles className="w-3.5 h-3.5 text-slate-400" />
               </div>
-              <div className="text-lg font-extrabold text-[#101828]">
-                {config.blogApiToken ? 'Aktif' : 'Belum Ada'}
+              <div className="text-sm font-bold text-[#101828] truncate">
+                {config.dagangBotModel?.trim() || 'Default (gpt-4o-mini)'}
               </div>
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
                 className="text-[11px] font-semibold text-[var(--brand-accent)] hover:underline cursor-pointer"
               >
-                Kelola / Lihat Token →
+                Atur Model &amp; Tes Koneksi →
               </button>
             </div>
 
@@ -1154,16 +1122,18 @@ Kembalikan HANYA JSON Array yang valid (tanpa teks pembuka/penutup) dengan forma
                   </div>
                   <div className="py-2 flex items-center justify-between gap-2">
                     <span className="text-[#667085]">Model AI teks</span>
-                    <span className="font-semibold text-[#101828]">DagangBot (dagangbot)</span>
+                    <span className="font-semibold text-[#101828] font-mono text-[11px]">
+                      {config.dagangBotModel?.trim() || 'gpt-4o-mini'}
+                    </span>
                   </div>
                   <div className="py-2 flex items-center justify-between gap-2">
-                    <span className="text-[#667085]">Token API Blog</span>
+                    <span className="text-[#667085]">Endpoint AI</span>
                     <span
                       className={`font-semibold ${
-                        config.blogApiToken ? 'text-emerald-600' : 'text-amber-600'
+                        config.dagangBotEndpointUrl ? 'text-emerald-600' : 'text-amber-600'
                       }`}
                     >
-                      {config.blogApiToken ? '✓ Aktif' : 'Belum dibuat'}
+                      {config.dagangBotEndpointUrl ? '✓ Terisi' : 'Belum diisi'}
                     </span>
                   </div>
                   <div className="py-2 flex items-center justify-between gap-2">
@@ -3246,7 +3216,7 @@ Format output sebagai tabel markdown:
         );
       })()}
 
-      {/* TAB 9: PENGATURAN (API KEY & TOKEN) */}
+      {/* TAB 9: PENGATURAN (API KEY, ENDPOINT, MODEL & TEST KONEKSI) */}
       {activeTab === 'settings' && (
         <div className="space-y-6">
           <form
@@ -3256,11 +3226,12 @@ Format output sebagai tabel markdown:
                 {
                   dagangBotApiKey: config.dagangBotApiKey,
                   dagangBotEndpointUrl: config.dagangBotEndpointUrl,
+                  dagangBotModel: config.dagangBotModel,
                   defaultAuthorName: config.defaultAuthorName,
                   defaultStatus: config.defaultStatus,
                   autoPublishAllowed: config.autoPublishAllowed,
                 },
-                'Pengaturan API Key & default berhasil disimpan.'
+                'Pengaturan API Key, Model & default berhasil disimpan.'
               );
             }}
             className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-5"
@@ -3271,9 +3242,11 @@ Format output sebagai tabel markdown:
                   <Bot className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-[#101828]">API Key Akun DagangRank AI</h2>
+                  <h2 className="text-base font-bold text-[#101828]">
+                    Koneksi &amp; Model DagangRank AI
+                  </h2>
                   <p className="text-xs text-[#667085] mt-0.5">
-                    Simpan API Key dari dashboard DagangRank AI / Dagang Bot agar admin dapat melihat (Show/Hide), menyalin, dan mengelolanya dari satu tempat.
+                    Masukkan API Key, URL Endpoint AI (misal DagangBot AI Gateway atau provider OpenAI-compatible), dan nama Model yang dipakai.
                   </p>
                 </div>
               </div>
@@ -3287,20 +3260,21 @@ Format output sebagai tabel markdown:
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-[#344054]">
-                  API Key / Token DagangRank AI
+                  API Key / Token AI
                 </label>
                 <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
+                  <div className="relative flex-1 min-w-0">
                     <input
                       type={showDagangKey ? 'text' : 'password'}
                       value={config.dagangBotApiKey}
-                      onChange={(e) =>
-                        setConfig((prev) => ({ ...prev, dagangBotApiKey: e.target.value }))
-                      }
-                      placeholder="Tempel API Key dari dashboard DagangRank..."
+                      onChange={(e) => {
+                        setConnectionTestResult(null);
+                        setConfig((prev) => ({ ...prev, dagangBotApiKey: e.target.value }));
+                      }}
+                      placeholder="dgb_ai_... atau sk-..."
                       className="w-full min-h-[42px] pl-3.5 pr-10 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                     />
                     <button
@@ -3316,7 +3290,7 @@ Format output sebagai tabel markdown:
                     type="button"
                     disabled={!config.dagangBotApiKey}
                     onClick={() => void handleCopy(config.dagangBotApiKey, 'dagang')}
-                    className="min-h-[42px] px-3 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                    className="min-h-[42px] px-3 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer shrink-0"
                   >
                     {copiedField === 'dagang' ? (
                       <Check className="w-4 h-4 text-emerald-600" />
@@ -3330,19 +3304,89 @@ Format output sebagai tabel markdown:
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-[#344054]">
-                  URL Endpoint API DagangRank (Opsional)
+                  URL Endpoint API
                 </label>
                 <input
                   type="url"
                   value={config.dagangBotEndpointUrl || ''}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, dagangBotEndpointUrl: e.target.value }))
-                  }
-                  placeholder="https://api.dagangbot.com/..."
+                  onChange={(e) => {
+                    setConnectionTestResult(null);
+                    setConfig((prev) => ({ ...prev, dagangBotEndpointUrl: e.target.value }));
+                  }}
+                  placeholder="https://dagangbot.co.id/api/v1/ai"
                   className="w-full min-h-[42px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
                 />
               </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[#344054]">
+                  Model AI
+                </label>
+                <input
+                  type="text"
+                  value={config.dagangBotModel || ''}
+                  onChange={(e) =>
+                    setConfig((prev) => ({ ...prev, dagangBotModel: e.target.value }))
+                  }
+                  placeholder="conversational-v1 / gpt-4o-mini"
+                  className="w-full min-h-[42px] px-3.5 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] focus:border-[var(--brand-accent)] focus:bg-white rounded-xl outline-none"
+                />
+              </div>
             </div>
+
+            {connectionTestResult && (
+              <div
+                className={`rounded-xl border p-3.5 text-xs space-y-2 ${
+                  connectionTestResult.ok
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                }`}
+              >
+                <div className="flex items-start gap-2">
+                  {connectionTestResult.ok ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="font-semibold break-words">{connectionTestResult.message}</div>
+                    {connectionTestResult.endpoint && (
+                      <div className="text-[11px] opacity-80 font-mono truncate">
+                        {connectionTestResult.endpoint}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {connectionTestResult.models && connectionTestResult.models.length > 0 && (
+                  <div className="pt-1 border-t border-emerald-200/70 space-y-1.5">
+                    <div className="text-[11px] font-semibold text-emerald-800">
+                      Klik model untuk langsung memilih:
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                      {connectionTestResult.models.map((modelId) => {
+                        const isPicked = (config.dagangBotModel || '').trim() === modelId;
+                        return (
+                          <button
+                            key={modelId}
+                            type="button"
+                            onClick={() =>
+                              setConfig((prev) => ({ ...prev, dagangBotModel: modelId }))
+                            }
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-mono border transition-colors cursor-pointer ${
+                              isPicked
+                                ? 'bg-emerald-700 text-white border-emerald-700 font-semibold'
+                                : 'bg-white text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                            }`}
+                          >
+                            {modelId}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="pt-4 border-t border-[#EAECF0] grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
               <div className="space-y-1.5">
@@ -3403,11 +3447,11 @@ Format output sebagai tabel markdown:
               <span className="text-[11px] text-[#667085]">
                 Terakhir diperbarui: <strong className="text-[#344054]">{formatDate(config.updatedAt)}</strong>
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {config.dagangBotApiKey && (
                   <button
                     type="button"
-                    disabled={saving}
+                    disabled={saving || testingConnection}
                     onClick={() =>
                       void persistConfig(
                         { dagangBotApiKey: '' },
@@ -3421,8 +3465,21 @@ Format output sebagai tabel markdown:
                   </button>
                 )}
                 <button
+                  type="button"
+                  disabled={testingConnection || saving}
+                  onClick={() => void handleTestConnection()}
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#101828] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {testingConnection ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <PlugZap className="w-3.5 h-3.5" />
+                  )}
+                  {testingConnection ? 'Menguji...' : 'Test Koneksi'}
+                </button>
+                <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || testingConnection}
                   className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--brand-accent)] hover:bg-[var(--brand-accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Save className="w-4 h-4" />
@@ -3431,130 +3488,6 @@ Format output sebagai tabel markdown:
               </div>
             </div>
           </form>
-
-          {/* Token API Blog untuk DagangRank AI */}
-          <div className="bg-white rounded-2xl border border-[#EAECF0] p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                  <KeyRound className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-[#101828]">
-                    Token API Artikel Otomatis (Untuk DagangRank AI)
-                  </h2>
-                  <p className="text-xs text-[#667085] mt-0.5">
-                    Token rahasia blog ini agar DagangRank AI / Dagang Bot dapat mengirim artikel otomatis ke{' '}
-                    <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono">
-                      POST /api/integrations/dagangbot/articles
-                    </code>
-                    .
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${config.blogApiToken
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-amber-50 text-amber-700 border-amber-200'
-                  }`}
-              >
-                {config.blogApiToken ? 'Token Aktif' : 'Belum Ada Token'}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[240px]">
-                <input
-                  type={showBlogToken ? 'text' : 'password'}
-                  readOnly
-                  value={config.blogApiToken}
-                  placeholder="Klik 'Generate Token Baru' untuk membuat token akses..."
-                  className="w-full min-h-[42px] pl-3.5 pr-10 py-2 text-sm font-mono bg-[#F9FAFB] border border-[#EAECF0] rounded-xl text-[#101828] outline-none"
-                />
-                {config.blogApiToken && (
-                  <button
-                    type="button"
-                    onClick={() => setShowBlogToken((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#667085] hover:text-[#101828] cursor-pointer"
-                    title={showBlogToken ? 'Sembunyikan Token' : 'Lihat Token'}
-                  >
-                    {showBlogToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="button"
-                disabled={!config.blogApiToken}
-                onClick={() => void handleCopy(config.blogApiToken, 'blog')}
-                className="min-h-[42px] px-3.5 rounded-xl border border-[#EAECF0] bg-white hover:bg-[#F9FAFB] text-xs font-semibold text-[#344054] inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
-              >
-                {copiedField === 'blog' ? (
-                  <Check className="w-4 h-4 text-emerald-600" />
-                ) : (
-                  <Copy className="w-4 h-4" />
-                )}
-                Copy
-              </button>
-
-              <button
-                type="button"
-                disabled={generating}
-                onClick={() => void handleGenerateToken()}
-                className="min-h-[42px] px-4 rounded-xl bg-[var(--brand-accent)] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
-                {config.blogApiToken ? 'Regenerate Token' : 'Generate Token Baru'}
-              </button>
-
-              {config.blogApiToken && (
-                <button
-                  type="button"
-                  disabled={revoking}
-                  onClick={() => void handleRevokeToken()}
-                  className="min-h-[42px] px-3.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Revoke
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-6 text-xs text-[#667085]">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-slate-400" />
-                Dibuat: <strong className="text-[#101828]">{formatDate(config.blogTokenCreatedAt)}</strong>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-slate-400" />
-                Terakhir dipakai: <strong className="text-[#101828]">{formatDate(config.blogTokenLastUsedAt)}</strong>
-              </span>
-            </div>
-
-            <div className="rounded-xl border border-[#EAECF0] bg-[#0C111D] text-slate-100 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-                  <Terminal className="w-4 h-4 text-emerald-400" />
-                  Contoh Request API untuk DagangRank AI
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopy(curlSnippet, 'curl')}
-                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
-                >
-                  {copiedField === 'curl' ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                  Copy Snippet
-                </button>
-              </div>
-              <pre className="text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed">
-                {curlSnippet}
-              </pre>
-            </div>
-          </div>
         </div>
       )}
 

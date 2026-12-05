@@ -16,7 +16,7 @@ func initHandler() {
 	apiHandler = server.NewHandler(false)
 }
 
-// Handler is the Vercel serverless entrypoint for /api/* requests (avatar-v16).
+// Handler is the Vercel serverless entrypoint for /api/* requests (dagangbot-v17).
 func Handler(w http.ResponseWriter, r *http.Request) {
 	once.Do(initHandler)
 	apiHandler.ServeHTTP(w, r)

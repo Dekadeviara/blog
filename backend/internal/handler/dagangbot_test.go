@@ -216,15 +216,37 @@ func TestDagangBotOverwriteDraftsAndAIExecute(t *testing.T) {
 	}
 
 	// Mock AI HTTP transport (avoids opening TCP socket in sandboxed test envs)
+	var lastModelSeen string
+	modelsStatus := http.StatusOK
 	h.dagangBotHTTPClient = &http.Client{
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			if r.Header.Get("Authorization") != "Bearer sk-test-key" {
 				return &http.Response{
 					StatusCode: http.StatusUnauthorized,
-					Body:       io.NopCloser(strings.NewReader(`{"error":"unauthorized"}`)),
+					Body:       io.NopCloser(strings.NewReader(`{"error":{"message":"API Key AI Gateway tidak valid"}}`)),
 					Header:     make(http.Header),
 				}, nil
 			}
+			if strings.HasSuffix(r.URL.Path, "/models") && r.Method == http.MethodGet {
+				if modelsStatus != http.StatusOK {
+					return &http.Response{
+						StatusCode: modelsStatus,
+						Body:       io.NopCloser(strings.NewReader(`{"error":"not found"}`)),
+						Header:     make(http.Header),
+					}, nil
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(`{"data":[{"id":"conversational-v1"},{"id":"gpt-4o-mini"}]}`)),
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+				}, nil
+			}
+			var upstreamBody struct {
+				Model string `json:"model"`
+			}
+			rawBody, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(rawBody, &upstreamBody)
+			lastModelSeen = upstreamBody.Model
 			return &http.Response{
 				StatusCode: http.StatusOK,
 				Body:       io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"Hasil AI SEO"}}]}`)),
@@ -233,10 +255,11 @@ func TestDagangBotOverwriteDraftsAndAIExecute(t *testing.T) {
 		}),
 	}
 
-	// Save mock AI endpoint + key
+	// Save mock AI endpoint + key + model
 	cfgBody, _ := json.Marshal(map[string]interface{}{
 		"dagangBotApiKey":      "sk-test-key",
-		"dagangBotEndpointUrl": "https://mock-ai.dagangbot.test/v1",
+		"dagangBotEndpointUrl": "https://mock-ai.dagangbot.test/api/v1/ai",
+		"dagangBotModel":       "conversational-v1",
 	})
 	cfgReq := httptest.NewRequest(http.MethodPut, "/api/admin/integrations/dagangbot", bytes.NewReader(cfgBody))
 	cfgReq.Header.Set("Authorization", "Bearer "+adminJWT)
@@ -246,13 +269,51 @@ func TestDagangBotOverwriteDraftsAndAIExecute(t *testing.T) {
 		t.Fatalf("expected 200 saving AI config, got %d", cfgRec.Code)
 	}
 
-	// Execute AI proxy
+	// Test connection against /models
+	testReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/test", strings.NewReader(`{}`))
+	testReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	testRec := httptest.NewRecorder()
+	h.AdminTestDagangBotConnection(testRec, testReq)
+	if testRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on test connection, got %d (%s)", testRec.Code, testRec.Body.String())
+	}
+	if !strings.Contains(testRec.Body.String(), "conversational-v1") {
+		t.Fatalf("expected discovered models in test response, got %s", testRec.Body.String())
+	}
+
+	// Test connection fallback to /chat/completions when /models returns 404
+	modelsStatus = http.StatusNotFound
+	fallbackReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/test", strings.NewReader(`{}`))
+	fallbackReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	fallbackRec := httptest.NewRecorder()
+	h.AdminTestDagangBotConnection(fallbackRec, fallbackReq)
+	if fallbackRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on test fallback, got %d (%s)", fallbackRec.Code, fallbackRec.Body.String())
+	}
+	if lastModelSeen != "conversational-v1" {
+		t.Fatalf("expected configured model conversational-v1 in probe, got %q", lastModelSeen)
+	}
+
+	// Test invalid key surfaces upstream error cleanly
+	badTestReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/test", strings.NewReader(`{"dagangBotApiKey":"wrong-key"}`))
+	badTestReq.Header.Set("Authorization", "Bearer "+adminJWT)
+	badTestRec := httptest.NewRecorder()
+	h.AdminTestDagangBotConnection(badTestRec, badTestReq)
+	if badTestRec.Code != http.StatusBadGateway || !strings.Contains(badTestRec.Body.String(), "API Key AI Gateway tidak valid") {
+		t.Fatalf("expected 502 with upstream error message, got %d (%s)", badTestRec.Code, badTestRec.Body.String())
+	}
+
+	// Execute AI proxy uses configured model
+	lastModelSeen = ""
 	aiReq := httptest.NewRequest(http.MethodPost, "/api/admin/integrations/dagangbot/ai-execute", strings.NewReader(`{"task":"analyze_site","prompt":"Analisa website"}`))
 	aiReq.Header.Set("Authorization", "Bearer "+adminJWT)
 	aiRec := httptest.NewRecorder()
 	h.AdminExecuteDagangBotAI(aiRec, aiReq)
 	if aiRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 on ai-execute, got %d (%s)", aiRec.Code, aiRec.Body.String())
+	}
+	if lastModelSeen != "conversational-v1" {
+		t.Fatalf("expected ai-execute to use configured model conversational-v1, got %q", lastModelSeen)
 	}
 	if !strings.Contains(aiRec.Body.String(), "Hasil AI SEO") {
 		t.Fatalf("expected AI output in response, got %s", aiRec.Body.String())

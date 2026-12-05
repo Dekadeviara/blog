@@ -770,7 +770,7 @@ func (h *APIHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 func (h *APIHandler) HealthCheck(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, map[string]string{
 		"status": "ok",
-		"build":  "20261205-avatar-v16",
+		"build":  "20261205-dagangbot-v17",
 	})
 }
 
