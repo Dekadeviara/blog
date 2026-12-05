@@ -233,10 +233,14 @@ func isUserVerified(u *model.User, _ int) bool {
 	return u.Verified
 }
 
-func (h *APIHandler) buildVerifiedAuthorChecker(publishedArticles []model.Article) func(a *model.Article) bool {
+func (h *APIHandler) buildAuthorHydrator(publishedArticles []model.Article) func(a *model.Article) {
 	users, err := h.store.ListUsers()
 	if err != nil || len(users) == 0 {
-		return func(_ *model.Article) bool { return false }
+		return func(a *model.Article) {
+			if a != nil {
+				a.Author.Verified = false
+			}
+		}
 	}
 	byID := make(map[string]*model.User, len(users))
 	byName := make(map[string]*model.User, len(users))
@@ -259,9 +263,9 @@ func (h *APIHandler) buildVerifiedAuthorChecker(publishedArticles []model.Articl
 			pubCountByName[nameKey]++
 		}
 	}
-	return func(a *model.Article) bool {
+	return func(a *model.Article) {
 		if a == nil {
-			return false
+			return
 		}
 		var u *model.User
 		if a.SubmittedBy != "" {
@@ -271,10 +275,14 @@ func (h *APIHandler) buildVerifiedAuthorChecker(publishedArticles []model.Articl
 			u = byName[strings.ToLower(strings.TrimSpace(a.Author.Name))]
 		}
 		if u == nil {
-			return false
+			a.Author.Verified = false
+			return
 		}
 		count := pubCountByID[u.ID] + pubCountByName[strings.ToLower(strings.TrimSpace(u.Name))]
-		return isUserVerified(u, count)
+		a.Author.Verified = isUserVerified(u, count)
+		if avatar := strings.TrimSpace(u.Avatar); avatar != "" {
+			a.Author.Avatar = avatar
+		}
 	}
 }
 
@@ -295,12 +303,12 @@ func (h *APIHandler) ListArticles(w http.ResponseWriter, r *http.Request) {
 
 	paywall, _ := h.store.GetPaywallSettings()
 	allPublished, _ := h.store.ListArticles("", "")
-	isVerifiedAuthor := h.buildVerifiedAuthorChecker(allPublished)
+	hydrateAuthor := h.buildAuthorHydrator(allPublished)
 	for i := range articles {
 		if likedMap[articles[i].ID] {
 			articles[i].LikedByMe = true
 		}
-		articles[i].Author.Verified = isVerifiedAuthor(&articles[i])
+		hydrateAuthor(&articles[i])
 		prepareArticleForViewer(&articles[i], viewer, paywall, false, true)
 	}
 
@@ -386,8 +394,8 @@ func (h *APIHandler) GetArticleBySlug(w http.ResponseWriter, r *http.Request) {
 
 	outCopy := *article
 	allPublished, _ := h.store.ListArticles("", "")
-	isVerifiedAuthor := h.buildVerifiedAuthorChecker(allPublished)
-	outCopy.Author.Verified = isVerifiedAuthor(&outCopy)
+	hydrateAuthor := h.buildAuthorHydrator(allPublished)
+	hydrateAuthor(&outCopy)
 	prepareArticleForViewer(&outCopy, viewer, paywall, quotaLocked, false)
 	if !outCopy.IsLocked {
 		go func(s string) {
@@ -762,7 +770,7 @@ func (h *APIHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 func (h *APIHandler) HealthCheck(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, map[string]string{
 		"status": "ok",
-		"build":  "20261205-ads-v15",
+		"build":  "20261205-avatar-v16",
 	})
 }
 

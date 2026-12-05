@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Article } from '../types';
 import { ArrowUpRight } from 'lucide-react';
+import { AuthorAvatar } from './AuthorAvatar';
 
 interface HeroFeaturedProps {
   article: Article;
@@ -59,10 +60,10 @@ export const HeroFeatured: React.FC<HeroFeaturedProps> = ({
 
         {/* Author info */}
         <div className="flex items-center gap-3 pt-4">
-          <img 
-            src={article.author.avatar} 
-            alt={article.author.name}
-            className="w-11 h-11 rounded-full object-cover ring-1 ring-gray-100" 
+          <AuthorAvatar
+            src={article.author.avatar}
+            name={article.author.name}
+            sizeClass="w-11 h-11"
           />
           <div>
             <p className="text-sm font-semibold text-[#101828] leading-tight">

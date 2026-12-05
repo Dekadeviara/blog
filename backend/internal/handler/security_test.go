@@ -981,5 +981,53 @@ func TestHighVolumeAndReelsActivitiesSuppressNotifications(t *testing.T) {
 	}
 }
 
+func TestArticleAuthorAvatarHydratedFromUserRecord(t *testing.T) {
+	h, st := newTestHandler(t)
+	pwHash, _ := auth.HashPassword("StrongPass1!")
+	avatarDataURL := "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA="
+	adminUser, err := st.CreateUser(model.User{
+		Name:         "Penulis Hydrate Avatar",
+		Email:        "sa-avatar@example.com",
+		PasswordHash: pwHash,
+		Role:         "penulis",
+		Status:       "active",
+		Avatar:       avatarDataURL,
+	})
+	if err != nil {
+		t.Fatalf("CreateUser failed: %v", err)
+	}
+	_, err = st.CreateArticle(model.Article{
+		Title:    "Artikel Hydrate Avatar",
+		Slug:     "artikel-hydrate-avatar",
+		Summary:  "Ringkas",
+		Category: "Design",
+		Content:  "<p>Konten</p>",
+		Status:   "published",
+		Author: model.Author{
+			Name: adminUser.Name,
+			Role: "Super Admin",
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateArticle failed: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/articles", nil)
+	rr := httptest.NewRecorder()
+	h.ListArticles(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("ListArticles failed: %d", rr.Code)
+	}
+	var resp struct {
+		Data []model.Article `json:"data"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode failed: %v", err)
+	}
+	if len(resp.Data) == 0 || resp.Data[0].Author.Avatar != avatarDataURL {
+		t.Fatalf("expected hydrated author avatar %q, got %+v", avatarDataURL, resp.Data)
+	}
+}
+
 
 

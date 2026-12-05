@@ -11,6 +11,7 @@ import { SeriesNavigation } from './SeriesNavigation';
 import { PaidSeriesPaywall } from './PaidSeriesPaywall';
 import { ProductVideoEmbed } from './ProductVideoEmbed';
 import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
+import { AuthorAvatar } from './AuthorAvatar';
 import {
   isLikelyHTML,
   injectHeadingIDsAndExtractToC,
@@ -724,10 +725,10 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                     onClick={() => onSelectAuthor?.(article.submittedBy || article.author.name)}
                     className={`flex items-center gap-2 min-w-0 text-left ${onSelectAuthor ? 'hover:underline cursor-pointer' : 'cursor-default'}`}
                   >
-                    <img
+                    <AuthorAvatar
                       src={article.author.avatar}
-                      alt={article.author.name}
-                      className="w-7 h-7 rounded-full object-cover ring-1 ring-black/5 shrink-0"
+                      name={article.author.name}
+                      sizeClass="w-7 h-7"
                     />
                     <span className="inline-flex items-center gap-0.5 min-w-0">
                       <span className="font-semibold text-[#101828] truncate">
@@ -760,10 +761,10 @@ export const ArticleDetail: React.FC<ArticleDetailProps> = ({
                     onClick={() => onSelectAuthor?.(article.submittedBy || article.author.name)}
                     className={`flex items-center gap-2 min-w-0 text-left ${onSelectAuthor ? 'hover:underline cursor-pointer' : 'cursor-default'}`}
                   >
-                    <img
+                    <AuthorAvatar
                       src={article.author.avatar}
-                      alt={article.author.name}
-                      className="w-7 h-7 rounded-full object-cover ring-1 ring-black/5 shrink-0"
+                      name={article.author.name}
+                      sizeClass="w-7 h-7"
                     />
                     <span className="inline-flex items-center gap-0.5 min-w-0">
                       <span className="text-xs font-semibold text-[#101828] truncate">

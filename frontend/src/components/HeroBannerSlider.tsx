@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
 import type { Article, Category, HeroBannerSettings } from '../types';
+import { AuthorAvatar } from './AuthorAvatar';
 
 const DEFAULT_HERO_SETTINGS: HeroBannerSettings = {
   maxSlides: 5,
@@ -246,10 +247,11 @@ export const HeroBannerSlider: React.FC<HeroBannerSliderProps> = ({
                   </button>
 
                   <div className="flex items-center gap-2 text-xs text-slate-100 min-w-0">
-                    <img
+                    <AuthorAvatar
                       src={slide.article.author.avatar}
-                      alt={slide.article.author.name}
-                      className="w-7 h-7 rounded-full object-cover ring-1 ring-white/40 shrink-0"
+                      name={slide.article.author.name}
+                      sizeClass="w-7 h-7"
+                      darkSurface
                     />
                     <span className="font-medium truncate">{slide.article.author.name}</span>
                   </div>

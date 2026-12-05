@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { BookOpen, Eye } from 'lucide-react';
 import type { Article, Category } from '../types';
 import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
+import { AuthorAvatar } from './AuthorAvatar';
 import { formatRelativeTimeID } from '../utils/dateFormat';
 
 interface LandingCategoryShowcaseProps {
@@ -20,13 +21,6 @@ interface CategoryShowcaseGroup {
   categoryName: string;
   featured: Article;
   sideItems: Article[];
-}
-
-function getInitials(name: string): string {
-  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'A';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
 export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = ({
@@ -114,17 +108,11 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
 
   const renderAuthor = (art: Article) => (
     <div className="flex items-center gap-2 min-w-0">
-      {art.author.avatar ? (
-        <img
-          src={art.author.avatar}
-          alt={art.author.name}
-          className="w-6 h-6 rounded-full object-cover bg-[#EAECF0] shrink-0 border border-[#EAECF0]"
-        />
-      ) : (
-        <span className="w-6 h-6 rounded-full bg-[#101828] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-          {getInitials(art.author.name)}
-        </span>
-      )}
+      <AuthorAvatar
+        src={art.author.avatar}
+        name={art.author.name}
+        sizeClass="w-6 h-6"
+      />
       {onSelectAuthor ? (
         <button
           type="button"
