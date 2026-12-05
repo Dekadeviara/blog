@@ -240,7 +240,6 @@ function AppContent({
   const lastArticleRetryNonceRef = useRef(0);
   const [popularActive, setPopularActive] = useState(false);
   const [articleSortBy, setArticleSortBy] = useState<ArticleSortOption>('latest');
-  const [browseAllGrid, setBrowseAllGrid] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [writeTab, setWriteTab] = useState<'compose' | 'history'>('compose');
@@ -655,7 +654,6 @@ function AppContent({
   const handleGoHome = () => {
     setPopularActive(false);
     setArticleSortBy('latest');
-    setBrowseAllGrid(false);
     setSelectedArticleSlug(null);
     setDirectArticle(null);
     setSelectedCategory('View all');
@@ -1011,7 +1009,6 @@ function AppContent({
   );
 
   const isDefaultCategoryLanding =
-    !browseAllGrid &&
     !searchQuery.trim() &&
     articleSortBy === 'latest' &&
     (selectedCategory.toLowerCase() === 'view all' || selectedCategory.toLowerCase() === 'semua');
@@ -1167,7 +1164,6 @@ function AppContent({
 
   const handleNavCategory = (cat: string) => {
     setPopularActive(false);
-    setBrowseAllGrid(false);
     setSelectedCategory(cat);
     setSearchQuery('');
     setSelectedArticleSlug(null);
@@ -1178,7 +1174,6 @@ function AppContent({
 
   const handleSelectPopular = () => {
     setPopularActive(true);
-    setBrowseAllGrid(false);
     setArticleSortBy('most_viewed');
     setSelectedCategory('View all');
     setSearchQuery('');
@@ -1593,7 +1588,6 @@ function AppContent({
               loading={loading && bannerArticles.length === 0}
               onSelectArticle={handleSelectArticle}
               onSelectCategory={(cat) => {
-                setBrowseAllGrid(false);
                 setSelectedCategory(cat);
                 setSelectedArticleSlug(null);
                 scrollToArticleList();
@@ -1612,7 +1606,6 @@ function AppContent({
                 categories={categories}
                 selectedCategory={selectedCategory}
                 onSelectCategory={(cat) => {
-                  setBrowseAllGrid(false);
                   setSelectedCategory(cat);
                   setSelectedArticleSlug(null);
                 }}
@@ -1696,16 +1689,11 @@ function AppContent({
                   seriesCountMap={seriesCountMap}
                   onSelectArticle={handleSelectArticle}
                   onSelectCategory={(catName) => {
-                    setBrowseAllGrid(false);
                     setSelectedCategory(catName);
                     setSelectedArticleSlug(null);
                     scrollToArticleList();
                   }}
                   onSelectAuthor={handleSelectAuthor}
-                  onBrowseAllArticles={() => {
-                    setBrowseAllGrid(true);
-                    scrollToArticleList();
-                  }}
                   betweenFirstAndSecond={
                     <>
                       <AdBannerSlot

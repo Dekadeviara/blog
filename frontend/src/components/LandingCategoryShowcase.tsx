@@ -10,7 +10,6 @@ interface LandingCategoryShowcaseProps {
   onSelectArticle: (slug: string) => void;
   onSelectCategory: (categoryName: string) => void;
   onSelectAuthor?: (identifier: string) => void;
-  onBrowseAllArticles?: () => void;
   betweenFirstAndSecond?: React.ReactNode;
   afterLastCategory?: React.ReactNode;
 }
@@ -54,7 +53,6 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
   onSelectArticle,
   onSelectCategory,
   onSelectAuthor,
-  onBrowseAllArticles,
   betweenFirstAndSecond,
   afterLastCategory,
 }) => {
@@ -334,18 +332,6 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
           </React.Fragment>
         );
       })}
-
-      {onBrowseAllArticles && articles.length > 0 && (
-        <div className="pt-6 border-t border-[#EAECF0] flex justify-center">
-          <button
-            type="button"
-            onClick={onBrowseAllArticles}
-            className="min-h-[44px] px-6 py-2.5 rounded-full border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[#344054] hover:text-[#101828] transition-colors cursor-pointer"
-          >
-            Jelajahi Semua Artikel ({articles.length})
-          </button>
-        </div>
-      )}
 
       {afterLastCategory}
     </div>
