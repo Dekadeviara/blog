@@ -1,7 +1,9 @@
-import React, { useMemo } from 'react';
-import { BookOpen, Eye } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { BookOpen, ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import type { Article } from '../types';
 import { formatRelativeTimeID } from '../utils/dateFormat';
+
+const INITIAL_VISIBLE_COUNT = 20; // 5 baris x 4 kolom desktop
 
 interface LandingLatestNewsGridProps {
   articles: Article[];
@@ -14,12 +16,21 @@ export const LandingLatestNewsGrid: React.FC<LandingLatestNewsGridProps> = ({
   seriesCountMap,
   onSelectArticle,
 }) => {
+  const [showAll, setShowAll] = useState(false);
+
   const sortedArticles = useMemo(() => {
     if (articles.length === 0) return [];
     return [...articles].sort(
       (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
     );
   }, [articles]);
+
+  const visibleArticles =
+    showAll || sortedArticles.length <= INITIAL_VISIBLE_COUNT
+      ? sortedArticles
+      : sortedArticles.slice(0, INITIAL_VISIBLE_COUNT);
+
+  const hasMore = sortedArticles.length > INITIAL_VISIBLE_COUNT;
 
   if (sortedArticles.length === 0) return null;
 
@@ -48,7 +59,7 @@ export const LandingLatestNewsGrid: React.FC<LandingLatestNewsGridProps> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8">
-          {sortedArticles.map((art) => {
+          {visibleArticles.map((art) => {
             const sCount = art.seriesSlug
               ? seriesCountMap?.get(art.seriesSlug.toLowerCase())
               : undefined;
@@ -116,6 +127,30 @@ export const LandingLatestNewsGrid: React.FC<LandingLatestNewsGridProps> = ({
             );
           })}
         </div>
+
+        {hasMore && (
+          <div className="mt-8 sm:mt-10 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setShowAll((prev) => !prev)}
+              className="min-h-[44px] inline-flex items-center gap-2 px-6 py-2.5 rounded-lg border border-[#E4E7EC] hover:border-[var(--brand-accent,#EA580C)] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[var(--brand-accent-hover,#C2410C)] transition-colors cursor-pointer"
+            >
+              {showAll ? (
+                <>
+                  <span>Ringkas tampilan</span>
+                  <ChevronUp className="w-4 h-4" />
+                </>
+              ) : (
+                <>
+                  <span>
+                    Lihat semua artikel ({sortedArticles.length})
+                  </span>
+                  <ChevronDown className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );
