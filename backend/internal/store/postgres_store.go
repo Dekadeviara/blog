@@ -53,7 +53,7 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261205_v9"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261205_v10"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
 		return ps, nil
@@ -91,6 +91,10 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 
 	if err := ps.seedCategoriesIfEmpty(); err != nil {
 		return nil, fmt.Errorf("gagal seeding kategori awal: %w", err)
+	}
+
+	if err := ps.ensureCategorySampleArticlesOnce(); err != nil {
+		return nil, fmt.Errorf("gagal mengisi artikel per kategori: %w", err)
 	}
 
 	if err := ps.seedRBACIfEmpty(); err != nil {
@@ -259,6 +263,37 @@ func (ps *PostgresStore) cleanupNoisyNotificationsOnce() error {
 		return err
 	}
 	_, err = ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, migrationKey)
+	return err
+}
+
+func (ps *PostgresStore) ensureCategorySampleArticlesOnce() error {
+	const migrationKey = "seed_five_articles_per_category_20261205_v1"
+	var done int
+	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, migrationKey).Scan(&done); err == nil && done == 1 {
+		return nil
+	}
+
+	for _, art := range categorySampleArticlesSeed() {
+		var exists int
+		if err := ps.db.QueryRow(`SELECT 1 FROM articles WHERE slug = $1 LIMIT 1`, art.Slug).Scan(&exists); err == nil && exists == 1 {
+			continue
+		}
+		var count int
+		_ = ps.db.QueryRow(`
+			SELECT COUNT(*)
+			FROM articles
+			WHERE COALESCE(NULLIF(status, ''), 'published') = 'published'
+			  AND LOWER(category) = LOWER($1)
+		`, art.Category).Scan(&count)
+		if count >= 5 {
+			continue
+		}
+		if _, err := ps.CreateArticle(art); err != nil {
+			return err
+		}
+	}
+
+	_, err := ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, migrationKey)
 	return err
 }
 
