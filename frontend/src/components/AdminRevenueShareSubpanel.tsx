@@ -6,6 +6,7 @@ import type {
   RevenueShareMonthPreview,
   RevenueShareSettings,
 } from '../types';
+import { CustomDatePicker } from './CustomDatePicker';
 
 interface AdminRevenueShareSubpanelProps {
   token: string;
@@ -309,10 +310,12 @@ export const AdminRevenueShareSubpanel: React.FC<AdminRevenueShareSubpanelProps>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="month"
+            <CustomDatePicker
+              mode="month"
               value={month}
-              onChange={(e) => setMonth(e.target.value)}
+              onChange={setMonth}
+              ariaLabel="Pilih bulan rekap"
+              clearable={false}
               className="min-h-[38px] px-3 py-1.5 text-xs font-semibold border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
             />
             {preview && !preview.isFinalized ? (

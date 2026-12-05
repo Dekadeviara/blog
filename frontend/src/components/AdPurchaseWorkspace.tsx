@@ -11,7 +11,6 @@ import {
   BarChart3,
   ArrowLeft,
   ExternalLink,
-  Calendar,
   Sparkles,
   X,
   FileSpreadsheet,
@@ -26,6 +25,8 @@ import type {
 } from '../types';
 import { openMidtransSnap } from '../utils/midtransSnap';
 import { convertImageFileToWebP, formatFileBytes } from '../utils/imageUpload';
+import { CustomSelect } from './CustomSelect';
+import { CustomDatePicker } from './CustomDatePicker';
 
 interface AdPurchaseWorkspaceProps {
   token: string;
@@ -653,17 +654,16 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
                   <label className="block text-xs font-semibold text-[#344054] mb-1">
                     Slot yang Dipilih
                   </label>
-                  <select
+                  <CustomSelect
                     value={selectedSlotId}
-                    onChange={(e) => void handleSlotChangeInUpload(e.target.value)}
+                    onChange={(val) => void handleSlotChangeInUpload(val)}
+                    ariaLabel="Slot yang Dipilih"
                     className="w-full min-h-[40px] px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl bg-white outline-none focus:border-[#101828]"
-                  >
-                    {(catalog?.slots || []).map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} · {s.width} × {s.height} px
-                      </option>
-                    ))}
-                  </select>
+                    options={(catalog?.slots || []).map((s) => ({
+                      value: s.id,
+                      label: `${s.name} · ${s.width} × ${s.height} px`,
+                    }))}
+                  />
                 </div>
               </div>
 
@@ -1065,16 +1065,15 @@ export const AdPurchaseWorkspace: React.FC<AdPurchaseWorkspaceProps> = ({
               <label className="block text-xs font-semibold text-[#344054] mb-1">
                 Tanggal Mulai Tayang (Masa Tayang {checkoutTarget.durationDays} Hari)
               </label>
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-[#667085]" />
-                <input
-                  type="date"
-                  min={new Date().toISOString().slice(0, 10)}
-                  value={scheduleStart}
-                  onChange={(e) => setScheduleStart(e.target.value)}
-                  className="flex-1 min-h-[38px] px-3 py-1.5 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
-                />
-              </div>
+              <CustomDatePicker
+                mode="date"
+                min={new Date().toISOString().slice(0, 10)}
+                value={scheduleStart}
+                onChange={setScheduleStart}
+                ariaLabel="Tanggal Mulai Tayang"
+                clearable={false}
+                className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+              />
             </div>
 
             {checkoutError && (

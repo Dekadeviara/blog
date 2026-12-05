@@ -24,6 +24,8 @@ import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 import { RichTextEditor } from './RichTextEditor';
 import { PostSEOPanel } from './PostSEOPanel';
 import { ProductVideoEmbed } from './ProductVideoEmbed';
+import { CustomSelect } from './CustomSelect';
+import { CustomDatePicker } from './CustomDatePicker';
 import { analyzePostSEO, ensureHTMLContent, stripHTML } from '../utils/seoAnalyzer';
 
 export const ARTICLE_CATEGORY_OPTIONS = [
@@ -967,10 +969,12 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               </div>
               {publishIntent === 'scheduled' && (
                 <div className="space-y-1.5 pt-1">
-                  <input
-                    type="datetime-local"
+                  <CustomDatePicker
+                    mode="datetime"
                     value={scheduleWIB}
-                    onChange={(e) => setScheduleWIB(e.target.value)}
+                    onChange={setScheduleWIB}
+                    ariaLabel="Jadwal terbit (WIB)"
+                    placeholder="Pilih tanggal & jam WIB"
                     className="w-full min-w-0 px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-[var(--brand-accent)]"
                   />
                   <p className="text-[11px] text-slate-500">
@@ -1022,25 +1026,23 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                     </p>
                   </div>
                 ) : (
-                  <select
+                  <CustomSelect
                     value={category}
-                    onChange={(e) => {
-                      if (e.target.value === '__custom__') {
+                    ariaLabel="Kategori artikel"
+                    onChange={(val) => {
+                      if (val === '__custom__') {
                         setIsCustomCategory(true);
                         setCategory('');
                       } else {
-                        setCategory(e.target.value);
+                        setCategory(val);
                       }
                     }}
                     className="w-full px-3.5 py-2 text-sm border border-[#EAECF0] rounded-xl bg-white focus:outline-none focus:border-[var(--brand-accent)]"
-                  >
-                    {categoryOptions.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                    <option value="__custom__">+ Buat kategori baru...</option>
-                  </select>
+                    options={[
+                      ...categoryOptions.map((cat) => ({ value: cat, label: cat })),
+                      { value: '__custom__', label: '+ Buat kategori baru...' },
+                    ]}
+                  />
                 )}
               </div>
 

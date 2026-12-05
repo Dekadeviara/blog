@@ -12,6 +12,7 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import { parseFrequencyMinutes, type AdAlignment, type AdFrequency, type AdPlacement, type Article } from '../types';
+import { CustomSelect } from './CustomSelect';
 
 export type AspectRatioOption = 'free' | '1:1' | '16:9' | '4:3' | '9:16';
 
@@ -599,26 +600,24 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
 
     return (
       <div className="space-y-2.5">
-        <label className="inline-flex items-center gap-2 text-xs text-[#344054] font-semibold">
+        <div className="inline-flex items-center gap-2 text-xs text-[#344054] font-semibold">
           <span>Kategori:</span>
-          <select
+          <CustomSelect
             value={value.targetCategory}
-            onChange={(e) =>
+            onChange={(val) =>
               onChange({
-                targetCategory: e.target.value,
+                targetCategory: val,
                 targetArticleSlugs: [],
               })
             }
+            ariaLabel="Filter kategori target iklan"
             className="min-h-[34px] px-2.5 py-1 text-xs border border-[#D0D5DD] rounded-lg bg-white text-[#344054]"
-          >
-            <option value="">Semua Kategori Artikel</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                Khusus: {cat}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={[
+              { value: '', label: 'Semua Kategori Artikel' },
+              ...categories.map((cat) => ({ value: cat, label: `Khusus: ${cat}` })),
+            ]}
+          />
+        </div>
 
         {value.targetCategory && (
           <div className="rounded-xl border border-[#EAECF0] bg-[#F9FAFB] p-3 space-y-2">
@@ -1627,24 +1626,24 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
               const selectValue = intervalMins !== null ? 'every_n_minutes' : value.frequency;
               return (
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <CustomSelect
                     value={selectValue}
-                    onChange={(e) => {
-                      const v = e.target.value;
+                    onChange={(v) => {
                       if (v === 'every_n_minutes') {
                         onChange({ frequency: `every_${intervalMins ?? 1}_minutes` });
                       } else {
                         onChange({ frequency: v as AdFrequency });
                       }
                     }}
-                    aria-label="Frekuensi iklan"
+                    ariaLabel="Frekuensi iklan"
                     className="min-h-[34px] px-2.5 py-1 text-xs border border-[#D0D5DD] rounded-lg bg-white text-[#344054]"
-                  >
-                    <option value="always">Selalu Muncul Saat Refresh</option>
-                    <option value="every_n_minutes">Muncul Setiap X Menit</option>
-                    <option value="once_per_session">1x Per Sesi Browser</option>
-                    <option value="once_per_day">1x Per 24 Jam</option>
-                  </select>
+                    options={[
+                      { value: 'always', label: 'Selalu Muncul Saat Refresh' },
+                      { value: 'every_n_minutes', label: 'Muncul Setiap X Menit' },
+                      { value: 'once_per_session', label: '1x Per Sesi Browser' },
+                      { value: 'once_per_day', label: '1x Per 24 Jam' },
+                    ]}
+                  />
 
                   {intervalMins !== null && (
                     <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#344054] bg-[#F9FAFB] border border-[#D0D5DD] rounded-lg px-2.5 py-1">
@@ -1775,17 +1774,19 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
             className="w-24 min-h-[32px] px-2 py-1 text-xs font-mono border border-[#D0D5DD] rounded-lg outline-none focus:border-[#101828]"
           />
         </label>
-        <label className="inline-flex items-center gap-1.5">
+        <div className="inline-flex items-center gap-1.5">
           <span className="font-semibold">Gambar:</span>
-          <select
+          <CustomSelect
             value={value.objectFit}
-            onChange={(e) => onChange({ objectFit: e.target.value as 'cover' | 'contain' })}
+            onChange={(val) => onChange({ objectFit: val as 'cover' | 'contain' })}
+            ariaLabel="Mode tampilan gambar"
             className="min-h-[32px] px-2 py-1 text-xs border border-[#D0D5DD] rounded-lg bg-white"
-          >
-            <option value="cover">Penuh (Cover)</option>
-            <option value="contain">Utuh (Contain)</option>
-          </select>
-        </label>
+            options={[
+              { value: 'cover', label: 'Penuh (Cover)' },
+              { value: 'contain', label: 'Utuh (Contain)' },
+            ]}
+          />
+        </div>
       </div>
         </>
       )}

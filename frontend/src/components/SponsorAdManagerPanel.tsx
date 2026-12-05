@@ -16,6 +16,7 @@ import {
   Clock,
 } from 'lucide-react';
 import type { SponsorAd, MidtransSettings, AdRotationMode } from '../types';
+import { CustomSelect } from './CustomSelect';
 
 export interface SponsorAdManagerPanelProps {
   token: string;
@@ -333,20 +334,21 @@ export const SponsorAdManagerPanel: React.FC<SponsorAdManagerPanelProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <select
-                        aria-label="Bobot prioritas"
+                      <CustomSelect
+                        ariaLabel="Bobot prioritas"
                         disabled={busy}
                         value={ad.weight}
-                        onChange={(e) =>
-                          handleUpdateAd(ad.id, { weight: Number(e.target.value) })
+                        onChange={(val) =>
+                          handleUpdateAd(ad.id, { weight: Number(val) })
                         }
                         className="min-h-[36px] px-2.5 py-1 text-xs font-semibold border border-[#D0D5DD] rounded-xl bg-white text-[#101828]"
-                      >
-                        <option value={1}>Bobot 1x</option>
-                        <option value={3}>Bobot 3x</option>
-                        <option value={5}>Bobot 5x</option>
-                        <option value={10}>Bobot 10x</option>
-                      </select>
+                        options={[
+                          { value: '1', label: 'Bobot 1x' },
+                          { value: '3', label: 'Bobot 3x' },
+                          { value: '5', label: 'Bobot 5x' },
+                          { value: '10', label: 'Bobot 10x' },
+                        ]}
+                      />
 
                       {ad.status !== 'active' && (
                         <button
@@ -429,19 +431,21 @@ export const SponsorAdManagerPanel: React.FC<SponsorAdManagerPanelProps> = ({
                 <label className="block text-xs font-semibold text-[#344054] mb-1">
                   Environment Midtrans
                 </label>
-                <select
+                <CustomSelect
                   value={settings.midtransIsProduction ? 'production' : 'sandbox'}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setSettings((p) => ({
                       ...p,
-                      midtransIsProduction: e.target.value === 'production',
+                      midtransIsProduction: val === 'production',
                     }))
                   }
+                  ariaLabel="Environment Midtrans"
                   className="w-full min-h-[40px] px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl bg-white outline-none focus:border-[#0C111D]"
-                >
-                  <option value="sandbox">Sandbox (Testing &amp; Simulasi)</option>
-                  <option value="production">Production (Live Payment)</option>
-                </select>
+                  options={[
+                    { value: 'sandbox', label: 'Sandbox (Testing & Simulasi)' },
+                    { value: 'production', label: 'Production (Live Payment)' },
+                  ]}
+                />
               </div>
 
               <div>

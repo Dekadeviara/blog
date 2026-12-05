@@ -14,6 +14,7 @@ import { CreatorRevenueCard } from './CreatorRevenueCard';
 import { NotificationBell } from './NotificationBell';
 import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
 import { AdPurchaseWorkspace } from './AdPurchaseWorkspace';
+import { CustomSelect } from './CustomSelect';
 import { useSiteCMS } from '../context/SiteCMSContext';
 import {
   LayoutDashboard,
@@ -1164,14 +1165,17 @@ export const ReaderDashboard: React.FC<ReaderDashboardProps> = ({
                     />
                   </div>
                   <div className="flex items-center gap-2">
-                    <select
+                    <CustomSelect
                       value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as 'latest' | 'views')}
+                      onChange={(val) => setSortBy(val as 'latest' | 'views')}
+                      ariaLabel="Urutkan artikel"
+                      align="right"
                       className="flex-1 sm:flex-none min-w-0 min-h-[44px] sm:min-h-[40px] px-3 py-1.5 text-xs sm:text-xs font-semibold border border-[#D0D5DD] rounded-xl bg-white text-[#344054]"
-                    >
-                      <option value="latest">Urutkan: Terbaru</option>
-                      <option value="views">Urutkan: Terbanyak Dibaca</option>
-                    </select>
+                      options={[
+                        { value: 'latest', label: 'Urutkan: Terbaru' },
+                        { value: 'views', label: 'Urutkan: Terbanyak Dibaca' },
+                      ]}
+                    />
                     <button
                       type="button"
                       onClick={handleStartWrite}

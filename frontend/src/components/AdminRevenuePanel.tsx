@@ -24,6 +24,7 @@ import {
 import type { SponsorAd, MembershipOrder, MembershipPlan, SponsorAdPackage, User } from '../types';
 import { ROLE_LABELS } from '../types';
 import { AdminRevenueShareSubpanel } from './AdminRevenueShareSubpanel';
+import { CustomSelect } from './CustomSelect';
 
 interface AdminRevenuePanelProps {
   token: string;
@@ -928,10 +929,10 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
                     <label className="block text-[11px] font-semibold text-[#475467] mb-1">
                       Area Tayang Halaman
                     </label>
-                    <select
+                    <CustomSelect
                       value={pkg.defaultPlacement}
-                      onChange={(e) => {
-                        const val = e.target.value as SponsorAdPackage['defaultPlacement'];
+                      onChange={(valRaw) => {
+                        const val = valRaw as SponsorAdPackage['defaultPlacement'];
                         const areaLabelMap: Record<string, string> = {
                           article_all: 'Di Halaman Artikel',
                           landing_all: 'Di Halaman Beranda',
@@ -950,13 +951,15 @@ export const AdminRevenuePanel: React.FC<AdminRevenuePanelProps> = ({
                           )
                         );
                       }}
-                      className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl bg-white focus:border-[#101828] outline-none cursor-pointer"
-                    >
-                      <option value="article_all">Di Halaman Artikel</option>
-                      <option value="landing_all">Di Halaman Beranda</option>
-                      <option value="popup_all">Popup / Mengambang</option>
-                      <option value="all">Semua Area</option>
-                    </select>
+                      ariaLabel="Area Tayang Halaman"
+                      className="w-full px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl bg-white focus:border-[#101828] outline-none"
+                      options={[
+                        { value: 'article_all', label: 'Di Halaman Artikel' },
+                        { value: 'landing_all', label: 'Di Halaman Beranda' },
+                        { value: 'popup_all', label: 'Popup / Mengambang' },
+                        { value: 'all', label: 'Semua Area' },
+                      ]}
+                    />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-[#475467] mb-1">

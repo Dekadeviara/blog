@@ -20,6 +20,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [loginSuccess, setLoginSuccess] = useState(false);
+  const [forgotMessage, setForgotMessage] = useState('');
 
   if (!isOpen) return null;
 
@@ -179,12 +180,21 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
               <a 
                 href="#forgot" 
-                onClick={(e) => { e.preventDefault(); alert('Tautan reset password telah dikirim ke email Anda.'); }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setForgotMessage('Tautan reset password telah dikirim ke email Anda.');
+                }}
                 className="font-semibold text-[#101828] hover:underline"
               >
                 Forgot Your Password?
               </a>
             </div>
+
+            {forgotMessage && (
+              <div className="rounded-xl bg-[#ECFDF3] border border-[#ABEFC6] px-3 py-2 text-xs text-[#027A48] font-medium">
+                {forgotMessage}
+              </div>
+            )}
 
             {/* Log In Button */}
             <button

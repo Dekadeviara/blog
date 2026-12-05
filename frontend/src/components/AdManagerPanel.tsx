@@ -36,6 +36,8 @@ import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
 import { fetchLinkPreview, isValidHttpUrl } from '../utils/linkPreview';
 import { AdminAdCampaignsSection } from './AdminAdCampaignsSection';
+import { CustomSelect } from './CustomSelect';
+import { CustomDatePicker } from './CustomDatePicker';
 
 interface AdManagerPanelProps {
   token: string;
@@ -838,15 +840,17 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                     <label className="block text-xs font-semibold text-[#344054] mb-1">
                       Paket Bobot (Mode B)
                     </label>
-                    <select
+                    <CustomSelect
                       value={form.weight}
-                      onChange={(e) => setForm((p) => ({ ...p, weight: Number(e.target.value) }))}
+                      onChange={(val) => setForm((p) => ({ ...p, weight: Number(val) }))}
+                      ariaLabel="Paket Bobot"
                       className="w-full min-h-[42px] px-3 py-2 text-xs sm:text-sm border border-[#D0D5DD] rounded-xl bg-white"
-                    >
-                      <option value={1}>Silver — 1x</option>
-                      <option value={3}>Gold — 3x</option>
-                      <option value={5}>Platinum — 5x</option>
-                    </select>
+                      options={[
+                        { value: '1', label: 'Silver — 1x' },
+                        { value: '3', label: 'Gold — 3x' },
+                        { value: '5', label: 'Platinum — 5x' },
+                      ]}
+                    />
                   </div>
 
                   <div>
@@ -868,27 +872,29 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
                       <label className="block text-xs font-semibold text-[#344054] mb-1">
                         Mulai
                       </label>
-                      <input
-                        type="date"
+                      <CustomDatePicker
+                        mode="date"
                         value={form.startDate}
-                        onChange={(e) => setForm((p) => ({ ...p, startDate: e.target.value }))}
-                        className="w-full min-h-[42px] px-2 py-2 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                        onChange={(val) => setForm((p) => ({ ...p, startDate: val }))}
+                        ariaLabel="Tanggal Mulai"
+                        className="w-full min-h-[42px] px-2.5 py-2 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[#344054] mb-1">
                         Berakhir
                       </label>
-                      <input
-                        type="date"
+                      <CustomDatePicker
+                        mode="date"
                         value={form.endDate}
-                        onChange={(e) => setForm((p) => ({ ...p, endDate: e.target.value }))}
-                        className="w-full min-h-[42px] px-2 py-2 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
+                        onChange={(val) => setForm((p) => ({ ...p, endDate: val }))}
+                        ariaLabel="Tanggal Berakhir"
+                        className="w-full min-h-[42px] px-2.5 py-2 text-xs border border-[#D0D5DD] rounded-xl outline-none focus:border-[#101828]"
                       />
                     </div>
                   </div>
@@ -1329,20 +1335,21 @@ export const AdManagerPanel: React.FC<AdManagerPanelProps> = ({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <select
-                          aria-label="Bobot prioritas"
+                        <CustomSelect
+                          ariaLabel="Bobot prioritas"
                           disabled={busy}
                           value={sp.weight}
-                          onChange={(e) =>
-                            handleUpdateSponsorAd(sp.id, { weight: Number(e.target.value) })
+                          onChange={(val) =>
+                            handleUpdateSponsorAd(sp.id, { weight: Number(val) })
                           }
                           className="min-h-[36px] px-2.5 py-1 text-xs font-semibold border border-[#D0D5DD] rounded-lg bg-white text-[#344054]"
-                        >
-                          <option value={1}>Bobot 1x</option>
-                          <option value={3}>Bobot 3x</option>
-                          <option value={5}>Bobot 5x</option>
-                          <option value={10}>Bobot 10x</option>
-                        </select>
+                          options={[
+                            { value: '1', label: 'Bobot 1x' },
+                            { value: '3', label: 'Bobot 3x' },
+                            { value: '5', label: 'Bobot 5x' },
+                            { value: '10', label: 'Bobot 10x' },
+                          ]}
+                        />
 
                         {sp.status !== 'active' && (
                           <button

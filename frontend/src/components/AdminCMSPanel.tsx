@@ -21,6 +21,8 @@ import type {
 } from '../types';
 import { DEFAULT_SITE_CMS } from '../context/SiteCMSContext';
 import { uploadImageAsWebP, formatFileBytes } from '../utils/imageUpload';
+import { CustomSelect } from './CustomSelect';
+import { CustomColorPicker } from './CustomColorPicker';
 
 interface AdminCMSPanelProps {
   token: string;
@@ -604,26 +606,21 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                   })}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-[#344054] mb-1">
                       Warna Utama
                     </label>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={
-                          /^#[0-9a-fA-F]{6}$/.test(draft.brand.accentColor || '')
-                            ? draft.brand.accentColor
-                            : '#EA580C'
-                        }
-                        onChange={(e) =>
+                      <CustomColorPicker
+                        ariaLabel="Pilih Warna Utama"
+                        value={draft.brand.accentColor ?? '#EA580C'}
+                        onChange={(hex) =>
                           setDraft((p) => ({
                             ...p,
-                            brand: { ...p.brand, accentColor: e.target.value.toUpperCase() },
+                            brand: { ...p.brand, accentColor: hex },
                           }))
                         }
-                        className="w-9 h-9 rounded-lg border border-[#D0D5DD] bg-white p-0.5 cursor-pointer shrink-0"
                       />
                       <input
                         type="text"
@@ -644,23 +641,18 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
                       Warna Hover
                     </label>
                     <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={
-                          /^#[0-9a-fA-F]{6}$/.test(draft.brand.accentHoverColor || '')
-                            ? draft.brand.accentHoverColor
-                            : '#C2410C'
-                        }
-                        onChange={(e) =>
+                      <CustomColorPicker
+                        ariaLabel="Pilih Warna Hover"
+                        value={draft.brand.accentHoverColor ?? '#C2410C'}
+                        onChange={(hex) =>
                           setDraft((p) => ({
                             ...p,
                             brand: {
                               ...p.brand,
-                              accentHoverColor: e.target.value.toUpperCase(),
+                              accentHoverColor: hex,
                             },
                           }))
                         }
-                        className="w-9 h-9 rounded-lg border border-[#D0D5DD] bg-white p-0.5 cursor-pointer shrink-0"
                       />
                       <input
                         type="text"
@@ -926,17 +918,16 @@ export const AdminCMSPanel: React.FC<AdminCMSPanelProps> = ({
             <div className="space-y-4">
               <div>
                 <label className={labelCls}>Pilih Halaman Info</label>
-                <select
+                <CustomSelect
                   value={selectedInfoSlug}
-                  onChange={(e) => setSelectedInfoSlug(e.target.value)}
+                  onChange={setSelectedInfoSlug}
+                  ariaLabel="Pilih Halaman Info"
                   className={inputCls}
-                >
-                  {INFO_SLUGS.map((slug) => (
-                    <option key={slug} value={slug}>
-                      {draft.infoPages?.[slug]?.title || slug} (/halaman/{slug})
-                    </option>
-                  ))}
-                </select>
+                  options={INFO_SLUGS.map((slug) => ({
+                    value: slug,
+                    label: `${draft.infoPages?.[slug]?.title || slug} (/halaman/${slug})`,
+                  }))}
+                />
               </div>
               <div>
                 <label className={labelCls}>Judul Halaman</label>

@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import type { AdBanner, AdPlacement, AdRotationMode } from '../types';
 import { uploadImageAsWebP } from '../utils/imageUpload';
+import { CustomSelect } from './CustomSelect';
+import { CustomDatePicker } from './CustomDatePicker';
 
 interface AdManagerModalProps {
   isOpen: boolean;
@@ -503,37 +505,41 @@ export const AdManagerModal: React.FC<AdManagerModalProps> = ({
                   <label className="block text-xs font-semibold text-[#344054] mb-1">
                     Posisi Tayang
                   </label>
-                  <select
+                  <CustomSelect
                     value={form.placement}
-                    onChange={(e) => setForm((p) => ({ ...p, placement: e.target.value as AdPlacement }))}
+                    onChange={(val) => setForm((p) => ({ ...p, placement: val as AdPlacement }))}
+                    ariaLabel="Posisi Tayang"
                     className="w-full min-h-[40px] px-3 py-1.5 text-xs sm:text-sm border border-[#D0D5DD] rounded-xl bg-white"
-                  >
-                    <option value="article_middle">In-Article (Tengah Artikel)</option>
-                    <option value="article_sidebar_middle">Sidebar Artikel (Kanan)</option>
-                    <option value="article_top">Atas Artikel</option>
-                    <option value="article_bottom">Bawah Artikel</option>
-                    <option value="landing_top_leaderboard">Beranda Atas (Leaderboard)</option>
-                    <option value="landing_below_hero">Beranda Bawah Hero</option>
-                    <option value="landing_below_categories">Beranda Bawah Navigasi Kategori</option>
-                    <option value="landing_between_grid">Beranda Tengah Daftar Kategori</option>
-                    <option value="landing_after_categories">Beranda Setelah Kategori Terakhir</option>
-                    <option value="bottom_sticky">Sticky Bawah Layar (Ala Kompas)</option>
-                  </select>
+                    options={[
+                      { value: 'article_middle', label: 'In-Article (Tengah Artikel)' },
+                      { value: 'article_sidebar_middle', label: 'Sidebar Artikel (Kanan)' },
+                      { value: 'article_top', label: 'Atas Artikel' },
+                      { value: 'article_bottom', label: 'Bawah Artikel' },
+                      { value: 'landing_top_leaderboard', label: 'Beranda Atas (Leaderboard)' },
+                      { value: 'landing_below_hero', label: 'Beranda Bawah Hero' },
+                      { value: 'landing_below_categories', label: 'Beranda Bawah Navigasi Kategori' },
+                      { value: 'landing_between_grid', label: 'Beranda Tengah Daftar Kategori' },
+                      { value: 'landing_after_categories', label: 'Beranda Setelah Kategori Terakhir' },
+                      { value: 'bottom_sticky', label: 'Sticky Bawah Layar (Ala Kompas)' },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#344054] mb-1">
                     Paket Bobot (Mode B)
                   </label>
-                  <select
+                  <CustomSelect
                     value={form.weight}
-                    onChange={(e) => setForm((p) => ({ ...p, weight: Number(e.target.value) }))}
+                    onChange={(val) => setForm((p) => ({ ...p, weight: Number(val) }))}
+                    ariaLabel="Paket Bobot"
                     className="w-full min-h-[40px] px-3 py-1.5 text-xs sm:text-sm border border-[#D0D5DD] rounded-xl bg-white"
-                  >
-                    <option value={1}>Silver — Bobot 1x</option>
-                    <option value={3}>Gold — Bobot 3x</option>
-                    <option value={5}>Platinum — Bobot 5x</option>
-                  </select>
+                    options={[
+                      { value: '1', label: 'Silver — Bobot 1x' },
+                      { value: '3', label: 'Gold — Bobot 3x' },
+                      { value: '5', label: 'Platinum — Bobot 5x' },
+                    ]}
+                  />
                 </div>
 
                 <div>
@@ -551,15 +557,16 @@ export const AdManagerModal: React.FC<AdManagerModalProps> = ({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="block text-xs font-semibold text-[#344054] mb-1">
                       Mulai Tayang
                     </label>
-                    <input
-                      type="date"
+                    <CustomDatePicker
+                      mode="date"
                       value={form.startDate}
-                      onChange={(e) => setForm((p) => ({ ...p, startDate: e.target.value }))}
+                      onChange={(val) => setForm((p) => ({ ...p, startDate: val }))}
+                      ariaLabel="Tanggal Mulai Tayang"
                       className="w-full min-h-[40px] px-2.5 py-1.5 text-xs border border-[#D0D5DD] rounded-xl"
                     />
                   </div>
@@ -567,10 +574,11 @@ export const AdManagerModal: React.FC<AdManagerModalProps> = ({
                     <label className="block text-xs font-semibold text-[#344054] mb-1">
                       Berakhir
                     </label>
-                    <input
-                      type="date"
+                    <CustomDatePicker
+                      mode="date"
                       value={form.endDate}
-                      onChange={(e) => setForm((p) => ({ ...p, endDate: e.target.value }))}
+                      onChange={(val) => setForm((p) => ({ ...p, endDate: val }))}
+                      ariaLabel="Tanggal Berakhir"
                       className="w-full min-h-[40px] px-2.5 py-1.5 text-xs border border-[#D0D5DD] rounded-xl"
                     />
                   </div>

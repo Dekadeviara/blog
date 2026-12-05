@@ -44,6 +44,7 @@ import { AdminSettingsModal } from './AdminSettingsModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
 import { NotificationBell } from './NotificationBell';
 import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
+import { CustomSelect } from './CustomSelect';
 import {
   LayoutDashboard,
   Wallet,
@@ -3205,19 +3206,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           className="w-full min-h-[42px] pl-9 pr-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#101828] focus:bg-white rounded-xl outline-none"
                         />
                       </div>
-                      <select
+                      <CustomSelect
                         value={roleFilter}
-                        onChange={(e) => setRoleFilter(e.target.value)}
-                        aria-label="Filter role akun"
-                        className="min-h-[42px] px-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
-                      >
-                        <option value="all">Semua Role</option>
-                        {rbacRoles.map((role) => (
-                          <option key={role} value={role}>
-                            {formatRoleLabel(role)}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setRoleFilter}
+                        ariaLabel="Filter role akun"
+                        className="min-h-[42px] px-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+                        options={[
+                          { value: 'all', label: 'Semua Role' },
+                          ...rbacRoles.map((role) => ({
+                            value: role,
+                            label: formatRoleLabel(role),
+                          })),
+                        ]}
+                      />
                     </div>
 
                     <button
@@ -3730,64 +3731,64 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               className="w-full min-h-[40px] pl-9 pr-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#101828] focus:bg-white rounded-xl outline-none"
                             />
                           </div>
-                          <select
+                          <CustomSelect
                             value={articleCategoryFilter}
-                            onChange={(e) => setArticleCategoryFilter(e.target.value)}
-                            aria-label="Filter kategori artikel"
-                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
-                          >
-                            <option value="all">Semua Kategori</option>
-                            {categoryNames.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </select>
-                          <select
+                            onChange={setArticleCategoryFilter}
+                            ariaLabel="Filter kategori artikel"
+                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+                            options={[
+                              { value: 'all', label: 'Semua Kategori' },
+                              ...categoryNames.map((c) => ({ value: c, label: c })),
+                            ]}
+                          />
+                          <CustomSelect
                             value={articlePeriodFilter}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               setArticlePeriodFilter(
-                                e.target.value as 'all' | 'today' | '7d' | 'this_month' | 'last_month' | '3m'
+                                val as 'all' | 'today' | '7d' | 'this_month' | 'last_month' | '3m'
                               )
                             }
-                            aria-label="Filter periode tanggal artikel"
-                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
-                          >
-                            <option value="all">Semua Waktu</option>
-                            <option value="today">Hari Ini</option>
-                            <option value="7d">7 Hari Terakhir</option>
-                            <option value="this_month">Bulan Ini</option>
-                            <option value="last_month">Bulan Kemarin</option>
-                            <option value="3m">3 Bulan Terakhir</option>
-                          </select>
-                          <select
+                            ariaLabel="Filter periode tanggal artikel"
+                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+                            options={[
+                              { value: 'all', label: 'Semua Waktu' },
+                              { value: 'today', label: 'Hari Ini' },
+                              { value: '7d', label: '7 Hari Terakhir' },
+                              { value: 'this_month', label: 'Bulan Ini' },
+                              { value: 'last_month', label: 'Bulan Kemarin' },
+                              { value: '3m', label: '3 Bulan Terakhir' },
+                            ]}
+                          />
+                          <CustomSelect
                             value={articleAccessFilter}
-                            onChange={(e) =>
-                              setArticleAccessFilter(e.target.value as 'all' | 'free' | 'paid')
+                            onChange={(val) =>
+                              setArticleAccessFilter(val as 'all' | 'free' | 'paid')
                             }
-                            aria-label="Filter tipe akses artikel"
-                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
-                          >
-                            <option value="all">Semua Akses</option>
-                            <option value="free">Gratis</option>
-                            <option value="paid">Berbayar</option>
-                          </select>
-                          <select
+                            ariaLabel="Filter tipe akses artikel"
+                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+                            options={[
+                              { value: 'all', label: 'Semua Akses' },
+                              { value: 'free', label: 'Gratis' },
+                              { value: 'paid', label: 'Berbayar' },
+                            ]}
+                          />
+                          <CustomSelect
                             value={articleSortBy}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               setArticleSortBy(
-                                e.target.value as 'newest' | 'oldest' | 'most_viewed' | 'most_liked' | 'title_asc'
+                                val as 'newest' | 'oldest' | 'most_viewed' | 'most_liked' | 'title_asc'
                               )
                             }
-                            aria-label="Urutkan artikel"
-                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer"
-                          >
-                            <option value="newest">Terbaru</option>
-                            <option value="oldest">Terlama</option>
-                            <option value="most_viewed">Views Terbanyak</option>
-                            <option value="most_liked">Likes Terbanyak</option>
-                            <option value="title_asc">Judul A–Z</option>
-                          </select>
+                            ariaLabel="Urutkan artikel"
+                            className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
+                            options={[
+                              { value: 'newest', label: 'Terbaru' },
+                              { value: 'oldest', label: 'Terlama' },
+                              { value: 'most_viewed', label: 'Views Terbanyak' },
+                              { value: 'most_liked', label: 'Likes Terbanyak' },
+                              { value: 'title_asc', label: 'Judul A–Z' },
+                            ]}
+                          />
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
@@ -4296,32 +4297,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           className="w-full min-h-[40px] pl-9 pr-3 py-2 text-base sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] focus:border-[#101828] focus:bg-white rounded-xl outline-none"
                         />
                       </div>
-                      <select
+                      <CustomSelect
                         value={moderationPeriodFilter}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setModerationPeriodFilter(
-                            e.target.value as 'all' | 'today' | '7d' | 'this_month' | 'last_month' | '3m'
+                            val as 'all' | 'today' | '7d' | 'this_month' | 'last_month' | '3m'
                           )
                         }
-                        aria-label="Filter periode kiriman"
-                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer shrink-0"
-                      >
-                        <option value="all">Semua Waktu</option>
-                        <option value="today">Hari Ini</option>
-                        <option value="7d">7 Hari Terakhir</option>
-                        <option value="this_month">Bulan Ini</option>
-                        <option value="last_month">Bulan Kemarin</option>
-                        <option value="3m">3 Bulan Terakhir</option>
-                      </select>
-                      <select
+                        ariaLabel="Filter periode kiriman"
+                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none shrink-0"
+                        options={[
+                          { value: 'all', label: 'Semua Waktu' },
+                          { value: 'today', label: 'Hari Ini' },
+                          { value: '7d', label: '7 Hari Terakhir' },
+                          { value: 'this_month', label: 'Bulan Ini' },
+                          { value: 'last_month', label: 'Bulan Kemarin' },
+                          { value: '3m', label: '3 Bulan Terakhir' },
+                        ]}
+                      />
+                      <CustomSelect
                         value={moderationSortBy}
-                        onChange={(e) => setModerationSortBy(e.target.value as 'newest' | 'oldest')}
-                        aria-label="Urutkan kiriman"
-                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none cursor-pointer shrink-0"
-                      >
-                        <option value="newest">Terbaru</option>
-                        <option value="oldest">Terlama</option>
-                      </select>
+                        onChange={(val) => setModerationSortBy(val as 'newest' | 'oldest')}
+                        ariaLabel="Urutkan kiriman"
+                        className="min-h-[40px] px-3 py-2 text-xs sm:text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none shrink-0"
+                        options={[
+                          { value: 'newest', label: 'Terbaru' },
+                          { value: 'oldest', label: 'Terlama' },
+                        ]}
+                      />
                     </div>
                     {rejectedArticlesCount > 0 && (
                       <button
@@ -5295,20 +5298,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <label className="block text-xs font-semibold text-[#344054] mb-1">
                             Salin Izin Awal Dari (Opsional)
                           </label>
-                          <select
+                          <CustomSelect
                             value={newRoleCloneFrom}
-                            onChange={(e) => setNewRoleCloneFrom(e.target.value)}
+                            onChange={setNewRoleCloneFrom}
+                            ariaLabel="Salin Izin Awal Dari"
                             className="w-full min-h-[40px] px-3 py-2 text-sm border border-[#D0D5DD] rounded-xl bg-white outline-none focus:border-[#101828]"
-                          >
-                            <option value="">Kosong (0 izin)</option>
-                            {rbacRoles
-                              .filter((r) => r !== 'super_admin')
-                              .map((r) => (
-                                <option key={r} value={r}>
-                                  {formatRoleLabel(r)} ({(rbacMatrix?.[r] || []).length} izin)
-                                </option>
-                              ))}
-                          </select>
+                            options={[
+                              { value: '', label: 'Kosong (0 izin)' },
+                              ...rbacRoles
+                                .filter((r) => r !== 'super_admin')
+                                .map((r) => ({
+                                  value: r,
+                                  label: `${formatRoleLabel(r)} (${(rbacMatrix?.[r] || []).length} izin)`,
+                                })),
+                            ]}
+                          />
                         </div>
                         <div>
                           <button
@@ -5632,44 +5636,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#344054] mb-1">Role</label>
-                  <select
+                  <CustomSelect
                     value={userForm.role}
                     disabled={editingUser?.id === currentUser.id}
-                    onChange={(e) =>
-                      setUserForm((prev) => ({ ...prev, role: e.target.value as User['role'] }))
+                    onChange={(val) =>
+                      setUserForm((prev) => ({ ...prev, role: val as User['role'] }))
                     }
+                    ariaLabel="Role"
                     className="w-full min-h-[42px] px-3 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none bg-white disabled:opacity-60"
-                  >
-                    {rbacRoles.map((r) => {
+                    options={rbacRoles.map((r) => {
                       const hasRbacPerm = (rbacMatrix?.[r] || []).includes('rbac:manage');
                       const isRestricted =
                         currentUser.role !== 'super_admin' &&
-                        (r === 'super_admin' || (r === 'admin' && editingUser?.id !== currentUser.id) || hasRbacPerm);
-                      return (
-                        <option key={r} value={r} disabled={isRestricted}>
-                          {formatRoleLabel(r)}
-                        </option>
-                      );
+                        (r === 'super_admin' ||
+                          (r === 'admin' && editingUser?.id !== currentUser.id) ||
+                          hasRbacPerm);
+                      return {
+                        value: r,
+                        label: formatRoleLabel(r),
+                        disabled: isRestricted,
+                      };
                     })}
-                  </select>
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#344054] mb-1">Status</label>
-                  <select
+                  <CustomSelect
                     value={userForm.status}
                     disabled={editingUser?.id === currentUser.id}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       setUserForm((prev) => ({
                         ...prev,
-                        status: e.target.value as User['status'],
+                        status: val as User['status'],
                       }))
                     }
+                    ariaLabel="Status"
                     className="w-full min-h-[42px] px-3 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none bg-white disabled:opacity-60"
-                  >
-                    <option value="active">Active</option>
-                    <option value="suspended">Suspended</option>
-                  </select>
+                    options={[
+                      { value: 'active', label: 'Active' },
+                      { value: 'suspended', label: 'Suspended' },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -5677,19 +5685,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <label className="block text-xs font-semibold text-[#344054] mb-1">
                   Paket Langganan (Akses Series Berbayar)
                 </label>
-                <select
+                <CustomSelect
                   value={userForm.subscriptionTier}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setUserForm((prev) => ({
                       ...prev,
-                      subscriptionTier: e.target.value as 'free' | 'premium',
+                      subscriptionTier: val as 'free' | 'premium',
                     }))
                   }
+                  ariaLabel="Paket Langganan"
                   className="w-full min-h-[42px] px-3 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl outline-none bg-white"
-                >
-                  <option value="free">Free (Hanya Part Gratis)</option>
-                  <option value="premium">✨ Premium (Buka Semua Part Berbayar)</option>
-                </select>
+                  options={[
+                    { value: 'free', label: 'Free (Hanya Part Gratis)' },
+                    { value: 'premium', label: '✨ Premium (Buka Semua Part Berbayar)' },
+                  ]}
+                />
               </div>
 
               {editingUser && (
@@ -5779,18 +5789,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <label className="block text-xs font-semibold text-[#344054] mb-1">
                         Pindahkan artikel ke kategori pengganti:
                       </label>
-                      <select
+                      <CustomSelect
                         value={replacementCategoryId}
-                        onChange={(e) => setReplacementCategoryId(e.target.value)}
+                        onChange={setReplacementCategoryId}
+                        ariaLabel="Kategori pengganti"
                         className="w-full px-3 py-2 text-xs border border-[#D0D5DD] rounded-lg bg-white"
-                      >
-                        <option value="">-- Jangan pindahkan --</option>
-                        {otherCats.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: '', label: '-- Jangan pindahkan --' },
+                          ...otherCats.map((c) => ({ value: c.id, label: c.name })),
+                        ]}
+                      />
                     </div>
                   )}
                 </div>

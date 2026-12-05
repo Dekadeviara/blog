@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Send, AlertCircle } from 'lucide-react';
 import type { Article } from '../types';
+import { CustomSelect } from './CustomSelect';
 
 interface CreateArticleModalProps {
   isOpen: boolean;
@@ -120,20 +121,22 @@ export const CreateArticleModal: React.FC<CreateArticleModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
-              <select 
+              <CustomSelect
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full min-h-[42px] px-3.5 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] focus:ring-1 focus:ring-[#101828] focus:outline-none bg-white cursor-pointer"
-              >
-                <option value="Design">Design</option>
-                <option value="Product">Product</option>
-                <option value="Development">Development</option>
-                <option value="Customer Support">Customer Support</option>
-                <option value="Leadership">Leadership</option>
-                <option value="Management">Management</option>
-                <option value="Interviews">Interviews</option>
-                <option value="Business Growth">Business Growth</option>
-              </select>
+                onChange={setCategory}
+                ariaLabel="Kategori"
+                className="w-full min-h-[42px] px-3.5 py-2 text-base sm:text-sm border border-[#D0D5DD] rounded-xl focus:border-[#101828] focus:ring-1 focus:ring-[#101828] focus:outline-none bg-white"
+                options={[
+                  { value: 'Design', label: 'Design' },
+                  { value: 'Product', label: 'Product' },
+                  { value: 'Development', label: 'Development' },
+                  { value: 'Customer Support', label: 'Customer Support' },
+                  { value: 'Leadership', label: 'Leadership' },
+                  { value: 'Management', label: 'Management' },
+                  { value: 'Interviews', label: 'Interviews' },
+                  { value: 'Business Growth', label: 'Business Growth' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Estimasi Waktu Baca</label>

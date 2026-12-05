@@ -1,7 +1,7 @@
 import React from 'react';
-import { ChevronDown } from 'lucide-react';
 import type { Category } from '../types';
 import { useSiteCMS } from '../context/SiteCMSContext';
+import { CustomSelect } from './CustomSelect';
 
 export type ArticleSortOption = 'latest' | 'most_liked' | 'most_viewed' | 'shortest' | 'oldest' | 'title_asc';
 
@@ -68,21 +68,22 @@ export const CategoryFilter: React.FC<CategoryFilterProps> = ({
         })}
       </div>
 
-      <div className="pb-1.5 shrink-0 relative flex items-center">
-        <select
+      <div className="pb-1.5 shrink-0 flex items-center">
+        <CustomSelect
           value={sortBy}
-          onChange={(e) => onChangeSort(e.target.value as ArticleSortOption)}
-          aria-label="Urutkan artikel"
-          className="appearance-none h-8 pl-2.5 pr-7 text-xs font-medium text-[#344054] bg-white border border-[#D0D5DD] hover:border-[#98A2B3] rounded-lg outline-none focus:border-[#101828] cursor-pointer transition-colors"
-        >
-          <option value="latest">Terbaru</option>
-          <option value="most_liked">Terbanyak Disukai</option>
-          <option value="most_viewed">Terbanyak Dilihat</option>
-          <option value="shortest">Bacaan Singkat</option>
-          <option value="oldest">Terlama</option>
-          <option value="title_asc">Judul A–Z</option>
-        </select>
-        <ChevronDown className="w-3.5 h-3.5 text-[#667085] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 -mt-0.5" />
+          onChange={(val) => onChangeSort(val as ArticleSortOption)}
+          ariaLabel="Urutkan artikel"
+          align="right"
+          className="h-8 pl-2.5 pr-2 text-xs font-medium text-[#344054] bg-white border border-[#D0D5DD] hover:border-[#98A2B3] rounded-lg outline-none focus:border-[#101828] transition-colors"
+          options={[
+            { value: 'latest', label: 'Terbaru' },
+            { value: 'most_liked', label: 'Terbanyak Disukai' },
+            { value: 'most_viewed', label: 'Terbanyak Dilihat' },
+            { value: 'shortest', label: 'Bacaan Singkat' },
+            { value: 'oldest', label: 'Terlama' },
+            { value: 'title_asc', label: 'Judul A–Z' },
+          ]}
+        />
       </div>
     </div>
   );

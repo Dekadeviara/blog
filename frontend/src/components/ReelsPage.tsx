@@ -25,6 +25,7 @@ import type { Article, Category, Reel, ReelComment, User } from '../types';
 import { hasPermission, isAdminRole } from '../types';
 import { resolveProductVideoUrl, shouldResolveDirectVideoUrl } from '../utils/videoEmbed';
 import { VerifiedAuthorBadge } from './VerifiedAuthorBadge';
+import { CustomSelect } from './CustomSelect';
 
 interface ReelsPageProps {
   initialReelId?: string | null;
@@ -2222,40 +2223,37 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#344054] mb-1">
                     Kategori
                   </label>
-                  <select
+                  <CustomSelect
                     value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value)}
+                    onChange={setFormCategory}
+                    ariaLabel="Kategori"
                     className="w-full min-h-[40px] px-3 py-2 text-xs border border-[#D0D5DD] rounded-xl bg-white outline-none"
-                  >
-                    <option value="Umum">Umum</option>
-                    {categoryNames.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: 'Umum', label: 'Umum' },
+                      ...categoryNames.map((c) => ({ value: c, label: c })),
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#344054] mb-1">
                     Tautan Artikel (Opsional)
                   </label>
-                  <select
+                  <CustomSelect
                     value={formArticleSlug}
-                    onChange={(e) => setFormArticleSlug(e.target.value)}
+                    onChange={setFormArticleSlug}
+                    ariaLabel="Tautan Artikel"
+                    searchable
                     className="w-full min-h-[40px] px-3 py-2 text-xs border border-[#D0D5DD] rounded-xl bg-white outline-none"
-                  >
-                    <option value="">-- Tidak ada --</option>
-                    {articles.slice(0, 30).map((a) => (
-                      <option key={a.id} value={a.slug}>
-                        {a.title}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: '', label: '-- Tidak ada --' },
+                      ...articles.slice(0, 30).map((a) => ({ value: a.slug, label: a.title })),
+                    ]}
+                  />
                 </div>
               </div>
 

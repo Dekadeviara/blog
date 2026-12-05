@@ -29,6 +29,9 @@ import {
   Download,
 } from 'lucide-react';
 import { fileFromDataUrl, uploadImageAsWebP } from '../utils/imageUpload';
+import { CustomSelect } from './CustomSelect';
+import { CustomDatePicker } from './CustomDatePicker';
+import { ConfirmModal } from './ConfirmModal';
 
 type StudioTab =
   | 'dashboard'
@@ -235,6 +238,13 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
   const [revoking, setRevoking] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone: 'danger' | 'warning';
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
 
   const [showDagangKey, setShowDagangKey] = useState(false);
   const [showBlogToken, setShowBlogToken] = useState(false);
@@ -533,8 +543,7 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     }
   };
 
-  const handleDeleteScheduledArticle = async (articleId: string) => {
-    if (!window.confirm('Hapus artikel terjadwal ini dari CMS?')) return;
+  const executeDeleteScheduledArticle = async (articleId: string) => {
     setQueueActionLoading(articleId);
     setError('');
     try {
@@ -553,13 +562,17 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     }
   };
 
-  const handleGenerateToken = async () => {
-    if (
-      config.blogApiToken &&
-      !window.confirm('Generate token baru akan menonaktifkan token lama. Lanjutkan?')
-    ) {
-      return;
-    }
+  const handleDeleteScheduledArticle = (articleId: string) => {
+    setConfirmState({
+      title: 'Hapus Artikel Terjadwal',
+      description: 'Hapus artikel terjadwal ini dari CMS?',
+      confirmLabel: 'Ya, Hapus',
+      tone: 'danger',
+      onConfirm: () => executeDeleteScheduledArticle(articleId),
+    });
+  };
+
+  const executeGenerateToken = async () => {
     setGenerating(true);
     setError('');
     try {
@@ -580,15 +593,22 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     }
   };
 
-  const handleRevokeToken = async () => {
-    if (!config.blogApiToken) return;
-    if (
-      !window.confirm(
-        'Cabut (revoke) Token API Blog ini? DagangRank AI tidak akan bisa kirim artikel sebelum dibuat token baru.'
-      )
-    ) {
+  const handleGenerateToken = () => {
+    if (config.blogApiToken) {
+      setConfirmState({
+        title: 'Generate Token API Baru',
+        description: 'Generate token baru akan menonaktifkan token lama. Lanjutkan?',
+        confirmLabel: 'Ya, Generate Token',
+        tone: 'warning',
+        onConfirm: executeGenerateToken,
+      });
       return;
     }
+    void executeGenerateToken();
+  };
+
+  const executeRevokeToken = async () => {
+    if (!config.blogApiToken) return;
     setRevoking(true);
     setError('');
     try {
@@ -606,6 +626,18 @@ export const AdminDagangBotPanel: React.FC<AdminDagangBotPanelProps> = ({ token,
     } finally {
       setRevoking(false);
     }
+  };
+
+  const handleRevokeToken = () => {
+    if (!config.blogApiToken) return;
+    setConfirmState({
+      title: 'Cabut Token API Blog',
+      description:
+        'Cabut (revoke) Token API Blog ini? DagangRank AI tidak akan bisa kirim artikel sebelum dibuat token baru.',
+      confirmLabel: 'Ya, Cabut Token',
+      tone: 'danger',
+      onConfirm: executeRevokeToken,
+    });
   };
 
   const generatedPrompt = useMemo(() => {
@@ -1924,19 +1956,21 @@ Format output sebagai tabel markdown:
                           {kw.category || 'Business Growth'}
                         </div>
                       </div>
-                      <select
+                      <CustomSelect
                         value={kw.funnel || 'TOFU'}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           handleUpdateKeywordField(kw.id, {
-                            funnel: e.target.value as 'TOFU' | 'MOFU' | 'BOFU',
+                            funnel: val as 'TOFU' | 'MOFU' | 'BOFU',
                           })
                         }
+                        ariaLabel="Funnel keyword"
                         className="min-h-[34px] px-2.5 py-1 text-xs font-semibold border border-[#EAECF0] rounded-lg bg-white"
-                      >
-                        <option value="BOFU">BOFU (Konversi)</option>
-                        <option value="MOFU">MOFU (Solusi)</option>
-                        <option value="TOFU">TOFU (Edukasi)</option>
-                      </select>
+                        options={[
+                          { value: 'BOFU', label: 'BOFU (Konversi)' },
+                          { value: 'MOFU', label: 'MOFU (Solusi)' },
+                          { value: 'TOFU', label: 'TOFU (Edukasi)' },
+                        ]}
+                      />
                       <input
                         type="text"
                         value={kw.title || ''}
@@ -2091,18 +2125,16 @@ Format output sebagai tabel markdown:
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-[#344054]">Kategori</label>
-                  <select
+                  <CustomSelect
                     value={promptCategory}
-                    onChange={(e) => setPromptCategory(e.target.value)}
+                    onChange={setPromptCategory}
+                    ariaLabel="Kategori prompt"
                     className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
-                  >
-                    <option value="auto">— Dipilih AI sesuai isi artikel —</option>
-                    {categoryOptions.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: 'auto', label: '— Dipilih AI sesuai isi artikel —' },
+                      ...categoryOptions.map((cat) => ({ value: cat, label: cat })),
+                    ]}
+                  />
                   <p className="text-[11px] text-[#667085]">
                     Jika dipilih, semua artikel masuk ke kategori ini (mode otomatis dan manual).
                   </p>
@@ -2112,24 +2144,38 @@ Format output sebagai tabel markdown:
                   <label className="block text-xs font-semibold text-[#344054]">
                     Gaya bahasa artikel <span className="font-normal text-[#667085]">(tone of voice)</span>
                   </label>
-                  <select
+                  <CustomSelect
                     value={promptTone}
-                    onChange={(e) => setPromptTone(e.target.value)}
+                    onChange={setPromptTone}
+                    ariaLabel="Gaya bahasa artikel"
                     className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
-                  >
-                    <option value="Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.">
-                      Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.
-                    </option>
-                    <option value="Formal & Korporat — Tegas, terstruktur, dan berwibawa untuk segmen B2B.">
-                      Formal & Korporat — Tegas, terstruktur, dan berwibawa untuk segmen B2B.
-                    </option>
-                    <option value="Storytelling & Edukatif — Mengalir dengan studi kasus praktis dan contoh nyata.">
-                      Storytelling & Edukatif — Mengalir dengan studi kasus praktis dan contoh nyata.
-                    </option>
-                    <option value="Singkat, Padat & To-the-Point — Langsung ke inti solusi dan langkah aksi.">
-                      Singkat, Padat & To-the-Point — Langsung ke inti solusi dan langkah aksi.
-                    </option>
-                  </select>
+                    options={[
+                      {
+                        value:
+                          'Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.',
+                        label:
+                          'Santai tapi Profesional (Rekomendasi) — Akrab, hangat, mudah dipahami, tidak kaku, dan tetap berbobot kredibel.',
+                      },
+                      {
+                        value:
+                          'Formal & Korporat — Tegas, terstruktur, dan berwibawa untuk segmen B2B.',
+                        label:
+                          'Formal & Korporat — Tegas, terstruktur, dan berwibawa untuk segmen B2B.',
+                      },
+                      {
+                        value:
+                          'Storytelling & Edukatif — Mengalir dengan studi kasus praktis dan contoh nyata.',
+                        label:
+                          'Storytelling & Edukatif — Mengalir dengan studi kasus praktis dan contoh nyata.',
+                      },
+                      {
+                        value:
+                          'Singkat, Padat & To-the-Point — Langsung ke inti solusi dan langkah aksi.',
+                        label:
+                          'Singkat, Padat & To-the-Point — Langsung ke inti solusi dan langkah aksi.',
+                      },
+                    ]}
+                  />
                   <p className="text-[11px] text-[#667085]">
                     Pilih karakter gaya penyampaian artikel untuk branding bisnis dan kenyamanan pembaca.
                   </p>
@@ -2474,18 +2520,16 @@ Format output sebagai tabel markdown:
 
               <div className="space-y-1.5 max-w-sm">
                 <label className="block text-xs font-semibold text-[#344054]">Kategori</label>
-                <select
+                <CustomSelect
                   value={uploadCategory}
-                  onChange={(e) => setUploadCategory(e.target.value)}
+                  onChange={setUploadCategory}
+                  ariaLabel="Kategori upload"
                   className="w-full min-h-[40px] px-3 py-2 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
-                >
-                  <option value="auto">— Dipilih AI sesuai isi artikel —</option>
-                  {categoryOptions.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: 'auto', label: '— Dipilih AI sesuai isi artikel —' },
+                    ...categoryOptions.map((cat) => ({ value: cat, label: cat })),
+                  ]}
+                />
                 <p className="text-[11px] text-[#667085]">
                   Jika dipilih, semua artikel masuk ke kategori ini (mengabaikan kategori di JSON).
                 </p>
@@ -2687,10 +2731,12 @@ Format output sebagai tabel markdown:
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="block text-xs font-semibold text-[#344054]">Mulai Tayang (WIB)</label>
-                    <input
-                      type="datetime-local"
+                    <CustomDatePicker
+                      mode="datetime"
                       value={queueStartAt}
-                      onChange={(e) => setQueueStartAt(e.target.value)}
+                      onChange={setQueueStartAt}
+                      ariaLabel="Mulai Tayang (WIB)"
+                      placeholder="Pilih tanggal & jam WIB"
                       className="w-full min-h-[40px] px-3.5 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none"
                     />
                   </div>
@@ -2998,14 +3044,16 @@ Format output sebagai tabel markdown:
                   <div className="py-3.5 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] gap-2 items-start">
                     <span className="font-semibold text-[#344054] pt-2">Model gambar</span>
                     <div className="space-y-1">
-                      <select
+                      <CustomSelect
                         value={imgModel}
-                        onChange={(e) => setImgModel(e.target.value)}
+                        onChange={setImgModel}
+                        ariaLabel="Model gambar"
                         className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
-                      >
-                        <option value="dagangbot">Ikuti model DagangBot (dagangbot)</option>
-                        <option value="manual">Mode Prompt Manual (Copy ke AI Eksternal)</option>
-                      </select>
+                        options={[
+                          { value: 'dagangbot', label: 'Ikuti model DagangBot (dagangbot)' },
+                          { value: 'manual', label: 'Mode Prompt Manual (Copy ke AI Eksternal)' },
+                        ]}
+                      />
                       <p className="text-[11px] text-[#667085]">
                         Otomatis memakai konfigurasi DagangBot dari Pengaturan.
                       </p>
@@ -3016,17 +3064,23 @@ Format output sebagai tabel markdown:
                   <div className="py-3.5 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] gap-2 items-start">
                     <span className="font-semibold text-[#344054] pt-2">Rasio &amp; orientasi</span>
                     <div className="space-y-1">
-                      <select
+                      <CustomSelect
                         value={imgRatio}
-                        onChange={(e) => setImgRatio(e.target.value)}
+                        onChange={setImgRatio}
+                        ariaLabel="Rasio & orientasi gambar"
                         className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
-                      >
-                        <option value="Landscape 16:9 (Rekomendasi Blog & Thumbnail)">
-                          Landscape 16:9 (Rekomendasi Blog &amp; Thumbnail)
-                        </option>
-                        <option value="Square 1:1 (Sosial Media)">Square 1:1 (Sosial Media)</option>
-                        <option value="Portrait 4:5 (Mobile / Reels)">Portrait 4:5 (Mobile / Reels)</option>
-                      </select>
+                        options={[
+                          {
+                            value: 'Landscape 16:9 (Rekomendasi Blog & Thumbnail)',
+                            label: 'Landscape 16:9 (Rekomendasi Blog & Thumbnail)',
+                          },
+                          { value: 'Square 1:1 (Sosial Media)', label: 'Square 1:1 (Sosial Media)' },
+                          {
+                            value: 'Portrait 4:5 (Mobile / Reels)',
+                            label: 'Portrait 4:5 (Mobile / Reels)',
+                          },
+                        ]}
+                      />
                       <p className="text-[11px] text-[#667085]">
                         Untuk blog artikel dan featured image, sangat direkomendasikan{' '}
                         <strong>Landscape 16:9</strong>.
@@ -3037,16 +3091,19 @@ Format output sebagai tabel markdown:
                   {/* Kualitas row */}
                   <div className="py-3.5 grid grid-cols-1 sm:grid-cols-[150px_minmax(0,1fr)] gap-2 items-start">
                     <span className="font-semibold text-[#344054] pt-2">Kualitas</span>
-                    <select
+                    <CustomSelect
                       value={imgQuality}
-                      onChange={(e) => setImgQuality(e.target.value)}
+                      onChange={setImgQuality}
+                      ariaLabel="Kualitas gambar"
                       className="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-[#EAECF0] rounded-xl outline-none"
-                    >
-                      <option value="Sedang (Rekomendasi - Cepat & Tajam)">
-                        Sedang (Rekomendasi - Cepat &amp; Tajam)
-                      </option>
-                      <option value="Tinggi (Detail Maksimal)">Tinggi (Detail Maksimal)</option>
-                    </select>
+                      options={[
+                        {
+                          value: 'Sedang (Rekomendasi - Cepat & Tajam)',
+                          label: 'Sedang (Rekomendasi - Cepat & Tajam)',
+                        },
+                        { value: 'Tinggi (Detail Maksimal)', label: 'Tinggi (Detail Maksimal)' },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -3307,20 +3364,22 @@ Format output sebagai tabel markdown:
                 <label className="block text-xs font-semibold text-[#344054]">
                   Status Default Artikel Masuk
                 </label>
-                <select
+                <CustomSelect
                   value={config.autoPublishAllowed ? config.defaultStatus : 'draft'}
                   disabled={!config.autoPublishAllowed}
-                  onChange={(e) =>
+                  onChange={(val) =>
                     setConfig((prev) => ({
                       ...prev,
-                      defaultStatus: e.target.value === 'published' ? 'published' : 'draft',
+                      defaultStatus: val === 'published' ? 'published' : 'draft',
                     }))
                   }
+                  ariaLabel="Status Default Artikel Masuk"
                   className="w-full min-h-[40px] px-3 py-2 text-sm bg-[#F9FAFB] border border-[#EAECF0] rounded-xl outline-none disabled:opacity-60"
-                >
-                  <option value="draft">Draf (Review dulu)</option>
-                  <option value="published">Langsung Terbit (Published)</option>
-                </select>
+                  options={[
+                    { value: 'draft', label: 'Draf (Review dulu)' },
+                    { value: 'published', label: 'Langsung Terbit (Published)' },
+                  ]}
+                />
               </div>
 
               <label className="flex items-center gap-2.5 min-h-[40px] px-3 py-2 rounded-xl border border-[#EAECF0] bg-[#F9FAFB] cursor-pointer text-xs font-semibold text-[#344054]">
@@ -3498,6 +3557,20 @@ Format output sebagai tabel markdown:
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title || ''}
+        description={confirmState?.description || ''}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          const action = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (action) void action();
+        }}
+      />
     </div>
   );
 };
