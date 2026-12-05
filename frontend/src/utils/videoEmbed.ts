@@ -17,6 +17,44 @@ function parseYouTubeStartSeconds(rawT: string | null): number {
   return h * 3600 + m * 60 + s;
 }
 
+export function extractYouTubeVideoId(raw?: string | null): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return '';
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const path = parsed.pathname;
+  let ytId = '';
+  if (host === 'youtu.be') {
+    ytId = path.split('/').filter(Boolean)[0] || '';
+  } else if (
+    host === 'youtube.com' ||
+    host === 'm.youtube.com' ||
+    host === 'music.youtube.com' ||
+    host === 'youtube-nocookie.com'
+  ) {
+    if (path === '/watch') {
+      ytId = parsed.searchParams.get('v') || '';
+    } else {
+      const segs = path.split('/').filter(Boolean);
+      if (
+        segs.length >= 2 &&
+        (segs[0] === 'embed' || segs[0] === 'shorts' || segs[0] === 'live' || segs[0] === 'v')
+      ) {
+        ytId = segs[1];
+      }
+    }
+  }
+  return /^[A-Za-z0-9_-]{6,20}$/.test(ytId) ? ytId : '';
+}
+
 export function resolveProductVideoUrl(raw?: string | null): ResolvedProductVideo | null {
   const trimmed = (raw || '').trim();
   if (!trimmed) return null;
@@ -53,28 +91,8 @@ export function resolveProductVideoUrl(raw?: string | null): ResolvedProductVide
   const path = parsed.pathname;
 
   // YouTube (youtube.com, m.youtube.com, youtu.be, youtube-nocookie.com)
-  let ytId = '';
-  if (host === 'youtu.be') {
-    ytId = path.split('/').filter(Boolean)[0] || '';
-  } else if (
-    host === 'youtube.com' ||
-    host === 'm.youtube.com' ||
-    host === 'music.youtube.com' ||
-    host === 'youtube-nocookie.com'
-  ) {
-    if (path === '/watch') {
-      ytId = parsed.searchParams.get('v') || '';
-    } else {
-      const segs = path.split('/').filter(Boolean);
-      if (
-        segs.length >= 2 &&
-        (segs[0] === 'embed' || segs[0] === 'shorts' || segs[0] === 'live' || segs[0] === 'v')
-      ) {
-        ytId = segs[1];
-      }
-    }
-  }
-  if (/^[A-Za-z0-9_-]{6,20}$/.test(ytId)) {
+  const ytId = extractYouTubeVideoId(trimmed);
+  if (ytId) {
     const startSec = parseYouTubeStartSeconds(
       parsed.searchParams.get('t') || parsed.searchParams.get('start')
     );

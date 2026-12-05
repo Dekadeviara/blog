@@ -335,8 +335,6 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
         );
       })}
 
-      {afterLastCategory}
-
       {onBrowseAllArticles && articles.length > 0 && (
         <div className="pt-6 border-t border-[#EAECF0] flex justify-center">
           <button
@@ -348,6 +346,8 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
           </button>
         </div>
       )}
+
+      {afterLastCategory}
     </div>
   );
 };

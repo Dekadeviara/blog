@@ -20,6 +20,7 @@ import { ReaderDashboard } from './components/ReaderDashboard';
 import { ArticleEditor } from './components/ArticleEditor';
 import { HeroBannerSlider } from './components/HeroBannerSlider';
 import { LandingCategoryShowcase } from './components/LandingCategoryShowcase';
+import { LandingReelsShelf } from './components/LandingReelsShelf';
 import {
   LandingPopupAd,
   ArticleFloatingAd,
@@ -1575,7 +1576,8 @@ function AppContent({
             </div>
           )
         ) : (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4">
+          <>
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4">
 
             <AdBannerSlot
               ads={visibleAds}
@@ -1876,7 +1878,14 @@ function AppContent({
               !isDefaultCategoryLanding &&
               renderLandingLeaderboardSlot('landing_after_categories', 'mb-8 sm:mb-10')}
 
-          </div>
+            </div>
+
+            <LandingReelsShelf
+              authToken={authToken}
+              onSelectReel={(reelId) => navigate(`/reels/${reelId}`)}
+              onOpenAllReels={() => navigate('/reels')}
+            />
+          </>
         )}
       </main>
 
