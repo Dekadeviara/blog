@@ -2,7 +2,6 @@ package handler
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -233,8 +232,7 @@ func (h *APIHandler) ToggleReelLike(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	reel, err := h.store.GetReelByID(id)
-	if err != nil {
+	if _, err := h.store.GetReelByID(id); err != nil {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Reels tidak ditemukan"})
 		return
 	}
@@ -242,15 +240,6 @@ func (h *APIHandler) ToggleReelLike(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal memperbarui suka"})
 		return
-	}
-	if liked && reel.AuthorID != "" && reel.AuthorID != user.ID {
-		h.notifyUserAsync(
-			reel.AuthorID,
-			"like",
-			fmt.Sprintf("%s menyukai Reels Anda", user.Name),
-			fmt.Sprintf("\"%s\"", reel.Title),
-			fmt.Sprintf("/reels/%s", reel.ID),
-		)
 	}
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -347,8 +336,7 @@ func (h *APIHandler) CreateReelComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	reel, err := h.store.GetReelByID(id)
-	if err != nil {
+	if _, err := h.store.GetReelByID(id); err != nil {
 		h.writeJSON(w, http.StatusNotFound, map[string]string{"error": "Reels tidak ditemukan"})
 		return
 	}
@@ -369,14 +357,12 @@ func (h *APIHandler) CreateReelComment(w http.ResponseWriter, r *http.Request) {
 		content = content[:600]
 	}
 	parentID := strings.TrimSpace(req.ParentID)
-	var parentAuthorID string
 	if parentID != "" {
 		existing, _ := h.store.ListReelComments(id)
 		foundParent := false
 		for _, item := range existing {
 			if item.ID == parentID {
 				foundParent = true
-				parentAuthorID = item.UserID
 				if item.ParentID != "" {
 					parentID = item.ParentID
 				}
@@ -399,23 +385,6 @@ func (h *APIHandler) CreateReelComment(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Gagal mengirim komentar"})
 		return
-	}
-	if parentAuthorID != "" && parentAuthorID != user.ID {
-		h.notifyUserAsync(
-			parentAuthorID,
-			"comment",
-			fmt.Sprintf("%s membalas komentar Anda", user.Name),
-			content,
-			fmt.Sprintf("/reels/%s", reel.ID),
-		)
-	} else if reel.AuthorID != "" && reel.AuthorID != user.ID {
-		h.notifyUserAsync(
-			reel.AuthorID,
-			"comment",
-			fmt.Sprintf("%s mengomentari Reels Anda", user.Name),
-			content,
-			fmt.Sprintf("/reels/%s", reel.ID),
-		)
 	}
 	h.writeJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,

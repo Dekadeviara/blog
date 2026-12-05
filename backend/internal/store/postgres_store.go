@@ -53,7 +53,7 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261204_v8"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261205_v9"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
 		return ps, nil
@@ -69,6 +69,10 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 
 	if err := ps.ensureReelsV3TagsOnce(); err != nil {
 		return nil, fmt.Errorf("gagal migrasi reels v3: %w", err)
+	}
+
+	if err := ps.cleanupNoisyNotificationsOnce(); err != nil {
+		return nil, fmt.Errorf("gagal bersihkan notifikasi spam: %w", err)
 	}
 
 	if err := ps.resetProductionSeedOnce(); err != nil {
@@ -232,6 +236,29 @@ func (ps *PostgresStore) ensureReelsV3TagsOnce() error {
 		}
 	}
 	_, err := ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, migrationKey)
+	return err
+}
+
+func (ps *PostgresStore) cleanupNoisyNotificationsOnce() error {
+	const migrationKey = "notifications_cleanup_noise_20261205_v1"
+	var done int
+	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, migrationKey).Scan(&done); err == nil && done == 1 {
+		return nil
+	}
+
+	_, err := ps.db.Exec(`
+		DELETE FROM notifications
+		WHERE LOWER(type) IN ('like', 'article_like', 'follow', 'reel_pending', 'reel_approved', 'reel_rejected', 'reel_comment', 'reel_reply')
+		   OR LOWER(link) = '/reels'
+		   OR LOWER(link) LIKE '/reels/%'
+		   OR title ILIKE '%Reels baru menunggu moderasi%'
+		   OR title ILIKE '%menyukai Reels%'
+		   OR title ILIKE '%mengomentari Reels%'
+	`)
+	if err != nil {
+		return err
+	}
+	_, err = ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, migrationKey)
 	return err
 }
 
@@ -3259,7 +3286,7 @@ func (ps *PostgresStore) DeleteArticleComment(id, requesterID string, isAdmin bo
 }
 
 func (ps *PostgresStore) CreateNotification(n model.Notification) error {
-	if strings.TrimSpace(n.UserID) == "" || strings.TrimSpace(n.Title) == "" {
+	if n.IsSuppressed() || strings.TrimSpace(n.UserID) == "" || strings.TrimSpace(n.Title) == "" {
 		return nil
 	}
 	now := time.Now().UTC()

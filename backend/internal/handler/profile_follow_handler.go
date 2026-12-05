@@ -172,19 +172,6 @@ func (h *APIHandler) FollowUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	followers, following := h.store.GetFollowCounts(target.ID)
-	profileLink := "/u/" + target.ID
-	if viewer.Username != "" {
-		profileLink = "/u/" + viewer.Username
-	} else {
-		profileLink = "/u/" + viewer.ID
-	}
-	h.notifyUserAsync(
-		target.ID,
-		"follow",
-		"Pengikut Baru",
-		viewer.Name+" mulai mengikuti Anda.",
-		profileLink,
-	)
 
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"isFollowing":    true,

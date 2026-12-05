@@ -868,5 +868,118 @@ func TestVerifiedAuthorBadgeHybrid(t *testing.T) {
 	}
 }
 
+func TestHighVolumeAndReelsActivitiesSuppressNotifications(t *testing.T) {
+	h, st := newTestHandler(t)
+	pwHash, _ := auth.HashPassword("StrongPass1!")
+	creator, _ := st.CreateUser(model.User{
+		Name:         "Creator One",
+		Email:        "creator-notif@example.com",
+		PasswordHash: pwHash,
+		Role:         "penulis",
+		Status:       "active",
+	})
+	viewer, _ := st.CreateUser(model.User{
+		Name:         "Viewer One",
+		Email:        "viewer-notif@example.com",
+		PasswordHash: pwHash,
+		Role:         "pembaca",
+		Status:       "active",
+	})
+	viewerJWT, _ := auth.SignToken(viewer.ID, viewer.Email, viewer.Name, viewer.Role)
+
+	reel, err := st.CreateReel(model.Reel{
+		Title:      "Video Demo",
+		VideoURL:   "https://example.com/demo.mp4",
+		Category:   "Teknologi",
+		AuthorID:   creator.ID,
+		AuthorName: creator.Name,
+		Status:     "published",
+	})
+	if err != nil {
+		t.Fatalf("CreateReel failed: %v", err)
+	}
+
+	// 1. Reels like & comment/reply should NOT notify creator
+	likeReelReq := httptest.NewRequest(http.MethodPost, "/api/reels/"+reel.ID+"/like", nil)
+	likeReelReq.SetPathValue("id", reel.ID)
+	likeReelReq.Header.Set("Authorization", "Bearer "+viewerJWT)
+	likeReelRR := httptest.NewRecorder()
+	h.ToggleReelLike(likeReelRR, likeReelReq)
+	if likeReelRR.Code != http.StatusOK {
+		t.Fatalf("ToggleReelLike failed: %d %s", likeReelRR.Code, likeReelRR.Body.String())
+	}
+
+	commentReelReq := httptest.NewRequest(http.MethodPost, "/api/reels/"+reel.ID+"/comments", strings.NewReader(`{"content":"Mantap videonya"}`))
+	commentReelReq.SetPathValue("id", reel.ID)
+	commentReelReq.Header.Set("Authorization", "Bearer "+viewerJWT)
+	commentReelRR := httptest.NewRecorder()
+	h.CreateReelComment(commentReelRR, commentReelReq)
+	if commentReelRR.Code != http.StatusCreated {
+		t.Fatalf("CreateReelComment failed: %d %s", commentReelRR.Code, commentReelRR.Body.String())
+	}
+
+	// 2. Article like & user follow should NOT notify creator
+	art, err := st.CreateArticle(model.Article{
+		Title:       "Artikel Uji Notif",
+		Slug:        "artikel-uji-notif",
+		Summary:     "Ringkas",
+		Category:    "Technology",
+		Content:     "<p>Konten artikel</p>",
+		Status:      "published",
+		SubmittedBy: creator.ID,
+		Author:      model.Author{Name: creator.Name},
+	})
+	if err != nil {
+		t.Fatalf("CreateArticle failed: %v", err)
+	}
+
+	likeArtReq := httptest.NewRequest(http.MethodPost, "/api/articles/"+art.Slug+"/like", nil)
+	likeArtReq.SetPathValue("slug", art.Slug)
+	likeArtReq.Header.Set("Authorization", "Bearer "+viewerJWT)
+	likeArtRR := httptest.NewRecorder()
+	h.ToggleArticleLike(likeArtRR, likeArtReq)
+	if likeArtRR.Code != http.StatusOK {
+		t.Fatalf("ToggleArticleLike failed: %d %s", likeArtRR.Code, likeArtRR.Body.String())
+	}
+
+	followReq := httptest.NewRequest(http.MethodPost, "/api/profiles/"+creator.ID+"/follow", nil)
+	followReq.SetPathValue("id", creator.ID)
+	followReq.Header.Set("Authorization", "Bearer "+viewerJWT)
+	followRR := httptest.NewRecorder()
+	h.FollowUser(followRR, followReq)
+	if followRR.Code != http.StatusOK {
+		t.Fatalf("FollowUser failed: %d %s", followRR.Code, followRR.Body.String())
+	}
+
+	// 3. Direct suppressed notification writes must also be dropped
+	_ = st.CreateNotification(model.Notification{
+		UserID: creator.ID,
+		Type:   "reel_pending",
+		Title:  "Reels baru menunggu moderasi",
+		Link:   "/admin",
+	})
+
+	list, unread, err := st.ListUserNotifications(creator.ID, 40)
+	if err != nil {
+		t.Fatalf("ListUserNotifications failed: %v", err)
+	}
+	if len(list) != 0 || unread != 0 {
+		t.Fatalf("expected 0 noisy notifications for creator, got len=%d unread=%d (%+v)", len(list), unread, list)
+	}
+
+	// 4. Meaningful notifications (e.g. article approval) continue to work
+	_ = st.CreateNotification(model.Notification{
+		UserID:  creator.ID,
+		Type:    "article_approved",
+		Title:   "Artikel Disetujui & Tayang!",
+		Message: "Artikel sudah tayang",
+		Link:    "/" + art.Slug + "/",
+	})
+	list2, unread2, err := st.ListUserNotifications(creator.ID, 40)
+	if err != nil || len(list2) != 1 || unread2 != 1 {
+		t.Fatalf("expected 1 editorial notification preserved, got len=%d unread=%d err=%v", len(list2), unread2, err)
+	}
+}
+
 
 

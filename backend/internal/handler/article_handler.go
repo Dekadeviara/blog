@@ -424,19 +424,6 @@ func (h *APIHandler) ToggleArticleLike(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if liked {
-		if art, aErr := h.store.GetArticleBySlug(slug); aErr == nil && art != nil &&
-			art.SubmittedBy != "" && art.SubmittedBy != user.ID {
-			h.notifyUserAsync(
-				art.SubmittedBy,
-				"article_like",
-				fmt.Sprintf("%s menyukai artikel Anda", user.Name),
-				fmt.Sprintf("\"%s\"", art.Title),
-				fmt.Sprintf("/%s/", art.Slug),
-			)
-		}
-	}
-
 	h.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"data": map[string]interface{}{
@@ -775,7 +762,7 @@ func (h *APIHandler) GetStats(w http.ResponseWriter, r *http.Request) {
 func (h *APIHandler) HealthCheck(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, map[string]string{
 		"status": "ok",
-		"build":  "20261205-seo-v12",
+		"build":  "20261205-notif-v13",
 	})
 }
 

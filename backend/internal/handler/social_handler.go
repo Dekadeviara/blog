@@ -12,22 +12,32 @@ import (
 
 func (h *APIHandler) notifyUserAsync(userID, notifType, title, message, link string) {
 	uid := strings.TrimSpace(userID)
-	if uid == "" || strings.TrimSpace(title) == "" {
+	n := model.Notification{
+		UserID:  uid,
+		Type:    notifType,
+		Title:   title,
+		Message: message,
+		Link:    link,
+	}
+	if uid == "" || strings.TrimSpace(title) == "" || n.IsSuppressed() {
 		return
 	}
 	go func() {
-		_ = h.store.CreateNotification(model.Notification{
-			UserID:  uid,
-			Type:    notifType,
-			Title:   title,
-			Message: message,
-			Link:    link,
-		})
+		_ = h.store.CreateNotification(n)
 	}()
 }
 
 // notifyUsersByPermission notifies all active users whose role holds the given RBAC permission (or super_admin).
 func (h *APIHandler) notifyUsersByPermission(perm, excludeUserID, notifType, title, message, link string) {
+	base := model.Notification{
+		Type:    notifType,
+		Title:   title,
+		Message: message,
+		Link:    link,
+	}
+	if base.IsSuppressed() {
+		return
+	}
 	go func() {
 		users, err := h.store.ListUsers()
 		if err != nil {
@@ -41,13 +51,9 @@ func (h *APIHandler) notifyUsersByPermission(perm, excludeUserID, notifType, tit
 				continue
 			}
 			if u.Role == "super_admin" || (perm != "" && h.hasPermission(u.Role, perm)) {
-				_ = h.store.CreateNotification(model.Notification{
-					UserID:  u.ID,
-					Type:    notifType,
-					Title:   title,
-					Message: message,
-					Link:    link,
-				})
+				n := base
+				n.UserID = u.ID
+				_ = h.store.CreateNotification(n)
 			}
 		}
 	}()

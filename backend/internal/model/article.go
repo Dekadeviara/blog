@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 type Author struct {
 	Name     string `json:"name"`
@@ -496,6 +499,27 @@ type Notification struct {
 	Link      string    `json:"link,omitempty"`
 	IsRead    bool      `json:"isRead"`
 	CreatedAt time.Time `json:"createdAt"`
+}
+
+// IsSuppressed returns true for high-volume engagement (likes, follows) and Reels notifications
+// that should not flood the user notification bell.
+func (n Notification) IsSuppressed() bool {
+	t := strings.ToLower(strings.TrimSpace(n.Type))
+	switch t {
+	case "like", "article_like", "follow", "reel_pending", "reel_approved", "reel_rejected", "reel_comment", "reel_reply":
+		return true
+	}
+	link := strings.ToLower(strings.TrimSpace(n.Link))
+	if link == "/reels" || strings.HasPrefix(link, "/reels/") {
+		return true
+	}
+	title := strings.ToLower(strings.TrimSpace(n.Title))
+	if strings.Contains(title, "reels baru menunggu moderasi") ||
+		strings.Contains(title, "menyukai reels") ||
+		strings.Contains(title, "mengomentari reels") {
+		return true
+	}
+	return false
 }
 
 type TrafficDayPoint struct {

@@ -125,7 +125,7 @@ func (fs *FileStore) CreateNotification(n model.Notification) error {
 	fs.mu.Lock()
 	defer fs.mu.Unlock()
 
-	if strings.TrimSpace(n.UserID) == "" || strings.TrimSpace(n.Title) == "" {
+	if n.IsSuppressed() || strings.TrimSpace(n.UserID) == "" || strings.TrimSpace(n.Title) == "" {
 		return nil
 	}
 	now := time.Now().UTC()
@@ -157,7 +157,7 @@ func (fs *FileStore) ListUserNotifications(userID string, limit int) ([]model.No
 	matched := make([]model.Notification, 0)
 	unread := 0
 	for _, n := range fs.notifications {
-		if n.UserID != userID {
+		if n.UserID != userID || n.IsSuppressed() {
 			continue
 		}
 		if !n.IsRead {
