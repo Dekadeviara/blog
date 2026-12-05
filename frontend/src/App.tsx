@@ -314,6 +314,7 @@ function AppContent({
     recordArticleRead,
   } = useReadingQuota(Boolean(currentUser), bootstrapData !== false);
   const [bootstrapReels, setBootstrapReels] = useState<Reel[] | null>(null);
+  const [bootstrapHasActiveCampaigns, setBootstrapHasActiveCampaigns] = useState<boolean | null>(null);
   const [heroSettings, setHeroSettings] = useState<HeroBannerSettings>({
     maxSlides: 5,
     sortBy: 'latest',
@@ -679,6 +680,9 @@ function AppContent({
       lastAdsFetchAtRef.current = Date.now();
     }
     applyPaywallSettings(bootstrapData.paywall ?? null);
+    setBootstrapHasActiveCampaigns(
+      typeof bootstrapData.hasActiveCampaigns === 'boolean' ? bootstrapData.hasActiveCampaigns : null
+    );
     setBootstrapReels(Array.isArray(bootstrapData.reels) ? bootstrapData.reels : []);
     setLoading(false);
   }, [bootstrapData, applyPaywallSettings, fetchActiveAds, fetchHeroSettings, refreshPaywallSettings]);
@@ -1093,7 +1097,11 @@ function AppContent({
     <>
       <AdBannerSlot ads={visibleAds} placement={placement} className={className} />
       {currentUser?.subscriptionTier !== 'premium' && (
-        <CampaignAdSlot placementKey={placement} className={className} />
+        <CampaignAdSlot
+          placementKey={placement}
+          skipIfEmpty={bootstrapHasActiveCampaigns === false}
+          className={className}
+        />
       )}
     </>
   );
@@ -1778,6 +1786,7 @@ function AppContent({
                 {currentUser?.subscriptionTier !== 'premium' && (
                   <CampaignAdSlot
                     placementKey="landing_below_hero"
+                    skipIfEmpty={bootstrapHasActiveCampaigns === false}
                     className="hidden md:flex mb-8"
                   />
                 )}
@@ -1802,6 +1811,7 @@ function AppContent({
                       {currentUser?.subscriptionTier !== 'premium' && (
                         <CampaignAdSlot
                           placementKey="landing_mobile_feed"
+                          skipIfEmpty={bootstrapHasActiveCampaigns === false}
                           className="md:hidden my-2"
                         />
                       )}
@@ -1846,6 +1856,7 @@ function AppContent({
                 {currentUser?.subscriptionTier !== 'premium' && (
                   <CampaignAdSlot
                     placementKey="landing_below_hero"
+                    skipIfEmpty={bootstrapHasActiveCampaigns === false}
                     className="hidden md:flex mb-8"
                   />
                 )}
@@ -1867,6 +1878,7 @@ function AppContent({
                 {currentUser?.subscriptionTier !== 'premium' && paginatedArticles.length > 2 && (
                   <CampaignAdSlot
                     placementKey="landing_mobile_feed"
+                    skipIfEmpty={bootstrapHasActiveCampaigns === false}
                     className="md:hidden mb-8"
                   />
                 )}

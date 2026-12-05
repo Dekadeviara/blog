@@ -108,6 +108,7 @@ func isPublicCacheableAPIGET(r *http.Request) bool {
 		"/api/ads/active",
 		"/api/settings/paywall",
 		"/api/reels",
+		"/api/reels/resolve-video",
 		"/api/tags":
 		return true
 	}

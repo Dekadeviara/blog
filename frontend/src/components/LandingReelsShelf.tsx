@@ -43,8 +43,32 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
   const [resolvedMedia, setResolvedMedia] = useState<Record<string, ResolvedPreviewMedia>>({});
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+  const [sectionInView, setSectionInView] = useState(
+    () => typeof IntersectionObserver === 'undefined'
+  );
+  const sectionRef = useRef<HTMLElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const requestedPreviewIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (sectionInView) return;
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setSectionInView(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setSectionInView(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [sectionInView, reels.length]);
 
   useEffect(() => {
     if (initialReels === null) {
@@ -79,6 +103,7 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
   }, [authToken, initialReels]);
 
   useEffect(() => {
+    if (!sectionInView) return;
     const candidates = reels
       .slice(0, 8)
       .filter(
@@ -106,7 +131,7 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
         })
         .catch(() => {});
     });
-  }, [reels]);
+  }, [reels, sectionInView]);
 
   const updateScrollButtons = () => {
     const el = trackRef.current;
@@ -133,6 +158,7 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
 
   return (
     <section
+      ref={sectionRef}
       aria-labelledby="landing-reels-heading"
       className="w-full bg-[#FFFFFF] text-[#101828] border-t border-[#EAECF0] py-10 sm:py-12"
     >

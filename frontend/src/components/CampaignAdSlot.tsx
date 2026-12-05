@@ -4,6 +4,7 @@ import type { AdServedCampaign } from '../types';
 interface CampaignAdSlotProps {
   placementKey: string;
   articleSlug?: string;
+  skipIfEmpty?: boolean;
   className?: string;
 }
 
@@ -24,6 +25,7 @@ function safeAdHref(raw: string): string {
 export const CampaignAdSlot: React.FC<CampaignAdSlotProps> = ({
   placementKey,
   articleSlug = '',
+  skipIfEmpty = false,
   className = '',
 }) => {
   const [ad, setAd] = useState<AdServedCampaign | null>(null);
@@ -31,6 +33,10 @@ export const CampaignAdSlot: React.FC<CampaignAdSlotProps> = ({
   const impressionSentRef = useRef(false);
 
   useEffect(() => {
+    if (skipIfEmpty) {
+      setAd(null);
+      return;
+    }
     let active = true;
     impressionSentRef.current = false;
     fetch(
@@ -53,7 +59,7 @@ export const CampaignAdSlot: React.FC<CampaignAdSlotProps> = ({
     return () => {
       active = false;
     };
-  }, [placementKey, articleSlug]);
+  }, [placementKey, articleSlug, skipIfEmpty]);
 
   // Viewability check: >= 50% visible for >= 1s in an active browser tab
   useEffect(() => {

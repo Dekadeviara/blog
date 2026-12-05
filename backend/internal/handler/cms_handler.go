@@ -374,7 +374,9 @@ func (h *APIHandler) ServeWebManifest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=120, must-revalidate")
+	w.Header().Set("Cache-Control", "public, max-age=120, s-maxage=300, stale-while-revalidate=1800")
+	w.Header().Set("CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=1800")
+	w.Header().Set("Vercel-CDN-Cache-Control", "public, s-maxage=300, stale-while-revalidate=1800")
 	_ = json.NewEncoder(w).Encode(manifest)
 }
 
@@ -415,6 +417,7 @@ func (h *APIHandler) GetPublicBootstrap(w http.ResponseWriter, r *http.Request) 
 		ads = []model.AdBanner{}
 	}
 	paywall, _ := h.store.GetPaywallSettings()
+	activeCampaigns, _ := h.store.ListServableAdCampaigns("")
 
 	reels, _ := h.store.ListReels("published", "", "")
 	if reels == nil {
@@ -436,10 +439,11 @@ func (h *APIHandler) GetPublicBootstrap(w http.ResponseWriter, r *http.Request) 
 		"articles":       articles,
 		"categories":     categories,
 		"heroSettings":   heroSettings,
-		"ads":            ads,
-		"adRotationMode": adRotationMode,
-		"paywall":        paywall,
-		"reels":          reels,
+		"ads":                ads,
+		"hasActiveCampaigns": len(activeCampaigns) > 0,
+		"adRotationMode":     adRotationMode,
+		"paywall":            paywall,
+		"reels":              reels,
 	})
 }
 

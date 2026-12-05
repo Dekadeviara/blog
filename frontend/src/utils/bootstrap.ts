@@ -14,6 +14,7 @@ export interface PublicBootstrapPayload {
   categories?: Category[];
   heroSettings?: HeroBannerSettings;
   ads?: AdBanner[];
+  hasActiveCampaigns?: boolean;
   paywall?: PaywallSettings;
   reels?: Reel[];
 }
