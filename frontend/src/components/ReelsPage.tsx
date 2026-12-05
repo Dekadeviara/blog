@@ -1162,7 +1162,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       )}
 
       {/* Main Content */}
-      <main className="relative flex-1 min-h-0 min-w-0 w-full p-0 md:px-6 lg:px-10 xl:px-16 md:py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center lg:h-screen lg:overflow-hidden">
+      <main className="relative flex-1 min-h-0 min-w-0 w-full p-0 md:px-6 lg:px-5 xl:px-6 md:py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch justify-center lg:h-screen lg:overflow-hidden">
         {/* Mobile Floating Top Overlay Bar (Reels) */}
         <div className="md:hidden absolute inset-x-0 top-0 z-30 px-3 pt-3 pb-8 bg-gradient-to-b from-black/70 via-black/25 to-transparent flex items-center justify-between gap-2 pointer-events-none">
           <div className="flex items-center gap-2 pointer-events-auto">
@@ -1770,8 +1770,8 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               )}
             </div>
 
-            {/* Desktop Up/Down Scroll Buttons */}
-            <div className="hidden lg:flex flex-col gap-2.5 fixed right-5 top-1/2 -translate-y-1/2 z-20">
+            {/* Desktop Up/Down Scroll Buttons (slide left smoothly alongside comments drawer when open) */}
+            <div className="hidden lg:flex flex-col justify-center gap-2.5 shrink-0 z-20 lg:ml-2">
               <button
                 type="button"
                 disabled={activeIndex <= 0}
@@ -1807,7 +1807,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               aria-hidden={!commentsOpen}
               className={`shrink-0 bg-white text-[#101828] shadow-xl lg:shadow-xs overflow-hidden transition-[width,margin,opacity,transform] duration-300 ease-out fixed inset-x-0 bottom-0 z-50 h-[72dvh] rounded-t-3xl border-t border-x lg:border lg:static lg:inset-auto lg:z-auto lg:rounded-2xl ${
                 commentsOpen
-                  ? 'translate-y-0 opacity-100 pointer-events-auto border-[#EAECF0] lg:w-[360px] xl:w-[390px] lg:ml-6 lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] lg:translate-x-0'
+                  ? 'translate-y-0 opacity-100 pointer-events-auto border-[#EAECF0] lg:w-[360px] xl:w-[390px] lg:ml-4 xl:ml-5 lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] lg:translate-x-0'
                   : 'translate-y-full opacity-0 pointer-events-none border-transparent lg:translate-y-0 lg:w-0 lg:ml-0 lg:max-h-[760px] lg:h-[calc(100vh-2.5rem)] lg:translate-x-4'
               }`}
             >
