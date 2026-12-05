@@ -65,8 +65,14 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const commentInputRef = useRef<HTMLInputElement | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
+  const touchLastXRef = useRef<number | null>(null);
+  const touchLastYRef = useRef<number | null>(null);
+  const didSwipeRef = useRef(false);
+  const [swipeOffsetY, setSwipeOffsetY] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
@@ -243,6 +249,96 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
       });
     });
   }, [activeIndex, reels]);
+
+  const touchStateRef = useRef({
+    blocked: false,
+    activeIndex: 0,
+    total: 0,
+  });
+
+  useEffect(() => {
+    touchStateRef.current = {
+      blocked: commentsOpen || searchOpen || createOpen || Boolean(deleteConfirmReel),
+      activeIndex,
+      total: reels.length,
+    };
+  }, [commentsOpen, searchOpen, createOpen, deleteConfirmReel, activeIndex, reels.length]);
+
+  // Prevent browser pull-to-refresh / overscroll from swallowing downward mobile swipes on Reels
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverscroll = html.style.overscrollBehaviorY;
+    const prevBodyOverscroll = body.style.overscrollBehaviorY;
+    html.style.overscrollBehaviorY = 'none';
+    body.style.overscrollBehaviorY = 'none';
+    return () => {
+      html.style.overscrollBehaviorY = prevHtmlOverscroll;
+      body.style.overscrollBehaviorY = prevBodyOverscroll;
+    };
+  }, []);
+
+  const hasActiveReel = Boolean(activeReel);
+
+  // Non-passive touchmove so mobile browsers cannot hijack vertical swipe into pull-to-refresh or touchcancel
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const handleNativeTouchMove = (e: TouchEvent) => {
+      const startY = touchStartYRef.current;
+      if (startY === null || touchStateRef.current.blocked) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const startX = touchStartXRef.current ?? touch.clientX;
+      touchLastXRef.current = touch.clientX;
+      touchLastYRef.current = touch.clientY;
+      const dy = touch.clientY - startY;
+      const dx = touch.clientX - startX;
+
+      if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) {
+        didSwipeRef.current = true;
+        if (e.cancelable) e.preventDefault();
+        const { activeIndex: idx, total } = touchStateRef.current;
+        const atBoundary = (dy > 0 && idx <= 0) || (dy < 0 && idx >= total - 1);
+        const damped = Math.max(-72, Math.min(72, dy * (atBoundary ? 0.2 : 0.55)));
+        setSwipeOffsetY(damped);
+      }
+    };
+
+    el.addEventListener('touchmove', handleNativeTouchMove, { passive: false });
+    return () => {
+      el.removeEventListener('touchmove', handleNativeTouchMove);
+    };
+  }, [hasActiveReel]);
+
+  const finishTouchSwipe = (endYInput?: number, endXInput?: number) => {
+    const startY = touchStartYRef.current;
+    const startX = touchStartXRef.current ?? endXInput ?? 0;
+    const lastY = touchLastYRef.current;
+    const lastX = touchLastXRef.current;
+    touchStartXRef.current = null;
+    touchStartYRef.current = null;
+    touchLastXRef.current = null;
+    touchLastYRef.current = null;
+    setSwipeOffsetY(0);
+
+    if (startY === null || touchStateRef.current.blocked) return;
+    const endY = endYInput ?? lastY ?? startY;
+    const endX = endXInput ?? lastX ?? startX;
+    const deltaY = startY - endY;
+    const absDy = Math.abs(deltaY);
+    const absDx = Math.abs(endX - startX);
+
+    if (absDy >= 40 && absDy >= absDx * 0.75) {
+      if (deltaY > 0 && activeIndex < reels.length - 1) {
+        setActiveIndex((i) => Math.min(reels.length - 1, i + 1));
+      } else if (deltaY < 0 && activeIndex > 0) {
+        setActiveIndex((i) => Math.max(0, i - 1));
+      }
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -825,7 +921,7 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
     'text-sm whitespace-nowrap opacity-0 max-w-0 group-hover/rail:opacity-100 group-hover/rail:max-w-[130px] transition-all duration-200 truncate';
 
   return (
-    <div className="h-[100dvh] md:h-auto md:min-h-screen bg-black md:bg-[#F9FAFB] text-white md:text-[#101828] flex flex-col md:pl-[72px] overflow-hidden md:overflow-visible">
+    <div className="h-[100dvh] md:h-auto md:min-h-screen bg-black md:bg-[#F9FAFB] text-white md:text-[#101828] flex flex-col md:pl-[72px] overflow-hidden md:overflow-visible overscroll-none">
       {/* Desktop Left Navigation Rail (Logo paling atas + Beranda, Reels, Pencarian, Bagikan, Buat, Profil) */}
       <aside className="group/rail hidden md:flex flex-col justify-between fixed left-0 top-0 bottom-0 w-[72px] hover:w-[220px] border-r border-[#EAECF0] bg-white hover:shadow-[8px_0_30px_rgba(16,24,40,0.08)] py-4 px-3 transition-[width,box-shadow] duration-200 ease-out z-40 overflow-visible">
         <div className="flex flex-col gap-3 w-full">
@@ -1076,6 +1172,33 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
               Reels
             </span>
           </div>
+
+          {reels.length > 1 && (
+            <div
+              className={`pointer-events-auto flex items-center gap-1 rounded-full bg-black/35 backdrop-blur-xs p-0.5 ${
+                resolvedVideo?.kind === 'video' ? 'mr-10' : ''
+              }`}
+            >
+              <button
+                type="button"
+                disabled={activeIndex <= 0}
+                onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+                aria-label="Reels sebelumnya"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-white disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronUp className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                disabled={activeIndex >= reels.length - 1}
+                onClick={() => setActiveIndex((i) => Math.min(reels.length - 1, i + 1))}
+                aria-label="Reels berikutnya"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-white disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronDown className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         {loading ? (
@@ -1171,22 +1294,30 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
 
               <div className="flex items-center justify-center gap-0 md:gap-4 w-full h-full md:h-auto lg:w-auto lg:h-full shrink-0">
               <div
+                ref={stageRef}
                 onTouchStart={(e) => {
-                  touchStartYRef.current = e.touches[0]?.clientY ?? null;
+                  didSwipeRef.current = false;
+                  if (touchStateRef.current.blocked) return;
+                  const t = e.touches[0];
+                  touchStartXRef.current = t?.clientX ?? null;
+                  touchStartYRef.current = t?.clientY ?? null;
+                  touchLastXRef.current = t?.clientX ?? null;
+                  touchLastYRef.current = t?.clientY ?? null;
                 }}
                 onTouchEnd={(e) => {
-                  const startY = touchStartYRef.current;
-                  touchStartYRef.current = null;
-                  if (startY === null || commentsOpen || searchOpen || createOpen) return;
-                  const endY = e.changedTouches[0]?.clientY ?? startY;
-                  const delta = startY - endY;
-                  if (delta > 55 && activeIndex < reels.length - 1) {
-                    setActiveIndex((i) => Math.min(reels.length - 1, i + 1));
-                  } else if (delta < -55 && activeIndex > 0) {
-                    setActiveIndex((i) => Math.max(0, i - 1));
-                  }
+                  const t = e.changedTouches[0];
+                  finishTouchSwipe(t?.clientY, t?.clientX);
                 }}
-                className="relative w-full h-full md:h-auto md:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] md:aspect-[9/16] rounded-none md:rounded-3xl overflow-hidden bg-black border-0 md:border md:border-[#EAECF0] shadow-none md:shadow-xl flex items-center justify-center lg:justify-self-center"
+                onTouchCancel={(e) => {
+                  const t = e.changedTouches[0];
+                  finishTouchSwipe(t?.clientY, t?.clientX);
+                }}
+                style={{
+                  transform: swipeOffsetY !== 0 ? `translateY(${swipeOffsetY}px)` : undefined,
+                }}
+                className={`relative w-full h-full md:h-auto md:max-w-[380px] lg:w-auto lg:h-[calc(100vh-2.5rem)] lg:max-h-[760px] md:aspect-[9/16] rounded-none md:rounded-3xl overflow-hidden bg-black border-0 md:border md:border-[#EAECF0] shadow-none md:shadow-xl flex items-center justify-center lg:justify-self-center touch-none overscroll-none ${
+                  swipeOffsetY === 0 ? 'transition-transform duration-200 ease-out' : ''
+                }`}
               >
                 {isResolvingDirectVideo ? (
                   <div className="flex flex-col items-center gap-2 text-white/75">
@@ -1206,6 +1337,10 @@ export const ReelsPage: React.FC<ReelsPageProps> = ({
                   <div
                     className="relative w-full h-full cursor-pointer select-none group/player"
                     onClick={() => {
+                      if (didSwipeRef.current) {
+                        didSwipeRef.current = false;
+                        return;
+                      }
                       const el = videoRef.current;
                       if (!el) return;
                       if (el.paused) {
