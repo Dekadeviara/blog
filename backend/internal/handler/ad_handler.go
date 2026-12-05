@@ -44,12 +44,12 @@ func expandSponsorAreaPlacements(spPlace string) []string {
 			"article_sidebar_top", "article_sidebar_middle", "article_sidebar_bottom",
 		}
 	case "landing_all":
-		return []string{"landing_top_leaderboard", "landing_below_hero", "landing_between_grid"}
+		return []string{"landing_top_leaderboard", "landing_below_hero", "landing_below_categories", "landing_between_grid", "landing_after_categories"}
 	case "popup_all":
 		return []string{"landing_popup", "bottom_sticky", "desktop_floating_corner"}
 	case "", "all", "both":
 		return []string{
-			"landing_top_leaderboard", "landing_below_hero", "landing_between_grid",
+			"landing_top_leaderboard", "landing_below_hero", "landing_below_categories", "landing_between_grid", "landing_after_categories",
 			"in-article", "sidebar",
 			"article_top", "article_bottom",
 			"article_sidebar_top", "article_sidebar_bottom",

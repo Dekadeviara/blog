@@ -53,7 +53,7 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 	}
 
 	ps := &PostgresStore{db: db}
-	const currentSchemaBootstrapKey = "schema_bootstrapped_20261205_v10"
+	const currentSchemaBootstrapKey = "schema_bootstrapped_20261205_v11"
 	var bootstrapped int
 	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, currentSchemaBootstrapKey).Scan(&bootstrapped); err == nil && bootstrapped == 1 {
 		return ps, nil
@@ -95,6 +95,10 @@ func NewPostgresStore(connStr string) (*PostgresStore, error) {
 
 	if err := ps.ensureCategorySampleArticlesOnce(); err != nil {
 		return nil, fmt.Errorf("gagal mengisi artikel per kategori: %w", err)
+	}
+
+	if err := ps.ensureLandingLeaderboardSlotsOnce(); err != nil {
+		return nil, fmt.Errorf("gagal migrasi slot leaderboard beranda: %w", err)
 	}
 
 	if err := ps.seedRBACIfEmpty(); err != nil {
@@ -293,6 +297,29 @@ func (ps *PostgresStore) ensureCategorySampleArticlesOnce() error {
 		}
 	}
 
+	_, err := ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, migrationKey)
+	return err
+}
+
+func (ps *PostgresStore) ensureLandingLeaderboardSlotsOnce() error {
+	const migrationKey = "ad_slots_landing_leaderboard_20261205_v1"
+	var done int
+	if err := ps.db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = $1 LIMIT 1`, migrationKey).Scan(&done); err == nil && done == 1 {
+		return nil
+	}
+	_ = ps.ensureAdCatalogSeeded()
+	for _, s := range DefaultAdCatalogSlots() {
+		if s.ID != "home_below_nav" && s.ID != "home_after_categories" {
+			continue
+		}
+		if _, err := ps.db.Exec(`
+			INSERT INTO ad_slots (id, name, placement_key, location_desc, device_scope, width, height, price_multiplier_pct, max_active_campaigns, spec_version, enabled, sort_order)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+			ON CONFLICT (id) DO NOTHING
+		`, s.ID, s.Name, s.PlacementKey, s.LocationDesc, s.DeviceScope, s.Width, s.Height, s.PriceMultiplierPct, s.MaxActiveCampaigns, s.SpecVersion, s.Enabled, s.SortOrder); err != nil {
+			return err
+		}
+	}
 	_, err := ps.db.Exec(`INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT (name) DO NOTHING`, migrationKey)
 	return err
 }

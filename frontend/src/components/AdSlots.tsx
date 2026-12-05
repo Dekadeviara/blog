@@ -497,11 +497,56 @@ export const AdBannerSlot: React.FC<AdBannerSlotProps> = ({
     placement === 'article_sidebar_bottom';
   const isSquare = ad.aspectRatio === '1:1';
   const isAutoHeight = ad.desktopHeight === 'auto';
+  const parsedDesktopHeight = parseInt(ad.desktopHeight || '0', 10);
+  const isLeaderboardBanner =
+    ad.sizePreset === 'leaderboard' ||
+    ((placement === 'landing_top_leaderboard' ||
+      placement === 'landing_below_categories' ||
+      placement === 'landing_after_categories') &&
+      !isAutoHeight &&
+      parsedDesktopHeight > 0 &&
+      parsedDesktopHeight <= 160);
 
   const slotStyle = {
     ['--ad-w' as string]: isSidebar ? '100%' : normalizeCssUnit(ad.desktopWidth, '100%'),
     ['--ad-h' as string]: isAutoHeight ? 'auto' : normalizeCssUnit(ad.desktopHeight, '200px'),
   } as React.CSSProperties;
+
+  if (isLeaderboardBanner) {
+    return (
+      <div className={`w-full ${className}`}>
+        <a
+          href={safeExternalAdUrl(ad.targetUrl)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => trackAdEvent(ad.id, 'click', placement, articleSlug)}
+          style={slotStyle}
+          aria-label={ad.title || 'Banner Iklan'}
+          className={`group relative block w-full max-w-full md:w-[var(--ad-w)] ${alignClass} rounded-xl overflow-hidden border border-[#EAECF0] bg-white shadow-xs hover:shadow-md transition-all cursor-pointer`}
+        >
+          <span className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded bg-black/55 backdrop-blur-xs text-[9px] font-semibold uppercase tracking-wider text-white">
+            Iklan
+          </span>
+          <div className="w-full h-[76px] sm:h-[100px] md:h-[var(--ad-h)] overflow-hidden bg-[#F9FAFB] flex items-center justify-center">
+            <img
+              src={ad.mobileImageUrl || ad.imageUrl}
+              alt={ad.title}
+              className={`md:hidden w-full h-full ${
+                ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
+              } transition-transform duration-300 group-hover:scale-[1.008]`}
+            />
+            <img
+              src={ad.imageUrl}
+              alt={ad.title}
+              className={`hidden md:block w-full h-full ${
+                ad.objectFit === 'contain' ? 'object-contain' : 'object-cover'
+              } transition-transform duration-300 group-hover:scale-[1.008]`}
+            />
+          </div>
+        </a>
+      </div>
+    );
+  }
 
   return (
     <div className={`w-full ${className}`}>

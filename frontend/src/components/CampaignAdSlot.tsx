@@ -111,12 +111,10 @@ export const CampaignAdSlot: React.FC<CampaignAdSlotProps> = ({
   if (!ad) return null;
 
   const href = safeAdHref(ad.targetUrl);
+  const isWideLeaderboard = ad.width >= 600;
 
   return (
-    <div ref={containerRef} className={`my-5 flex flex-col items-center ${className}`}>
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#98A2B3] mb-1.5">
-        Iklan
-      </span>
+    <div ref={containerRef} className={`flex flex-col items-center ${className || 'my-5'}`}>
       <a
         href={href}
         target="_blank"
@@ -129,15 +127,29 @@ export const CampaignAdSlot: React.FC<CampaignAdSlotProps> = ({
             keepalive: true,
           }).catch(() => {});
         }}
-        className="block rounded-xl overflow-hidden border border-[#EAECF0] bg-white shadow-xs hover:shadow-md transition-shadow"
+        style={isWideLeaderboard ? undefined : { maxWidth: ad.width }}
+        className={`relative block overflow-hidden border border-[#EAECF0] bg-white shadow-xs hover:shadow-md transition-shadow ${
+          isWideLeaderboard ? 'w-full rounded-xl' : 'rounded-xl'
+        }`}
       >
+        <span className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded bg-black/55 backdrop-blur-xs text-[9px] font-semibold uppercase tracking-wider text-white">
+          Iklan
+        </span>
         <img
           src={ad.imageUrl}
           alt={ad.campaignName}
           width={ad.width}
           height={ad.height}
-          style={{ width: ad.width, height: ad.height }}
-          className="max-w-full object-contain block"
+          style={
+            isWideLeaderboard
+              ? { maxHeight: Math.max(96, ad.height) }
+              : { width: ad.width, height: ad.height }
+          }
+          className={
+            isWideLeaderboard
+              ? 'w-full h-[76px] sm:h-[100px] md:h-[120px] object-cover block'
+              : 'max-w-full object-contain block'
+          }
         />
       </a>
     </div>

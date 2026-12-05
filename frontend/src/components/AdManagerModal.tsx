@@ -514,6 +514,9 @@ export const AdManagerModal: React.FC<AdManagerModalProps> = ({
                     <option value="article_bottom">Bawah Artikel</option>
                     <option value="landing_top_leaderboard">Beranda Atas (Leaderboard)</option>
                     <option value="landing_below_hero">Beranda Bawah Hero</option>
+                    <option value="landing_below_categories">Beranda Bawah Navigasi Kategori</option>
+                    <option value="landing_between_grid">Beranda Tengah Daftar Kategori</option>
+                    <option value="landing_after_categories">Beranda Setelah Kategori Terakhir</option>
                     <option value="bottom_sticky">Sticky Bawah Layar (Ala Kompas)</option>
                   </select>
                 </div>

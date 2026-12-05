@@ -1015,6 +1015,18 @@ function AppContent({
     articleSortBy === 'latest' &&
     (selectedCategory.toLowerCase() === 'view all' || selectedCategory.toLowerCase() === 'semua');
 
+  const renderLandingLeaderboardSlot = (
+    placement: 'landing_below_categories' | 'landing_after_categories',
+    className: string
+  ) => (
+    <>
+      <AdBannerSlot ads={visibleAds} placement={placement} className={className} />
+      {currentUser?.subscriptionTier !== 'premium' && (
+        <CampaignAdSlot placementKey={placement} className={className} />
+      )}
+    </>
+  );
+
   // Dedicated routes for /login, /register, and /admin
   const handleAuthExit = () => {
     const target =
@@ -1610,6 +1622,9 @@ function AppContent({
               />
             </div>
 
+            {/* Posisi Iklan 1: Tepat di bawah navigasi kategori & di atas kategori pertama */}
+            {renderLandingLeaderboardSlot('landing_below_categories', 'mb-6 sm:mb-8')}
+
             {/* If searching, show search query title */}
             {searchQuery && (
               <div className="mb-5 sm:mb-6 flex items-center justify-between gap-3">
@@ -1704,6 +1719,10 @@ function AppContent({
                       )}
                     </>
                   }
+                  afterLastCategory={renderLandingLeaderboardSlot(
+                    'landing_after_categories',
+                    'mt-8 sm:mt-10'
+                  )}
                 />
               </>
             ) : pickAdForSlot(visibleAds, 'landing_between_grid', undefined, true) ? (
@@ -1851,6 +1870,11 @@ function AppContent({
                 </div>
               </nav>
             )}
+
+            {/* Posisi Iklan 2 saat mode grid / kategori terfilter */}
+            {!loading &&
+              !isDefaultCategoryLanding &&
+              renderLandingLeaderboardSlot('landing_after_categories', 'mb-8 sm:mb-10')}
 
           </div>
         )}

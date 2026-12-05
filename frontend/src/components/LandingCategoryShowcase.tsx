@@ -12,6 +12,7 @@ interface LandingCategoryShowcaseProps {
   onSelectAuthor?: (identifier: string) => void;
   onBrowseAllArticles?: () => void;
   betweenFirstAndSecond?: React.ReactNode;
+  afterLastCategory?: React.ReactNode;
 }
 
 interface CategoryShowcaseGroup {
@@ -55,6 +56,7 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
   onSelectAuthor,
   onBrowseAllArticles,
   betweenFirstAndSecond,
+  afterLastCategory,
 }) => {
   const sections = useMemo<CategoryShowcaseGroup[]>(() => {
     if (articles.length === 0) return [];
@@ -332,6 +334,8 @@ export const LandingCategoryShowcase: React.FC<LandingCategoryShowcaseProps> = (
           </React.Fragment>
         );
       })}
+
+      {afterLastCategory}
 
       {onBrowseAllArticles && articles.length > 0 && (
         <div className="pt-6 border-t border-[#EAECF0] flex justify-center">

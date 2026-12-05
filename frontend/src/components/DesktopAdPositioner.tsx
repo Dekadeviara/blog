@@ -107,34 +107,52 @@ const LANDING_ZONES: DropZoneDef[] = [
   {
     key: 'landing_top_leaderboard',
     label: 'Atas Halaman (Leaderboard)',
-    boxClass: 'top-[13%] left-[6%] right-[6%] h-[10%]',
+    boxClass: 'top-[13%] left-[6%] right-[6%] h-[9%]',
     centerX: 50,
-    centerY: 18,
+    centerY: 17,
     minX: 6,
     maxX: 94,
   },
   {
     key: 'landing_below_hero',
     label: 'Bawah Banner Utama',
-    boxClass: 'top-[50%] left-[6%] right-[6%] h-[11%]',
+    boxClass: 'top-[47%] left-[6%] right-[6%] h-[8%]',
     centerX: 50,
-    centerY: 55,
+    centerY: 51,
+    minX: 6,
+    maxX: 94,
+  },
+  {
+    key: 'landing_below_categories',
+    label: 'Bawah Navigasi Kategori (Leaderboard)',
+    boxClass: 'top-[57%] left-[6%] right-[6%] h-[9%]',
+    centerX: 50,
+    centerY: 61,
     minX: 6,
     maxX: 94,
   },
   {
     key: 'landing_between_grid',
-    label: 'Tengah Grid Artikel',
-    boxClass: 'top-[70%] left-[6%] right-[6%] h-[11%]',
+    label: 'Tengah Daftar Kategori',
+    boxClass: 'top-[69%] left-[6%] right-[6%] h-[8%]',
     centerX: 50,
-    centerY: 75,
+    centerY: 73,
+    minX: 6,
+    maxX: 94,
+  },
+  {
+    key: 'landing_after_categories',
+    label: 'Setelah Kategori Terakhir (Leaderboard)',
+    boxClass: 'top-[80%] left-[6%] right-[6%] h-[9%]',
+    centerX: 50,
+    centerY: 84,
     minX: 6,
     maxX: 94,
   },
   {
     key: 'bottom_sticky',
     label: 'Sticky Bawah Layar (Ala Kompas)',
-    boxClass: 'bottom-[2%] left-[12%] right-[12%] h-[10%]',
+    boxClass: 'bottom-[2%] left-[12%] right-[12%] h-[9%]',
     centerX: 50,
     centerY: 94,
     minX: 12,
@@ -227,7 +245,9 @@ function inferDestination(placements: AdPlacement[]): TargetDestination {
       (p) =>
         p === 'landing_top_leaderboard' ||
         p === 'landing_below_hero' ||
+        p === 'landing_below_categories' ||
         p === 'landing_between_grid' ||
+        p === 'landing_after_categories' ||
         p === 'bottom_sticky'
     )
   ) {
@@ -533,7 +553,11 @@ export const DesktopAdPositioner: React.FC<DesktopAdPositionerProps> = ({
     const slimStickyPatch =
       slotKey === 'bottom_sticky' && rawHeightPx > 140
         ? { desktopWidth: '728px', desktopHeight: '90px', aspectRatio: 'free' as AspectRatioOption }
-        : {};
+        : slotKey === 'landing_top_leaderboard' ||
+            slotKey === 'landing_below_categories' ||
+            slotKey === 'landing_after_categories'
+          ? { desktopWidth: '100%', desktopHeight: '120px', aspectRatio: 'free' as AspectRatioOption }
+          : {};
 
     if (exclusiveDrop || slotKey === 'bottom_sticky') {
       onChange({

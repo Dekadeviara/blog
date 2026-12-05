@@ -27,7 +27,7 @@ func normalizeSponsorPlacement(raw string, fallback string) string {
 	switch pl {
 	case "all", "both", "article_all", "landing_all", "popup_all",
 		"in-article", "sidebar",
-		"landing_popup", "landing_top_leaderboard", "landing_below_hero", "landing_between_grid",
+		"landing_popup", "landing_top_leaderboard", "landing_below_hero", "landing_below_categories", "landing_between_grid", "landing_after_categories",
 		"article_top", "article_middle", "article_bottom",
 		"article_sidebar_top", "article_sidebar_middle", "article_sidebar_bottom",
 		"bottom_sticky", "desktop_floating_corner":

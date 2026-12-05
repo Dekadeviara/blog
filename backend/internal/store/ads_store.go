@@ -15,11 +15,13 @@ import (
 )
 
 var validAdPlacements = map[string]bool{
-	"landing_popup":           true,
-	"landing_top_leaderboard": true,
-	"landing_below_hero":      true,
-	"landing_between_grid":    true,
-	"article_top":             true,
+	"landing_popup":            true,
+	"landing_top_leaderboard":  true,
+	"landing_below_hero":       true,
+	"landing_below_categories": true,
+	"landing_between_grid":     true,
+	"landing_after_categories": true,
+	"article_top":              true,
 	"article_middle":          true,
 	"article_bottom":          true,
 	"article_sidebar_top":     true,

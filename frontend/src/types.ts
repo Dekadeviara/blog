@@ -355,7 +355,9 @@ export type AdPlacement =
   | 'landing_popup'
   | 'landing_top_leaderboard'
   | 'landing_below_hero'
+  | 'landing_below_categories'
   | 'landing_between_grid'
+  | 'landing_after_categories'
   | 'article_top'
   | 'article_middle'
   | 'article_bottom'
@@ -453,13 +455,25 @@ export const AD_PLACEMENT_OPTIONS: Array<{
     key: 'landing_below_hero',
     label: 'Landing: Di Bawah Banner Utama',
     area: 'Landing',
-    hint: 'Muncul tepat di antara banner berita & daftar kategori.',
+    hint: 'Muncul tepat di antara banner berita & navigasi kategori.',
+  },
+  {
+    key: 'landing_below_categories',
+    label: 'Landing: Di Bawah Navigasi Kategori',
+    area: 'Landing',
+    hint: 'Banner lebar tepat di bawah tab kategori & di atas kategori pertama.',
   },
   {
     key: 'landing_between_grid',
-    label: 'Landing: Di Tengah Grid Artikel',
+    label: 'Landing: Di Tengah Daftar Kategori / Grid',
     area: 'Landing',
-    hint: 'Diselipkan di tengah daftar kartu artikel halaman depan.',
+    hint: 'Diselipkan di antara blok kategori atau tengah daftar artikel.',
+  },
+  {
+    key: 'landing_after_categories',
+    label: 'Landing: Setelah Kategori Terakhir',
+    area: 'Landing',
+    hint: 'Banner lebar tepat setelah blok kategori terakhir di halaman depan.',
   },
   {
     key: 'article_top',
@@ -523,7 +537,7 @@ export const AD_SIZE_PRESETS: Array<{
   { key: 'large_85', label: 'Popup Besar (88% × 82vh)', width: '88vw', height: '82vh', forPopup: true },
   { key: 'medium_70', label: 'Popup Sedang (72% × 70vh)', width: '72vw', height: '70vh', forPopup: true },
   { key: 'wide_banner', label: 'Banner Lebar (100% × 200px)', width: '100%', height: '200px' },
-  { key: 'leaderboard', label: 'Leaderboard (728 × 120px)', width: '728px', height: '120px' },
+  { key: 'leaderboard', label: 'Leaderboard Lebar (100% × 120px)', width: '100%', height: '120px' },
   { key: 'large_card', label: 'Banner Tinggi (100% × 300px)', width: '100%', height: '300px' },
   { key: 'medium_box', label: 'Kotak Medium (340 × 260px)', width: '340px', height: '260px' },
   { key: 'sidebar_tall', label: 'Sidebar Vertikal (320 × 440px)', width: '320px', height: '440px' },
