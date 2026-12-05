@@ -120,28 +120,25 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
   return (
     <section
       aria-labelledby="landing-reels-heading"
-      className="w-full bg-[#0F1117] text-white border-t border-white/10 py-10 sm:py-12"
+      className="w-full bg-[#FFFFFF] text-[#101828] border-t border-[#EAECF0] py-10 sm:py-12"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header: Shorts / Watch Now style with brand accent + arrow controls + "Lihat semua" */}
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-[var(--brand-accent,#EA580C)] text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Clapperboard className="w-4 h-4" />
+        {/* Header: matches LandingCategoryShowcase section style */}
+        <div className="flex items-center justify-between gap-4 mb-5 sm:mb-6">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-[2px] bg-[var(--brand-accent,#EA580C)] shrink-0"
+            />
+            <h2
+              id="landing-reels-heading"
+              className="text-xl sm:text-[26px] font-bold tracking-tight text-[#101828]"
+            >
+              Reels
+            </h2>
+            <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F2F4F7] border border-[#EAECF0] text-[11px] font-medium text-[#475467]">
+              Video Singkat
             </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2
-                  id="landing-reels-heading"
-                  className="text-xl sm:text-2xl font-bold tracking-tight text-white"
-                >
-                  Reels
-                </h2>
-                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-white/10 text-[11px] font-medium text-slate-300">
-                  Video Singkat
-                </span>
-              </div>
-            </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -152,7 +149,7 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
                   onClick={() => handleScrollBy(-1)}
                   disabled={!canScrollLeft}
                   aria-label="Geser Reels ke kiri"
-                  className="w-9 h-9 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 text-white flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="w-9 h-9 rounded-lg border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-[#344054] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -161,7 +158,7 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
                   onClick={() => handleScrollBy(1)}
                   disabled={!canScrollRight}
                   aria-label="Geser Reels ke kanan"
-                  className="w-9 h-9 rounded-lg border border-white/15 bg-white/5 hover:bg-white/15 text-white flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="w-9 h-9 rounded-lg border border-[#D0D5DD] bg-white hover:bg-[#F9FAFB] text-[#344054] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -171,7 +168,7 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
             <button
               type="button"
               onClick={onOpenAllReels}
-              className="min-h-[38px] px-4 py-1.5 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 text-xs sm:text-sm font-semibold text-white transition-colors cursor-pointer"
+              className="min-h-[38px] px-4 py-1.5 rounded-lg border border-[#E4E7EC] hover:border-[var(--brand-accent,#EA580C)] bg-white hover:bg-[#F9FAFB] text-xs sm:text-sm font-semibold text-[var(--brand-accent-hover,#C2410C)] transition-colors cursor-pointer"
             >
               Lihat semua
             </button>
@@ -209,7 +206,7 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
                 }}
                 className="group w-[46vw] sm:w-[205px] lg:w-[228px] shrink-0 snap-start block cursor-pointer"
               >
-                <div className="relative aspect-[9/16] w-full rounded-2xl overflow-hidden bg-[#1A1D27] border border-white/10 group-hover:border-white/30 transition-all shadow-md">
+                <div className="relative aspect-[9/16] w-full rounded-2xl overflow-hidden bg-[#F2F4F7] border border-[#EAECF0] group-hover:border-[#D0D5DD] transition-all shadow-xs group-hover:shadow-md">
                   {thumbSrc ? (
                     <img
                       src={thumbSrc}
@@ -226,12 +223,12 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
                       className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
                     />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-[#1E2433] via-[#131722] to-[#0B0D14] flex items-center justify-center">
-                      <Clapperboard className="w-8 h-8 text-white/30" />
+                    <div className="w-full h-full bg-gradient-to-br from-[#F2F4F7] via-[#E4E7EC] to-[#D0D5DD] flex items-center justify-center">
+                      <Clapperboard className="w-8 h-8 text-[#98A2B3]" />
                     </div>
                   )}
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/15 pointer-events-none" />
 
                   <span
                     aria-hidden="true"
@@ -241,17 +238,17 @@ export const LandingReelsShelf: React.FC<LandingReelsShelfProps> = ({
                   </span>
 
                   {reel.category && reel.category.toLowerCase() !== 'umum' && (
-                    <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-xs text-[10px] font-semibold text-white/95">
+                    <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-white/90 backdrop-blur-xs text-[10px] font-semibold text-[#101828]">
                       {reel.category}
                     </span>
                   )}
                 </div>
 
-                <h3 className="mt-2.5 text-sm font-semibold text-white leading-snug line-clamp-2 group-hover:underline">
+                <h3 className="mt-2.5 text-sm sm:text-[15px] font-bold text-[#101828] leading-snug line-clamp-2 group-hover:underline">
                   {displayTitle}
                 </h3>
 
-                <p className="mt-1 text-xs text-slate-400 truncate">
+                <p className="mt-1 text-xs text-[#667085] truncate">
                   {formatViewsID(reel.views)}
                   {reel.authorName ? ` • ${reel.authorName}` : ''}
                 </p>
