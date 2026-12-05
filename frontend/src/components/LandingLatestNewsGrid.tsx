@@ -142,9 +142,7 @@ export const LandingLatestNewsGrid: React.FC<LandingLatestNewsGridProps> = ({
                 </>
               ) : (
                 <>
-                  <span>
-                    Lihat semua artikel ({sortedArticles.length})
-                  </span>
+                  <span>Lihat semua</span>
                   <ChevronDown className="w-4 h-4" />
                 </>
               )}
